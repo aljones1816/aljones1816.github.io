@@ -30,3 +30,11 @@ Newest last. Each entry says who decided and why.
    syntax for structured blocks, unless Phase A shows it cannot represent the block set faithfully.
    One shared renderer turns that Markdown into the HTML used by both the public site and the
    studio preview, so preview fidelity is structural rather than approximate.
+
+## 8. Minimize third-party dependencies (Alan, 2026-12-14)
+
+Prefer building over installing wherever building is reasonable.
+
+A dependency is kept only when building it ourselves would be unreasonable: rich-text engine internals (ProseMirror core), math typesetting, and possibly syntax highlighting. Each kept dependency gets a "why not build it" justification in `studio/docs/EDITOR_DECISION.md`.
+
+This applies to the editor layer, the Markdown renderer, the UI framework choice, and the Worker API.
