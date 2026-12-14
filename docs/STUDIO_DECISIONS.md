@@ -38,3 +38,18 @@ Prefer building over installing wherever building is reasonable.
 A dependency is kept only when building it ourselves would be unreasonable: rich-text engine internals (ProseMirror core), math typesetting, and possibly syntax highlighting. Each kept dependency gets a "why not build it" justification in `studio/docs/EDITOR_DECISION.md`.
 
 This applies to the editor layer, the Markdown renderer, the UI framework choice, and the Worker API.
+
+## 9. Editor foundation and format (Phase A result, 2026-12-14)
+
+**Decisions**
+- **Editor:** ProseMirror core packages used directly, with our own Markdown↔ProseMirror converter. Vanilla TypeScript; no React.
+- **Source mode:** a textarea with our own highlight overlay. CodeMirror 6 is the documented fallback.
+- **Format:** CommonMark + GFM + YAML frontmatter + `$$` math + block-only directives. The full spec is in `studio/docs/FORMAT.md`.
+- **Renderer:** our own `@survey-studio/render`, shared by the studio preview and the public site. It will replace Sätteri via `markdown.processor`, with byte-identical output on the current site.
+- **Runtime dependencies:** 14 packages, all MIT (ProseMirror core, KaTeX, commander). Shiki is reused through Astro.
+
+**Rejected:** Tiptap (46 packages) and Milkdown (173). Both altered content on open-and-save.
+
+**Gate before relying on mobile:** testing on a real iOS and Android device.
+
+The reasons are in `studio/docs/EDITOR_DECISION.md`.
