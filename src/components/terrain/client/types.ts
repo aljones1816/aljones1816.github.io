@@ -40,7 +40,7 @@ export interface StudyData {
   view: Rect; // default viewport
   rot: number; // degrees clockwise about the viewport centre
   drift: [number, number];
-  cycle: number; // seconds for one leg of the drift
+  cycle: number; // seconds for one full ambient cycle (out and back)
   marker: [number, number];
   markerLabel: string | null;
   markerElevation: number | null;

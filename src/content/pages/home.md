@@ -17,9 +17,9 @@ selectedWork:
     description: "Ideas in various states of completion."
 
 away:
-  # Set to "dev" (or "hidden") to keep this section off the live site until real
-  # photographs are in place. It is "always" for now so the preview shows the layout.
-  visibility: "always"
+  # "dev" keeps this section off the live site (shown in dev / SHOW_DRAFTS builds only).
+  # Switch to "always" once real photographs are in public/photos/ and listed below.
+  visibility: "dev"
   headline: ["There's more to life", "than the work."]
   text: "A collection of small observations, good things, and interests that don't fit neatly into a résumé."
   # Add `src: /photos/your-file.jpg` (file in public/photos/) to replace a placeholder frame.

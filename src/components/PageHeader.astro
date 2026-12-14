@@ -22,7 +22,9 @@ const { label, title, lede } = Astro.props;
     border-bottom: var(--hairline);
   }
 
-  .page-header > * {
+  /* Global and zero-specificity so it also reaches slotted content (e.g. a page's intro),
+     which pages can still place on the grid at wider widths. */
+  :global(:where(.page-header) > *) {
     grid-column: 1 / -1;
   }
 

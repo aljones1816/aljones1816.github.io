@@ -21,8 +21,14 @@
   h1 em { display: block; font-style: italic; }
   .foot { font: 500 15px/1.4 "Plex Mono"; letter-spacing: .12em; text-transform: uppercase; color: #56685D; display: flex; align-items: center; gap: 12px; }
   .sq { width: 11px; height: 11px; background: #B74D34; }
-  .art { background: #263D41; position: relative; }
-  .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .art { display: flex; flex-direction: column; justify-content: flex-end; }
+  .plate { position: relative; width: 470px; height: 458px; background: #E7E8DE; overflow: hidden; }
+  .plate img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .marker { position: absolute; left: 352px; top: 168.5px; }
+  .marker svg { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; overflow: visible; }
+  .marker span { position: absolute; left: 12px; top: -20px; padding: 0 3px; font: 500 12px/1.2 "Plex Mono"; letter-spacing: .06em; color: #263D41; background: rgb(231 232 222 / .82); white-space: nowrap; }
+  .cap { border-top: 1px solid #263D41; padding-top: 12px; font: 500 13px/1.5 "Plex Mono"; letter-spacing: .12em; text-transform: uppercase; }
+  .cap b { display: block; font-weight: 500; color: #A8452F; }
 </style>
 </head>
 <body>
@@ -35,22 +41,17 @@
       <h1>A curious<br />work in <em>progress.</em></h1>
       <div class="foot"><span class="sq"></span>alanjones.dev · Based in Maine</div>
     </div>
+    <!-- Fig. 03, Mount Desert Island: the pipeline's own static artwork, marker at Cadillac
+         Mountain (grid 242.5, 124.5 in the 320x284 default viewport, which the plate covers like the hero does), height from its manifest. -->
     <div class="art">
-      <svg viewBox="0 0 470 518">
-        <g stroke="#F1EFE6" stroke-opacity=".12" stroke-width=".5">
-          <path d="M0 40H470M0 80H470M0 120H470M0 160H470M0 200H470M0 240H470M0 280H470M0 320H470M0 360H470M0 400H470M0 440H470M0 480H470M40 0V518M80 0V518M120 0V518M160 0V518M200 0V518M240 0V518M280 0V518M320 0V518M360 0V518M400 0V518M440 0V518"/>
-        </g>
-        <g fill="none" stroke="#F1EFE6" stroke-width="1">
-          <circle cx="235" cy="259" r="190"/><circle cx="235" cy="259" r="168"/><circle cx="235" cy="259" r="132"/>
-          <circle cx="235" cy="259" r="112"/><circle cx="235" cy="259" r="78"/>
-          <circle cx="235" cy="259" r="150" stroke-dasharray="2 6"/>
-          <path d="M0 259H470M235 0V518"/>
-          <circle cx="40" cy="40" r="8"/><path d="M26 40H54M40 26V54"/>
-          <circle cx="430" cy="478" r="8"/><path d="M416 478H444M430 464V492"/>
-        </g>
-        <circle cx="235" cy="259" r="44" fill="#F1EFE6"/>
-        <circle cx="235" cy="259" r="13" fill="#B74D34"/>
-      </svg>
+      <div class="plate">
+        <img src="../public/terrain/mount-desert-island-01/static.svg" alt="" />
+        <div class="marker">
+          <svg viewBox="-7 -7 14 14"><circle r="4.5" fill="none" stroke="#B74D34" stroke-width="1.1"/><circle r="1.4" fill="#B74D34"/></svg>
+          <span>461 M</span>
+        </div>
+      </div>
+      <p class="cap">Fig. 03 / Terrain study<b>Mount Desert Island, Maine</b></p>
     </div>
   </div>
 </body>

@@ -48,8 +48,10 @@ can drift through real terrain without running off the data.
     "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
     "url": "https://prd-tnm.s3.amazonaws.com/…/USGS_13_n35w120.tif",
     "tiles": ["USGS_13_n35w120"],
-    "retrievedAt": "2026-12-14",
-    "sourceDate": "…",                    // dataset publication / last-modified date if known
+    "retrievedAt": "2026-12-14",          // date the tiles were read; pinned in studies.yaml
+    "tilePublishedAt": "…",               // latest HTTP Last-Modified of the tiles: when USGS last published
+                                          // them, NOT a lidar acquisition date (the 1/3″ product mosaics
+                                          // source projects from several years)
     "originalResolutionMeters": 10,
     "license": "Public domain (USGS)"
   },
@@ -86,7 +88,7 @@ can drift through real terrain without running off the data.
     "viewport": { "x": 40, "y": 30, "w": 300, "h": 260 },  // default visible window, grid units
     "defaultRotation": 0,                  // degrees clockwise, applied about viewport centre
     "drift": { "dx": 40, "dy": -12 },      // total ambient translation over one cycle, grid units; must stay inside the grid
-    "cycleSeconds": 120,
+    "cycleSeconds": 180,                   // one full ambient cycle, out and back (SPEC §6.5: 60–180 s)
     "marker": { "x": 210, "y": 140 },      // resting survey marker position, grid units (a meaningful point: a summit, a confluence)
     "palette": null                        // optional named palette override
   },
@@ -174,7 +176,8 @@ Additive clarifications from the pipeline side; nothing above changes shape.
   (constant-elevation regions in the lidar DEM) are water. They are `-32768` in `elevation.bin` and
   inside `water.d`; contours never cross them. `processing.waterBodies` lists each with its level.
 - **`elevation.min`** is the lowest *land* value and may be 0.
-- **Extra manifest fields** (optional, informative): `source.urls`, `source.sourceDates`,
+- **Extra manifest fields** (optional, informative): `source.urls`, `source.tilesPublishedAt`
+  (per tile), `source.tilePublishedNote`,
   `source.sourceCrs`, `source.access`, `processing.waterBodies`, `processing.pipeline`,
   `composition.markerLabel` (place name or `null`) and `composition.markerElevation` (m).
 - **Sizes (v1).** `contours.json` 22–45 KB gzipped, `static.svg` 71–127 KB, `elevation.bin`

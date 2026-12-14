@@ -2,48 +2,52 @@
   "id": "casco-bay-01",
   "regionId": "coastal-maine",
   "regionName": "Coastal Maine",
-  "title": "Casco Bay Islands",
+  "title": "Casco Bay, Harpswell",
   "caption": "Casco Bay, Maine",
-  "description": "Contour study of the island chains of outer Casco Bay, Maine: low, glacially streamlined ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented bathymetry.",
+  "description": "Contour study of the Harpswell peninsulas and islands of eastern Casco Bay, Maine: low, glacially streamlined ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented bathymetry.",
   "bounds": {
-    "west": -70.1635,
-    "south": 43.68355,
-    "east": -70.01243,
-    "north": 43.77888
+    "west": -70.0349,
+    "south": 43.74116,
+    "east": -69.90275,
+    "north": 43.82445
   },
   "projection": "EPSG:26919",
   "verticalDatum": "NAVD88",
   "elevationUnits": "meters",
   "source": {
     "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
-    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n44w071/USGS_13_n44w071.tif",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n44w070/USGS_13_n44w070.tif",
     "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n44w070/USGS_13_n44w070.tif",
       "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n44w071/USGS_13_n44w071.tif"
     ],
     "tiles": [
+      "USGS_13_n44w070",
       "USGS_13_n44w071"
     ],
     "retrievedAt": "2026-12-14",
-    "sourceDate": "2024-06-17",
-    "sourceDates": {
+    "tilePublishedAt": "2026-05-20",
+    "tilesPublishedAt": {
+      "USGS_13_n44w070": "2026-05-20",
       "USGS_13_n44w071": "2024-06-17"
     },
-    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+    "tilePublishedNote": "HTTP Last-Modified date of each tile in the USGS staged-products bucket, i.e. when the tile was last published. Not an acquisition date: the 1/3 arc-second product mosaics lidar and other source projects collected in different years.",
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights",
     "originalResolutionMeters": 10,
     "license": "Public domain (USGS)",
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 32.0,
-    "smoothing": "land-only normalized gaussian, sigma=1.8 cells (57.6 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (9.6 m); rings < 6.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 28.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (33.6 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.4 grid units (11.2 m); rings < 6.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
       "warped from EPSG:4269 to EPSG:26919 (GDAL warper)",
-      "resampled (average) from ~10 m to 32 m",
+      "resampled (average) from ~10 m to 28 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "7 cells of isolated water specks (<6 cells) reclassified as land",
-      "32 cells of land specks (<3 cells) treated as water",
-      "land-only (normalized) gaussian smoothing, sigma=1.8 cells",
+      "16 cells of isolated water specks (<6 cells) reclassified as land",
+      "39 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
@@ -53,26 +57,26 @@
   "grid": {
     "cols": 376,
     "rows": 326,
-    "cellSizeMeters": 32.0,
-    "originX": 406369.0,
-    "originY": 4847814.0
+    "cellSizeMeters": 28.0,
+    "originX": 416782.0,
+    "originY": 4852772.0
   },
   "geo": {
-    "a": -70.1634440517,
-    "b": 0.0003972704,
-    "c": 5.2151e-06,
-    "d": 43.7774761852,
-    "e": 3.7816e-06,
-    "f": -0.0002880738,
-    "maxErrorDeg": 5.86e-05
+    "a": -70.0348531076,
+    "b": 0.0003479233,
+    "c": 4.0709e-06,
+    "d": 43.82334977,
+    "e": 2.9494e-06,
+    "f": -0.0002520717,
+    "maxErrorDeg": 4.5e-05
   },
   "elevation": {
     "min": 0.0,
-    "max": 53.3,
+    "max": 59.8,
     "contourInterval": 2,
     "indexContourInterval": 10,
-    "levelCount": 25,
-    "maxExaggeration": 8
+    "levelCount": 28,
+    "maxExaggeration": 16
   },
   "water": {
     "present": true,
@@ -90,13 +94,13 @@
       "dx": 36,
       "dy": -22
     },
-    "cycleSeconds": 120,
+    "cycleSeconds": 180,
     "marker": {
-      "x": 107.5,
-      "y": 144.5
+      "x": 135.5,
+      "y": 94.5
     },
     "markerLabel": null,
-    "markerElevation": 53.3,
+    "markerElevation": 43.4,
     "palette": null
   },
   "assets": {

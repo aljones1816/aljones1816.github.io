@@ -270,6 +270,12 @@ const prepaint = `(function (pick) {
 
   .terrain__explore {
     justify-self: end;
+    /* ≥ 24px hit area (WCAG 2.5.8) without moving the caption: the extra height is taken
+       back with negative margins, so the visible type and the row's rhythm are unchanged. */
+    min-height: 24px;
+    margin-block: calc((1.4em - 24px) / 2);
+    padding-inline: 2px;
+    margin-inline-end: -2px;
     text-decoration: underline;
     text-decoration-color: var(--color-rule);
     text-decoration-thickness: 1px;
@@ -390,7 +396,8 @@ const prepaint = `(function (pick) {
     cursor: grabbing;
   }
 
-  .terrain--exploring .terrain__pause {
+  .terrain--exploring .terrain__pause,
+  .terrain--exploring .terrain__spot {
     visibility: hidden;
   }
 
@@ -589,6 +596,25 @@ const prepaint = `(function (pick) {
   }
 
   @container (max-width: 26rem) {
+    /* Narrow plates: the hint gets its own line above the scale bar instead of sharing the
+       bottom edge with it. */
+    .terrain :global(.tx-hint) {
+      left: var(--space-3);
+      right: auto;
+      bottom: calc(var(--space-3) + 1.25rem);
+      max-width: calc(100% - 2 * var(--space-3));
+      margin-left: -4px;
+      text-align: left;
+    }
+
+    .terrain:global(.terrain--relief) :global(.tx-hint) {
+      bottom: var(--space-3);
+    }
+
+    .terrain :global(.tx-more) {
+      display: none;
+    }
+
     .terrain :global(.tx-label) {
       font-size: 0;
     }

@@ -26,12 +26,13 @@
       "USGS_13_n31w099"
     ],
     "retrievedAt": "2026-12-14",
-    "sourceDate": "2025-05-12",
-    "sourceDates": {
+    "tilePublishedAt": "2025-05-12",
+    "tilesPublishedAt": {
       "USGS_13_n31w098": "2025-05-12",
       "USGS_13_n31w099": "2025-05-12"
     },
-    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+    "tilePublishedNote": "HTTP Last-Modified date of each tile in the USGS staged-products bucket, i.e. when the tile was last published. Not an acquisition date: the 1/3 arc-second product mosaics lidar and other source projects collected in different years.",
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights",
     "originalResolutionMeters": 10,
     "license": "Public domain (USGS)",
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
@@ -112,7 +113,7 @@
       "dx": 30,
       "dy": 16
     },
-    "cycleSeconds": 120,
+    "cycleSeconds": 180,
     "marker": {
       "x": 130.5,
       "y": 108.5

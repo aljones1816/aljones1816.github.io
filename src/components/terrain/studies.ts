@@ -75,7 +75,7 @@ function readStyle(svgPath: string, water: boolean): { style: StudyStyle; spacin
   const fills = [...svg.matchAll(/style="fill:(#[0-9A-Fa-f]{6})(?:;fill-opacity:([\d.]+))?;fill-rule:evenodd/g)].map(
     (m) => [m[1], m[2] ? Number(m[2]) : 1] as [string, number],
   );
-  const waterFill = water && fills.length ? fills.shift()![0] : "#DADFD5";
+  const waterFill = water && fills.length ? fills.shift()![0] : "#D3DBD4";
   // Grid spacing: distance between the first two vertical km-grid lines.
   const g = svg.match(/class="g" d="M([\d.]+) [\d.]+V[\d.]+M([\d.]+) /);
   return {

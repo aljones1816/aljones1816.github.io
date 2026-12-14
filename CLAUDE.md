@@ -12,8 +12,9 @@ changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data co
 - Self-hosted fonts via Fontsource: Newsreader (serif), Bricolage Grotesque (sans),
   IBM Plex Mono (annotation).
 - `@astrojs/rss` (notes feed at `/rss.xml`), `@astrojs/sitemap`.
-- No UI framework, no CSS framework, no analytics, no client-side JS except a tiny
-  inline redirect for old `/#/notes/<slug>` links on the homepage.
+- No UI framework, no CSS framework, no analytics. Client-side JS exists only on the homepage:
+  a tiny inline redirect for old `/#/notes/<slug>` links, and the Living Terrain (below), which
+  is progressive enhancement over a static SVG. Every other page ships no JavaScript.
 
 ## Commands
 
@@ -24,7 +25,8 @@ changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data co
 - `npm run preview` — serve `dist/`.
 - `SHOW_DRAFTS=true npm run build` — review build including drafts (separate cache). Never deploy.
 - `node scripts/render-og.cjs` — re-render `public/og.png` and `public/apple-touch-icon.png`
-  from `scripts/og-image.html` (needs Playwright + Chromium available; not a dependency).
+  from `scripts/og-image.html` (needs Playwright + Chromium available; not a dependency). The OG
+  card uses `public/terrain/mount-desert-island-01/static.svg`; re-render it if that study changes.
 
 ## Layout of the repo
 
@@ -34,7 +36,7 @@ src/
   content/
     notes/*.md             articles
     projects/*.md          projects
-    workbench/*.md         experiments (currently empty: page shows an empty state)
+    workbench/*.md         experiments (an empty collection shows an empty state)
     pages/*.md             home, now, about, colophon, notes, projects, workbench copy
   data/site.ts             site name, nav, contact links
   lib/content.ts           collection helpers, draft filtering, date formatting
@@ -113,9 +115,18 @@ Set visibility to `dev` before launch if real photos are not in yet.
 
 `src/components/terrain/LivingTerrain.astro` renders the homepage artwork from the studies in
 `src/data/terrain/` and `public/terrain/` (produced by `terrain/pipeline/`; see
-`terrain/pipeline/README.md` and `docs/TERRAIN_CONTRACT.md`). Client code lives in
-`src/components/terrain/client/` and is split so only `main.ts` loads up front; live contours,
-exploration and relief load lazily. `?study=<id>` forces a study. Its interface:
+`terrain/pipeline/README.md` and `docs/TERRAIN_CONTRACT.md`).
+
+How the JS is layered (each step is optional; without JS the build-day study's static SVG shows):
+- an inline pre-paint script in the figure picks the study (`?study=<id>`, else the visitor's
+  choice from sessionStorage, else the date in Maine) and points the plate and caption at it;
+- `client/main.ts` (the only bundled module that loads up front, ~3 KB gzipped) wires the study
+  stepper, pause button and ambient scheduling (paused off-screen, in hidden tabs and for
+  `prefers-reduced-motion`);
+- `client/live.ts` loads when idle: draws the study live from `contours.json` and runs the slow
+  drift (one out-and-back cycle per manifest `cycleSeconds`);
+- `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
+- `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback. Its interface:
 `<LivingTerrain class? />`, a root `<figure class="terrain">` that fills its container, plate
 aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure.
 Hero layout CSS lives in `src/pages/index.astro`, not in the component.

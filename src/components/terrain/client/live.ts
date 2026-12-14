@@ -91,8 +91,9 @@ export async function attachLive(layer: Layer): Promise<void> {
   if (img) requestAnimationFrame(() => requestAnimationFrame(() => img.remove()));
 }
 
-/** Slow back-and-forth drift along composition.drift: one leg per cycleSeconds, eased so it
- * never snaps. The stage is the default viewport, so percentages are grid-exact at any size. */
+/** Slow back-and-forth drift along composition.drift. cycleSeconds is the whole cycle (out
+ * and back, SPEC §6.5: 60–180 s), so each leg takes half of it; eased so it never snaps. The
+ * stage is the default viewport, so percentages are grid-exact at any size. */
 export function startDrift(layer: Layer): Animation {
   const s = layer.study;
   const [dx, dy] = s.drift;
@@ -102,7 +103,7 @@ export function startDrift(layer: Layer): Animation {
       { transform: `translate(${(-dx / s.view.w) * 100}%, ${(-dy / s.view.h) * 100}%)` },
     ],
     {
-      duration: s.cycle * 1000,
+      duration: (s.cycle * 1000) / 2,
       iterations: Infinity,
       direction: "alternate",
       easing: "cubic-bezier(0.37, 0, 0.63, 1)", // ease-in-out sine

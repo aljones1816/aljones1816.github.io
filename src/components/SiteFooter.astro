@@ -68,4 +68,13 @@ const year = new Date().getFullYear();
       align-items: start;
     }
   }
+
+  /* Too narrow for one row of four: a deliberate two-by-two block rather than a widow. */
+  @media (max-width: 419px) {
+    .site-footer__links {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      column-gap: var(--space-7);
+    }
+  }
 </style>

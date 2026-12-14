@@ -14,7 +14,7 @@ PALETTE = {
     "ink": "#263D41",       # index contours, grid, shoreline
     "fog": "#D2D9CB",       # band fill
     "limestone": "#F1EFE6", # band fill
-    "water": "#DADFD5",     # quiet water tone, a cool step off the paper
+    "water": "#D3DBD4",     # quiet water tone: a cool, visible step below the paper (land)
 }
 
 

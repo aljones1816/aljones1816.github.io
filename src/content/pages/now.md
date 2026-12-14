@@ -1,7 +1,9 @@
 ---
 title: "Now"
 description: "What Alan Jones is doing at the moment: a short, hand-kept snapshot."
-updated: 2026-12-14
+# Set `updated` to the date you last revised this page. Until it is set, no "Updated" line
+# is shown on the live site (dev builds show a draft marker instead).
+# updated: 2027-01-01
 
 # These items also appear in "Currently" on the homepage.
 # `draft: true` items show in dev only.

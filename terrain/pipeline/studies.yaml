@@ -9,8 +9,9 @@
 defaults:
   dataset: "13"            # USGS 3DEP 1/3 arc-second ("1" = 1 arc-second fallback)
   viewport: [320, 284]     # default visible window, grid units (≈ 9:8, the hero artwork aspect)
-  drift: [36, -10]         # ambient translation over one cycle, grid units
-  cycle_seconds: 120
+  drift: [36, -10]         # ambient translation, out and back once per cycle, grid units
+  cycle_seconds: 180       # one full ambient cycle (out and back), seconds; SPEC §6.5 60–180
+  retrieved_at: "2026-12-14"  # date the source tiles were read; pinned so rebuilds are byte-identical
   rotation: 0              # degrees clockwise, about the viewport centre
   sigma: 1.0               # gaussian smoothing, cells
   simplify: 0.3            # Douglas-Peucker tolerance, grid units
@@ -68,18 +69,18 @@ studies:
     interval: 20
     sigma: 1.6
     drift: [30, -10]
-    cycle_seconds: 150
     marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 500, label: Cadillac Mountain}
     expect: [455, 475]
     notes: candidate me-c. The whole island as a figure on open water; Somes Sound and the Great Ponds read clearly.
 
   - id: colorado-river-01
     region: texas-hill-country
-    title: Colorado River, Balcones Escarpment
+    title: Colorado River, Balcones Canyonlands
     caption: Colorado River, Texas Hill Country
     description: >-
-      Contour study of the Colorado River winding through the Balcones Escarpment west of Austin,
-      Texas, where the river (here Lake Austin) is incised into limestone hills and side canyons.
+      Contour study of the Colorado River winding through the Balcones Canyonlands west of Austin,
+      Texas, at the edge of the Balcones Escarpment, where the river (here Lake Austin) is incised
+      into limestone hills and side canyons.
       Drawn from USGS lidar-derived elevation data.
     center: [-97.86, 30.35]
     cell: 28
@@ -109,17 +110,24 @@ studies:
 
   - id: casco-bay-01
     region: coastal-maine
-    title: Casco Bay Islands
+    title: Casco Bay, Harpswell
     caption: Casco Bay, Maine
     description: >-
-      Contour study of the island chains of outer Casco Bay, Maine: low, glacially streamlined
-      ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS
-      lidar-derived elevation data; open water is left blank, with no invented bathymetry.
-    center: [-70.095, 43.728]
-    cell: 32
+      Contour study of the Harpswell peninsulas and islands of eastern Casco Bay, Maine: low,
+      glacially streamlined ridges partly drowned by the sea, all running northeast–southwest.
+      Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented
+      bathymetry.
+    center: [-69.975, 43.78]
+    cell: 28
     interval: 2
-    sigma: 1.8
+    sigma: 1.2
+    simplify: 0.4
     min_ring_area: 6
     drift: [36, -22]
-    expect: [30, 70]
-    notes: candidate me-i. Sparse islands on open water; 2 m interval (index 10 m) gives low-relief islands real character.
+    # highest ground on the western finger (Harpswell Neck), kept clear of the plate edges
+    marker: {lonlat: [-69.987, 43.7999], snap: max, radius_m: 400}
+    expect: [35, 55]
+    notes: >-
+      candidate me-a (was me-i, the scattered outer islands, until the fix round: land and water
+      read alike and the dots were busy). Parallel glaciated fingers give one coherent gesture;
+      2 m interval (index 10 m), light smoothing so contours stay close to the readout.

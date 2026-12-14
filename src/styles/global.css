@@ -30,7 +30,7 @@
 
   /* Type scale (SPEC §3.2), fluid between ~360px and ~1440px */
   --step-hero: clamp(3.25rem, 1.55rem + 6.6vw, 6rem);       /* 52 → 96 */
-  --step-page: clamp(2.625rem, 1.9rem + 3.1vw, 4.5rem);     /* 42 → 72 */
+  --step-page: clamp(2.25rem, 1.5rem + 3.9vw, 4.5rem);      /* 36 → 72 */
   --step-section: clamp(2rem, 1.5rem + 2vw, 3rem);          /* 32 → 48 */
   --step-project: clamp(1.875rem, 1.4rem + 1.9vw, 2.75rem); /* 30 → 44 */
   --step-listing: clamp(1.3125rem, 1.15rem + 0.6vw, 1.625rem); /* 21 → 26 */
@@ -62,7 +62,7 @@
   --page-max: 1320px;
   --page-margin: clamp(1.25rem, 0.4rem + 3.6vw, 4rem); /* 20 → 64 */
   --gutter: clamp(1rem, 0.6rem + 1.4vw, 2rem);         /* 16 → 32 */
-  --measure: 66ch;
+  --measure: 53ch;     /* ≈ 68–72 characters a line in Newsreader at body size */
 
   /* Lines */
   --hairline: 1px solid var(--color-rule);
@@ -281,10 +281,16 @@ a {
   font-size: var(--step-page);
   font-weight: 400;
   line-height: 1.04;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.024em;
   color: var(--color-ink);
-  font-optical-sizing: auto;
   text-wrap: balance;
+}
+
+/* Long titles on narrow screens: balance strands single words ("Cheap." / "Judgment"). */
+@media (max-width: 599px) {
+  .page-title {
+    text-wrap: pretty;
+  }
 }
 
 .lede {
@@ -353,7 +359,6 @@ li.draft {
   line-height: 1.62;
   color: var(--color-body);
   max-width: var(--measure);
-  font-optical-sizing: auto;
   hanging-punctuation: first;
   text-wrap: pretty;
 }

@@ -105,7 +105,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
 
   <!-- ── 02 Recent notes · 03 Currently ────────────────────────────────── -->
   <section class="section wrap grid journal">
-    <div class="journal__notes" aria-labelledby="recent-notes">
+    <section class="journal__notes" aria-labelledby="recent-notes">
       <SectionHead
         number="02"
         label="Recent notes"
@@ -126,7 +126,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
           </li>
         ))}
       </ol>
-    </div>
+    </section>
 
     <aside class="journal__now" aria-labelledby="currently">
       <SectionHead number="03" label="Currently" id="currently" />
@@ -140,8 +140,10 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
       </dl>
       <p class="now-more">
         <a class="link-arrow" href="/now">The full Now page<Arrow /></a>
-        {now.data.updated && (
+        {now.data.updated ? (
           <span class="mono">Updated <time datetime={isoDate(now.data.updated)}>{formatDate(now.data.updated)}</time></span>
+        ) : showDrafts && (
+          <span class="mono"><span class="draft-badge">Draft</span> Updated date not set</span>
         )}
       </p>
     </aside>
@@ -204,10 +206,11 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     margin-top: var(--space-6);
     font-family: var(--font-serif);
     font-size: var(--step-hero);
-    font-weight: 400;
-    font-optical-sizing: auto;
+    /* Newsreader ships here as the weight-axis-only build (text optical size). A touch
+       lighter and tighter than the text defaults so it carries like a display cut at 96px. */
+    font-weight: 380;
     line-height: 0.98;
-    letter-spacing: -0.022em;
+    letter-spacing: -0.034em;
     color: var(--color-ink);
   }
 
@@ -218,7 +221,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
 
   .hero__title em {
     font-style: italic;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.026em;
   }
 
   .hero__foot {
@@ -246,16 +249,18 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     }
   }
 
-  /* Split hero from 900px: text in columns 1–6, artwork in 7–12. */
+  /* Split hero from 900px (SPEC §5.2): text about 44%, artwork about 56% of the content
+     width. A two-track grid rather than the 12 columns, which only split 50/50 or 42/58. */
   @media (min-width: 900px) {
     .hero {
-      --terrain-aspect: 8 / 7;
+      --terrain-aspect: 1 / 1;
+      grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
       padding-top: clamp(3rem, 1rem + 4vw, 5.5rem);
       align-items: start;
     }
 
     .hero__text {
-      grid-column: 1 / 7;
+      grid-column: 1;
       align-self: stretch;
       /* Bottom of the intro block lines up with the bottom of the plate,
          leaving the caption to hang below the artwork on its own. */
@@ -263,7 +268,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     }
 
     .hero__figure {
-      grid-column: 7 / 13;
+      grid-column: 2;
     }
 
     .hero__foot {
@@ -283,6 +288,21 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   @media (min-width: 1100px) {
     .hero__title {
       margin-top: var(--space-7);
+    }
+  }
+
+  /* The plate gets shallower as the column widens, so it stays within ~480–600px tall while
+     remaining at least as tall as the text block beside it (the intro's last line sits on the
+     plate's bottom edge). */
+  @media (min-width: 1280px) {
+    .hero {
+      --terrain-aspect: 8 / 7;
+    }
+  }
+
+  @media (min-width: 1440px) {
+    .hero {
+      --terrain-aspect: 5 / 4;
     }
   }
 

@@ -78,17 +78,17 @@ def tile_last_modified(url: str) -> str | None:
 # ----------------------------------------------------------------------------- DEM (cached)
 
 def load_dem(grid: Grid, dataset: str):
+    """Warped elevation for the grid, from the cache or the source tiles."""
     key = hashlib.sha1(json.dumps([grid.crs, grid.origin_x, grid.origin_y, grid.cell, grid.cols,
                                    grid.rows, dataset]).encode()).hexdigest()[:16]
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, f"dem-{key}.npz")
     if os.path.exists(p):
         f = np.load(p, allow_pickle=False)
-        return f["z"], [str(t) for t in f["tiles"]], str(f["retrieved"])
+        return f["z"], [str(t) for t in f["tiles"]]
     z, tiles = read_grid(grid, dataset)
-    retrieved = dt.date.today().isoformat()
-    np.savez_compressed(p, z=z, tiles=np.array(tiles), retrieved=np.array(retrieved))
-    return z, tiles, retrieved
+    np.savez_compressed(p, z=z, tiles=np.array(tiles))
+    return z, tiles
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -113,8 +113,12 @@ def auto_bands(levels: list[float], index_interval: float, zmax: float) -> list[
 
 
 def max_exaggeration(relief: float, width_m: float) -> int:
+    """Largest vertical exaggeration whose relief stays under 0.3 of the view width. 16x is
+    offered only for very low-relief studies (under 100 m of relief, i.e. the Casco Bay islands),
+    where 8x still reads almost flat."""
+    steps = (1, 2, 4, 8, 16) if relief < 100 else (1, 2, 4, 8)
     best = 1
-    for v in (1, 2, 4, 8):
+    for v in steps:
         if v * relief / width_m <= 0.3:
             best = v
     return best
@@ -144,7 +148,11 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
     vcx, vcy = vp["x"] + vw / 2, vp["y"] + vh / 2
     grid = Grid(crs, float(round(px - vcx * cell)), float(round(py + vcy * cell)), cell, cols, rows)
 
-    raw, tiles, retrieved = load_dem(grid, dataset)
+    raw, tiles = load_dem(grid, dataset)
+    # Pinned in studies.yaml (not today's date) so a rebuild is byte-identical.
+    retrieved = str(s.get("retrieved_at") or "")
+    if production and not retrieved:
+        raise SystemExit(f"{sid}: set retrieved_at in studies.yaml (date the source tiles were read)")
     interval = float(s["interval"])
     index_interval = interval * int(s.get("index_every", 5))
     surf = prepare(raw, cell=cell, sigma=float(s.get("sigma", 1.0)), flat_lakes=bool(s.get("flat_lakes", True)),
@@ -237,7 +245,9 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
     mlon, mlat = grid.grid_to_lonlat([mx], [my])
     region = s["region"]
     ds = DATASETS[dataset]
-    source_dates = {t: tile_last_modified(tile_url(t, dataset)) for t in tiles} if production else {}
+    # HTTP Last-Modified of each tile object: when USGS last published that tile, NOT when the
+    # lidar was flown (the 1/3" product mosaics lidar projects from several different years).
+    published = {t: tile_last_modified(tile_url(t, dataset)) for t in tiles} if production else {}
     manifest = {
         "id": sid,
         "regionId": region,
@@ -254,10 +264,13 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
             "url": tile_url(tiles[0], dataset),
             "urls": [tile_url(t, dataset) for t in tiles],
             "tiles": [f"{ds['prefix']}{t}" for t in tiles],
-            "retrievedAt": retrieved,
-            "sourceDate": max([d for d in source_dates.values() if d], default=None),
-            "sourceDates": {f"{ds['prefix']}{t}": d for t, d in source_dates.items()},
-            "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+            "retrievedAt": retrieved or None,
+            "tilePublishedAt": max([d for d in published.values() if d], default=None),
+            "tilesPublishedAt": {f"{ds['prefix']}{t}": d for t, d in published.items()},
+            "tilePublishedNote": "HTTP Last-Modified date of each tile in the USGS staged-products bucket, i.e. "
+                                 "when the tile was last published. Not an acquisition date: the 1/3 arc-second "
+                                 "product mosaics lidar and other source projects collected in different years.",
+            "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights",
             "originalResolutionMeters": ds["resolution_m"],
             "license": "Public domain (USGS)",
             "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/",

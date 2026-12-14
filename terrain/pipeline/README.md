@@ -79,7 +79,8 @@ works out which tiles a study needs and mosaics them (the Gaviota study spans tw
 6. **Assets.** `contours.json` (whole grid), `elevation.bin` (unsmoothed resampled elevation,
    Int16 decimetres, water = −32768), `static.svg` (default viewport only, recomputed from a crop
    so its size tracks what is visible), and the manifest with full provenance (tile URLs,
-   Last-Modified dates, retrieval date, CRS, datum, every transformation, detected water bodies).
+   `tilePublishedAt` (the tiles' HTTP Last-Modified, i.e. USGS publication, not lidar acquisition:
+   the 1/3″ product mosaics projects from several years), the pinned retrieval date, CRS, datum, every transformation, detected water bodies).
 7. **Checks at build time.** The grid→lon/lat affine is fitted by least squares over a 25×25
    lattice and must be < 0.001° max error (typically 2×10⁻⁵–4×10⁻⁴°). The viewport must stay inside
    the grid across the drift, and the marker must be visible at both ends of the drift.
@@ -110,7 +111,8 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 | `viewport` | `[w, h]` grid units of the default composition (default 320×284) |
 | `rotation` | degrees clockwise the terrain is turned on screen, about the viewport centre |
 | `drift` | `[dx, dy]` grid units of ambient translation per cycle (grid axes) |
-| `cycle_seconds` | ambient cycle length |
+| `cycle_seconds` | one full ambient cycle, out and back (SPEC §6.5: 60–180 s; default 180) |
+| `retrieved_at` | date the source tiles were read (set in `defaults`); pinned so rebuilds are byte-identical |
 | `interval`, `index_every` | contour interval (m), index every n-th level |
 | `sigma` | smoothing, cells |
 | `simplify`, `min_ring_area` | simplification tolerance (grid units), minimum ring area (cells²) |
@@ -126,7 +128,7 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 Terrain paper `#E7E8DE` ground; lichen `#84998B` contours at 0.75 px; deep-ink `#263D41` index
 contours at 1.3 px / 0.82 opacity; two quiet bands (fog `#D2D9CB` at 0.55 and 0.95 opacity) on the
 upper tiers; a 0.5 px ink grid at 13 % on the UTM kilometre lines (250 m–2 km depending on scale);
-water a cool step off the paper (`#DADFD5`) with a 0.9 px ink shoreline at ≤ 0.5 opacity. All
+water a cool step off the paper (`#D3DBD4`) with a 0.9 px ink shoreline at ≤ 0.5 opacity. All
 strokes use `vector-effect: non-scaling-stroke`, so the widths are screen pixels at any display
 size. No marker or text: the component draws annotations.
 

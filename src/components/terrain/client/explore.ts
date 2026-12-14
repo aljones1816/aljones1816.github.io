@@ -34,7 +34,7 @@ export interface Explorer {
 }
 
 const MAX_ZOOM = 4;
-const VE_STEPS = [1, 2, 4, 8];
+const VE_STEPS = [1, 2, 4, 8, 16]; // 16× only where the manifest allows it (very low relief)
 
 function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -83,12 +83,15 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
   const scaleBar = h("i", "");
   const scaleText = h("span", "");
   scale.append(scaleBar, scaleText);
-  const hint = h(
-    "p",
-    "tx-hint",
-    { "aria-hidden": "true" },
-    coarse ? "Touch to survey · pinch to zoom" : "Hover to survey · drag to pan · scroll to zoom",
-  );
+  const hint = h("p", "tx-hint", { "aria-hidden": "true" });
+  // The trailing clauses (in .tx-more) drop on narrow plates, so the hint stays on one line.
+  const setHint = (lead: string, more = "") => {
+    hint.replaceChildren(lead);
+    if (more) hint.append(h("span", "tx-more", {}, more));
+  };
+  const contourHint = () =>
+    coarse ? setHint("Touch to survey", " · pinch to zoom") : setHint("Hover to survey", " · drag to pan · scroll to zoom");
+  contourHint();
   const leader = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   leader.setAttribute("class", "tx-leader");
   leader.setAttribute("aria-hidden", "true");
@@ -246,15 +249,22 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     const p = plate.getBoundingClientRect();
     const rw = read.offsetWidth;
     const rh = read.offsetHeight;
-    const right = px! + 32 + rw < p.width - 6 || px! - 32 - rw < 6;
+    // The side with room; on narrow plates, the side with more room.
+    const roomR = p.width - 6 - (px! + 32);
+    const roomL = px! - 32 - 6;
+    const right = roomR >= rw || (roomL < rw && roomR >= roomL);
     const up = py! - 22 - rh / 2 > 6;
     const dx = right ? 1 : -1;
     const dy = up ? -1 : 1;
     const ex = px! + dx * 22;
     const ey = py! + dy * 16;
     leaderPath.setAttribute("d", `M${px! + dx * 4} ${py! + dy * 3}L${ex} ${ey}H${ex + dx * 8}`);
-    const lx = right ? ex + 11 : ex - 11 - rw;
-    const ly = Math.min(Math.max(ey - rh / 2, 4), p.height - rh - 4);
+    const lx0 = right ? ex + 11 : ex - 11 - rw;
+    const lx = Math.min(Math.max(lx0, 4), p.width - rw - 4);
+    // If keeping it inside the plate slid it over the crosshair, set it clear above or below.
+    const covers = lx < px! + 12 && lx + rw > px! - 12;
+    const ly0 = covers ? (up ? py! - 14 - rh : py! + 14) : ey - rh / 2;
+    const ly = Math.min(Math.max(ly0, 4), p.height - rh - 4);
     read.style.transform = `translate(${lx}px, ${ly}px)`;
   }
 
@@ -459,7 +469,8 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     if (!steps.includes(ve)) ve = Math.min(2, s.maxVE);
     veBar.replaceChildren(h("span", "tx-label", { "aria-hidden": "true" }, "Vertical exaggeration"));
     for (const v of steps) {
-      const b = h("button", "tx-btn", { type: "button", "aria-pressed": String(v === ve), "aria-label": `${v} times` }, `${v}×`);
+      // The accessible name is the visible "2×" (WCAG 2.5.3); the group supplies the context.
+      const b = h("button", "tx-btn", { type: "button", "aria-pressed": String(v === ve) }, `${v}×`);
       b.addEventListener("click", () => {
         ve = v;
         veBar.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -468,6 +479,17 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
       });
       veBar.append(b);
     }
+  }
+
+  /** The application's label describes the keys of the current mode. */
+  function setArtLabel() {
+    const s = study();
+    art.setAttribute(
+      "aria-label",
+      mode === "relief"
+        ? `Relief model of ${s.caption}. Arrow keys turn the model, Escape closes.`
+        : `Survey of ${s.caption}. Arrow keys move the survey point, plus and minus zoom, Escape closes.`,
+    );
   }
 
   async function setMode(m: "contour" | "relief") {
@@ -479,14 +501,10 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     veBar.hidden = m !== "relief";
     zoomBar.hidden = m === "relief";
     scale.hidden = m === "relief";
-    hint.textContent =
-      m === "relief"
-        ? coarse
-          ? "Drag to turn the model"
-          : "Drag or use arrow keys to turn the model"
-        : coarse
-          ? "Touch to survey · pinch to zoom"
-          : "Hover to survey · drag to pan · scroll to zoom";
+    if (m === "contour") contourHint();
+    else if (coarse) setHint("Drag to turn the model");
+    else setHint("Drag to turn", " · or use arrow keys");
+    setArtLabel();
     drawSurvey();
     if (m === "contour") {
       relief?.destroy();
@@ -522,7 +540,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
       );
     } catch {
       ctx.announce("Relief view is unavailable here.");
-      hint.textContent = "Relief view unavailable";
+      setHint("Relief view unavailable");
       mode = "relief";
       setMode("contour");
     } finally {
@@ -545,10 +563,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     ctx.stopAmbient(l);
     cam = { x: s.view.x + ox, y: s.view.y + oy, w: s.view.w, h: s.view.h };
     applyCam();
-    art.setAttribute(
-      "aria-label",
-      `Survey of ${s.caption}. Arrow keys move the survey point, plus and minus zoom, Escape closes.`,
-    );
+    setArtLabel();
     loadElevation(s)
       .then((e) => {
         if (layer !== l) return;
