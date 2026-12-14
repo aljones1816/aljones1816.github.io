@@ -2,6 +2,7 @@
 /** Interior text page: masthead, then prose in the reading column with an optional side rail. */
 import BaseLayout from "./BaseLayout.astro";
 import PageHeader from "../components/PageHeader.astro";
+import "../styles/editorial.css";
 
 interface Props {
   title: string;
@@ -23,35 +24,3 @@ const { title, description, label, heading = title, lede } = Astro.props;
     </div>
   </div>
 </BaseLayout>
-
-<style>
-  .prose-page {
-    padding-top: var(--space-7);
-    row-gap: var(--space-6);
-  }
-
-  .prose-page__rail,
-  .prose-page__body {
-    grid-column: 1 / -1;
-  }
-
-  .prose-page__rail:empty {
-    display: none;
-  }
-
-  @media (min-width: 1000px) {
-    .prose-page__rail {
-      grid-column: 1 / 4;
-      grid-row: 1;
-    }
-
-    .prose-page__rail:empty {
-      display: block;
-    }
-
-    .prose-page__body {
-      grid-column: 4 / 12;
-      grid-row: 1;
-    }
-  }
-</style>

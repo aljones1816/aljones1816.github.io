@@ -53,3 +53,16 @@ This applies to the editor layer, the Markdown renderer, the UI framework choice
 **Gate before relying on mobile:** testing on a real iOS and Android device.
 
 The reasons are in `studio/docs/EDITOR_DECISION.md`.
+
+## 10. DNS moved to Cloudflare (2026-12-14)
+
+alanjones.dev nameservers now point to Cloudflare (Free plan). The 18 records were copied from Porkbun, all DNS only:
+- **Website:** the apex A records for GitHub Pages and `www`.
+- **SetLift:** `fit`.
+- **Email:** Proton MX/SPF/DKIM/DMARC/verification, plus SMTP2GO DKIM/return/link and Porkbun DKIM.
+
+Removed:
+- `resume` (the server is gone) and its stale `_acme-challenge` TXT records.
+- `blog` (unused; a dangling GitHub Pages CNAME).
+
+The site and email were verified working after the move. DNSSEC still has to be re-enabled once the zone is Active (Cloudflare DS record added at Porkbun). The site stays on GitHub Pages until launch.
