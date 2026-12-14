@@ -30,7 +30,7 @@
       "binding": "DB",
       "database_name": "alanjones-studio",
       // Placeholder. DEPLOY.md step 1: `wrangler d1 create alanjones-studio`, then paste the real id.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "11b7003f-c208-4e3c-b8c3-9286e5145309",
       "migrations_dir": "migrations"
     }
   ],
