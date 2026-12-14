@@ -215,7 +215,7 @@ The dev-only dependencies are vitest, happy-dom, vite, commonmark-spec, github-s
 
 The comparison covers every output file: HTML, RSS and assets (80 / 79 files). It was re-run after the final changes.
 
-**Site changes needed** (proposed, not applied):
+**Site changes** (applied in Phase D; see `studio/docs/PUBLISHING.md` §1 for the parity evidence):
 1. `astro.config.mjs`: replace `markdown.processor: satteri({ hastPlugins: [draftsPlugin({ show: SHOW_DRAFTS })] })` with `studioMarkdown({ drafts: { show: SHOW_DRAFTS }, trustedCollections: ["pages"] })`. Keep `shikiConfig` as it is.
    - The drafts plugin is subsumed (`src/lib/drafts.mjs` keeps `SHOW_DRAFTS`).
    - `@astrojs/markdown-satteri` can then be removed.

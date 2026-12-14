@@ -1,0 +1,24 @@
+[
+  {
+    "v": 1,
+    "id": "0123456789abcdef",
+    "width": 2600,
+    "height": 1300,
+    "files": [
+      { "name": "640.webp", "width": 640, "height": 320, "type": "image/webp", "bytes": 9000 },
+      { "name": "1024.webp", "width": 1024, "height": 512, "type": "image/webp", "bytes": 18000 },
+      { "name": "1600.webp", "width": 1600, "height": 800, "type": "image/webp", "bytes": 36000 },
+      { "name": "2400.webp", "width": 2400, "height": 1200, "type": "image/webp", "bytes": 70000 }
+    ]
+  },
+  {
+    "v": 1,
+    "id": "fedcba9876543210",
+    "width": 700,
+    "height": 500,
+    "files": [
+      { "name": "640.webp", "width": 640, "height": 457, "type": "image/webp", "bytes": 8000 },
+      { "name": "700.webp", "width": 700, "height": 500, "type": "image/webp", "bytes": 9000 }
+    ]
+  }
+]

@@ -1,4 +1,4 @@
-/** Scratchpad, media library and settings: designed placeholders for later phases. */
+/** Scratchpad (a designed placeholder) and settings. The media library is views/media.ts. */
 import type { Ctx, View } from "../app.ts";
 import { h } from "../lib/dom.ts";
 import { prefs, setPrefs, type Theme } from "../lib/prefs.ts";
@@ -17,19 +17,6 @@ export function scratchpadView(_m: unknown, ctx: Ctx): View {
       "Scratchpad",
       h("p", { class: "page__lede" }, "Quick notes with no title, slug or metadata. Nothing here is ever published unless you promote it to a draft."),
       emptyState({ title: "The scratchpad is empty", body: "Capture a thought before it goes. Entries can later become drafts.", note: "Capture arrives with persistence (Phase C).", plate: "casco-bay-01", action: { label: "Start a note instead", href: "/new/notes" } }),
-    ),
-  };
-}
-
-export function mediaView(_m: unknown, ctx: Ctx): View {
-  return {
-    title: "Media library",
-    el: page(
-      ctx,
-      "Images and files",
-      "Media library",
-      h("p", { class: "page__lede" }, "Uploads, alt text, captions and credits, with location data removed from public copies."),
-      emptyState({ title: "No media yet", body: "Drag images here, paste them into a document, or upload from your phone.", note: "Uploads arrive in Phase E.", plate: "lake-travis-01" }),
     ),
   };
 }

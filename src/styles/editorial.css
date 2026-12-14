@@ -1,0 +1,215 @@
+/* ==========================================================================
+   Editorial page styles: the note page, interior text pages and their masthead.
+   Shared by the public site (imported by the components named below) and the
+   Survey Studio preview (studio/app/src/views/preview.ts), so the preview frames
+   a document exactly as the published page does. Class names are unique
+   (BEM-style), so these rules are global rather than Astro-scoped.
+   ========================================================================== */
+
+/* ---------- Interior page masthead (src/components/PageHeader.astro) ---------- */
+
+.page-header {
+  padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-7);
+  border-bottom: var(--hairline);
+}
+
+/* Global and zero-specificity so it also reaches slotted content (e.g. a page's intro),
+   which pages can still place on the grid at wider widths. */
+:where(.page-header) > * {
+  grid-column: 1 / -1;
+}
+
+.page-header__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-ink);
+}
+
+.page-header__title {
+  margin-top: var(--space-5);
+}
+
+.page-header__lede {
+  margin-top: var(--space-5);
+  max-width: 40ch;
+}
+
+@media (min-width: 900px) {
+  .page-header__title {
+    grid-column: 1 / 10;
+  }
+
+  .page-header__lede {
+    grid-column: 1 / 8;
+  }
+}
+
+/* ---------- Interior text page (src/layouts/ProsePage.astro) ---------- */
+
+.prose-page {
+  padding-top: var(--space-7);
+  row-gap: var(--space-6);
+}
+
+.prose-page__rail,
+.prose-page__body {
+  grid-column: 1 / -1;
+}
+
+.prose-page__rail:empty {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .prose-page__rail {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  .prose-page__rail:empty {
+    display: block;
+  }
+
+  .prose-page__body {
+    grid-column: 4 / 12;
+    grid-row: 1;
+  }
+}
+
+/* ---------- Note page (src/pages/notes/[slug].astro) ---------- */
+
+.note__head {
+  padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-7);
+}
+
+.note__head > * {
+  grid-column: 1 / -1;
+}
+
+.note__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-ink);
+}
+
+.note__kicker a {
+  text-decoration-color: var(--color-rule);
+}
+
+.note__kicker a:hover {
+  color: var(--color-oxide-deep);
+}
+
+.note__title {
+  margin-top: var(--space-5);
+  max-width: 18ch;
+}
+
+.note__deck {
+  margin-top: var(--space-5);
+  max-width: 46ch;
+  font-style: italic;
+  color: var(--color-body);
+}
+
+.note__body {
+  padding-top: var(--space-6);
+  border-top: var(--rule-strong);
+  row-gap: var(--space-6);
+}
+
+.note__meta,
+.note__prose {
+  grid-column: 1 / -1;
+}
+
+.note__meta dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+.note__meta dd {
+  margin: 2px 0 0;
+  color: var(--color-ink);
+}
+
+.note__prose {
+  margin-inline: auto;
+  width: 100%;
+}
+
+@media (min-width: 1000px) {
+  /* The title spans the full grid (`.note__head > *`). While these rules were Astro-scoped, a
+     `grid-column: 1 / 11` here lost to that rule on specificity and never applied; it is left out
+     so the page renders exactly as before. Its width is held by `max-width: 18ch` above. */
+  .note__meta {
+    grid-column: 1 / 4;
+  }
+
+  .note__meta dl {
+    position: sticky;
+    top: var(--space-6);
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .note__prose {
+    grid-column: 4 / 12;
+    margin-inline: 0;
+  }
+}
+
+.note__nav {
+  margin-top: var(--space-section);
+  padding-top: var(--space-5);
+  border-top: var(--rule-strong);
+  row-gap: var(--space-5);
+}
+
+.note__nav-link {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-2);
+  text-decoration: none;
+  color: var(--color-ink);
+}
+
+.note__nav-title {
+  font-family: var(--font-serif);
+  font-size: var(--step-listing);
+  line-height: 1.22;
+  text-wrap: balance;
+  transition: color var(--dur-hover) var(--ease);
+}
+
+.note__nav-link:hover .note__nav-title {
+  color: var(--color-oxide-deep);
+}
+
+.note__all {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .note__nav-link--older {
+    grid-column: 1 / 6;
+  }
+
+  .note__nav-link--newer {
+    grid-column: 7 / 13;
+    text-align: right;
+  }
+
+  .note__nav > span:first-child {
+    grid-column: 1 / 6;
+  }
+
+  .note__nav > span:nth-child(2) {
+    grid-column: 7 / 13;
+  }
+}

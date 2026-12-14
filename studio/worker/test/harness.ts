@@ -29,14 +29,17 @@ export interface Harness {
   env: Env;
   clock: { now: number };
   call: (method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<{ status: number; body: any; res: Response }>;
+  /** Send raw bytes (media uploads). */
+  put: (path: string, bytes: Uint8Array, contentType: string, headers?: Record<string, string>) => Promise<{ status: number; body: any; res: Response }>;
   reset: () => Promise<void>;
   dispose: () => Promise<void>;
 }
 
-export async function harness(opts: HandleOptions = {}): Promise<Harness> {
-  const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath: path.join(ROOT, "wrangler.jsonc"), persist: false });
+export async function harness(opts: HandleOptions = {}, extraEnv: Partial<Env> = {}): Promise<Harness> {
+  const proxy = await getPlatformProxy<{ DB: D1Database; MEDIA: R2Bucket }>({ configPath: path.join(ROOT, "wrangler.jsonc"), persist: false });
   const db = proxy.env.DB;
-  const env: Env = { DB: db, STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: TEST_DEV_TOKEN };
+  // GitHub publishing is off unless a test configures it (GITHUB_TOKEN etc. in extraEnv).
+  const env: Env = { DB: db, MEDIA: proxy.env.MEDIA, STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: TEST_DEV_TOKEN, ...extraEnv };
   const clock = { now: Date.parse("2026-12-14T12:00:00.000Z") };
   const reset = async () => {
     const { results } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{ name: string }>();
@@ -57,5 +60,16 @@ export async function harness(opts: HandleOptions = {}): Promise<Harness> {
     }
     return { status: res.status, body: parsed, res };
   };
-  return { db, env, clock, call, reset, dispose: () => proxy.dispose() };
+  const put: Harness["put"] = async (p, bytes, contentType, headers = {}) => {
+    const res = await handle(new Request(`http://localhost:8787${p}`, { method: "PUT", headers: { [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN, "Content-Type": contentType, "Content-Length": String(bytes.byteLength), ...headers }, body: bytes }), env, { now: () => clock.now, ...opts });
+    const text = await res.clone().text();
+    let parsed: unknown = text;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      /* not JSON */
+    }
+    return { status: res.status, body: parsed, res };
+  };
+  return { db, env, clock, call, put, reset, dispose: () => proxy.dispose() };
 }

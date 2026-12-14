@@ -5,12 +5,15 @@
  * happens here; it stays in the browser.
  */
 import { parseFrontmatter, splitFrontmatter } from "../../packages/render/src/frontmatter.ts";
+import { mediaRefs } from "../../packages/render/src/resolvers.ts";
 
 export interface Derived {
   title: string;
   description: string;
   tags: string[];
   words: number;
+  /** Studio media ids the source refers to (`/media/<id>/…`), in order of first use. */
+  mediaIds: string[];
 }
 
 export function derive(source: string): Derived {
@@ -29,6 +32,7 @@ export function derive(source: string): Derived {
     description: str(data.description),
     tags: Array.isArray(data.tags) ? data.tags.slice(0, 50).map((t) => String(t).slice(0, 80)) : [],
     words: wordCount(body),
+    mediaIds: mediaRefs(body).slice(0, 500),
   };
 }
 

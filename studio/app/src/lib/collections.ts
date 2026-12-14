@@ -37,7 +37,7 @@ export interface CollectionDef {
 const title: FieldDef = { key: "title", label: "Title", kind: "text", required: true, canvas: true };
 const description: FieldDef = { key: "description", label: "Description", kind: "textarea", required: true, canvas: true, hint: "The deck under the title, and the summary in lists and feeds." };
 const tags: FieldDef = { key: "tags", label: "Tags", kind: "tags", hint: "Lowercase words; press Enter or comma to add." };
-const draft: FieldDef = { key: "draft", label: "Hidden on the public site", kind: "boolean", hint: "Sets draft: true. Studio drafts are never published anyway; this hides an already-published entry." };
+const draft: FieldDef = { key: "draft", label: "Hidden on the public site", kind: "boolean", hint: "Sets draft: true. The studio will not publish a file marked as a draft: the repository is public, so a hidden file would still be readable there. To take a page down, use Unpublish." };
 const links: FieldDef = { key: "links", label: "Links", kind: "links", sourceOnly: true, hint: "Label and URL pairs. Edit in source mode." };
 
 export const COLLECTIONS: Record<Collection, CollectionDef> = {

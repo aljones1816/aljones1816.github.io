@@ -136,7 +136,8 @@ A component is a directive whose name is in the registry (`COMPONENTS` in `packa
 **Common rules:**
 - **Images.** "Image" means a Markdown image `![alt](src "title")`. Images in a component must be in the leading paragraph(s). They may be separated by soft line breaks.
 - **Captions.** In figure, compare and gallery, the caption is the trailing paragraph(s). A caption may contain only paragraphs.
-- **Alt text.** An image without alt text is a warning everywhere. The editor asks for it.
+- **Alt text.** An image without alt text is a warning everywhere. The editor asks for it. For images from the studio's media library (`/media/<id>/<width>.<ext>`) it is an error: the studio will not publish them without alt text (PUBLISHING.md §3).
+- **Library images.** `![alt](/media/<16-hex id>/<width>.<ext>)` points at a derivative published under `public/media/<id>/`. The renderer adds `width`, `height`, `srcset` (all widths of that image) and `sizes` (from the component layout) when the media manifest is known; otherwise it writes a plain `<img>`.
 - **Nesting.** A container component may not be nested inside another component, and an `inset` body or a `fieldnote` may contain only plain Markdown blocks.
 - **Unknown attributes** are a warning. They are preserved in the source and ignored by the renderer.
 - **Layout classes.** `layout=wide|full` adds `layout--wide` / `layout--full`. These classes break the block out of the 53ch measure (CSS in `packages/render/styles/components.css`). On screens narrower than 600px every layout is single-column and full-width within the page margins.

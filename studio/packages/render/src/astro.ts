@@ -4,7 +4,7 @@
  *
  *   // astro.config.mjs
  *   import { studioMarkdown } from "./studio/packages/render/src/astro.ts";
- *   markdown: { processor: studioMarkdown({ drafts: { show: SHOW_DRAFTS } }), shikiConfig: {…} }
+ *   markdown: { processor: studioMarkdown({ drafts: { show: SHOW_DRAFTS }, resolvers }), shikiConfig: {…} }
  *
  * Highlighting reuses Astro's own Shiki helper (already installed with Astro), with the site's
  * `shikiConfig`, so code blocks are byte-identical to what Sätteri produced. No new dependency.
@@ -15,8 +15,8 @@ interface SharedOptions {
   syntaxHighlight?: false | "shiki" | "prism" | { type?: string; excludeLangs?: string[] };
   shikiConfig?: {
     langs?: unknown[];
-    theme?: string;
-    themes?: Record<string, string>;
+    theme?: unknown;
+    themes?: Record<string, unknown>;
     langAlias?: Record<string, string>;
     wrap?: boolean | null;
     defaultColor?: string | false;
@@ -38,6 +38,11 @@ export interface StudioMarkdownOptions {
    * Everything the studio publishes is sanitized.
    */
   trustedCollections?: string[];
+  /**
+   * A digest of the data behind `resolvers`. Not used by the renderer: it only makes the processor
+   * options (and so Astro's Markdown cache key) change when the lookups would return something else.
+   */
+  resolverDigest?: string;
 }
 
 export function studioMarkdown(opts: StudioMarkdownOptions = {}) {
@@ -83,7 +88,9 @@ export function studioMarkdown(opts: StudioMarkdownOptions = {}) {
               headings: result.headings,
               localImagePaths: [],
               remoteImagePaths: [],
-              frontmatter: renderOpts?.frontmatter ?? {},
+              // `hasMath` reaches pages as `remarkPluginFrontmatter.hasMath` (Astro's render()), so a
+              // page loads the KaTeX stylesheet only when its Markdown contains math.
+              frontmatter: result.html.includes('class="katex') ? { ...(renderOpts?.frontmatter ?? {}), hasMath: true } : (renderOpts?.frontmatter ?? {}),
             },
           };
         },

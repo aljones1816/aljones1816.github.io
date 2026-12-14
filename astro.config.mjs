@@ -1,26 +1,48 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
-import { satteri } from "@astrojs/markdown-satteri";
-import { SHOW_DRAFTS, draftsPlugin } from "./src/lib/drafts.mjs";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { studioMarkdown } from "./studio/packages/render/src/astro.ts";
+import { SHOW_DRAFTS } from "./src/lib/drafts.mjs";
+import { buildResolvers } from "./src/lib/render-resolvers.mjs";
+
+// Project and article cards, terrain plates and responsive studio images resolve against the
+// repository's own content. The digest is part of the processor options, so a change to what the
+// lookups return also changes the Markdown configuration (and with it Astro's content cache).
+const ROOT = fileURLToPath(new URL(".", import.meta.url));
+const { resolvers, data: resolverData } = buildResolvers(ROOT, SHOW_DRAFTS);
+const resolverDigest = createHash("sha256").update(JSON.stringify(resolverData)).digest("hex").slice(0, 16);
+
+// Old URLs of renamed notes and projects, maintained by Survey Studio's publish commits
+// (studio/docs/PUBLISHING.md): { "/notes/old-slug": "/notes/new-slug/" }. Astro writes a small
+// redirect page at each old address.
+/** @type {Record<string, string>} */
+const redirects = JSON.parse(fs.readFileSync(new URL("./src/data/redirects.json", import.meta.url), "utf8"));
 
 export default defineConfig({
   site: "https://alanjones.dev",
   output: "static",
   trailingSlash: "ignore",
   build: { format: "directory" },
+  redirects,
   // Review builds with SHOW_DRAFTS=true keep a separate content cache, so rendered draft
   // placeholders can never leak into a normal production build (and vice versa).
   cacheDir: SHOW_DRAFTS ? "./node_modules/.astro-drafts" : "./node_modules/.astro",
   integrations: [
     sitemap({
       // Draft entries are never built in production, so they never appear here.
-      filter: (page) => !page.endsWith("/404/") && !page.endsWith("/404"),
+      // Redirect pages (old URLs of renamed notes) are not pages either.
+      filter: (page) => !page.endsWith("/404/") && !page.endsWith("/404") && !Object.keys(redirects).some((from) => new URL(page).pathname.replace(/\/$/, "") === from),
     }),
   ],
   markdown: {
-    // Astro 7's default Markdown processor, extended with the draft-placeholder plugin.
-    processor: satteri({ hastPlugins: [draftsPlugin({ show: SHOW_DRAFTS })] }),
+    // The Survey Studio renderer (studio/packages/render), the same one the studio preview runs,
+    // so published components render here exactly as previewed. Format: studio/docs/FORMAT.md.
+    // `[Draft…]` placeholders behave as src/lib/drafts.mjs describes. Raw HTML in hand-written
+    // `pages` is trusted; everything else is sanitized.
+    processor: studioMarkdown({ drafts: { show: SHOW_DRAFTS }, trustedCollections: ["pages"], resolvers, resolverDigest }),
     shikiConfig: {
       // Colours come from CSS custom properties in global.css, so code matches the palette.
       theme: "css-variables",

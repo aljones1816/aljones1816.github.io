@@ -18,10 +18,24 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Private media: originals and draft derivatives. Keep the bucket private (no public access, no
+  // r2.dev URL). Media reaches browsers only through the authenticated Worker (src/media.ts).
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "studio-media"
+    }
+  ],
   "vars": {
     // Phase F: set to the Access team domain and application AUD tag.
     "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_AUD": "",
+    // Publishing (studio/docs/PUBLISHING.md). The token is a Worker secret, never a var:
+    //   wrangler secret put GITHUB_TOKEN
+    "GITHUB_REPO": "aljones1816/aljones1816.github.io",
+    "GITHUB_BRANCH": "main",
+    "GITHUB_API_URL": "https://api.github.com",
+    "PUBLIC_SITE_URL": "https://alanjones.dev"
   }
   // STUDIO_DEV_AUTH_BYPASS is deliberately NOT a var here: it lives only in .dev.vars (gitignored)
   // and only takes effect for requests to localhost. See src/auth.ts.

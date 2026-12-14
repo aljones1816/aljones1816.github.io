@@ -10,7 +10,8 @@
     "test": "vitest run",
     "shots": "node scripts/shots.cjs",
     "dev:http": "VITE_STUDIO_API=http vite",
-    "e2e:persistence": "node scripts/e2e-persistence.cjs"
+    "e2e:persistence": "node scripts/e2e-persistence.cjs",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@survey-studio/render": "*",

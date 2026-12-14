@@ -4,7 +4,9 @@
  * versions, conflict detection on stale base versions, offline and failure modes, revision
  * checkpoints (not one per keystroke) and a staged publish. Phase C swaps in the Worker client.
  */
-import { parseDocument, splitFrontmatter, type Resolvers } from "@survey-studio/render";
+import { mediaRefs, parseDocument, siteResolvers, splitFrontmatter, type Resolvers } from "@survey-studio/render";
+import { manifestOf } from "./http.ts";
+import { uploadImage } from "../media/upload.ts";
 import { buildSeed, TERRAIN } from "./seed.ts";
 import { wordCount } from "../lib/text.ts";
 import { publicUrl, publishChecks, publishPlan, statusOf } from "./plan.ts";
@@ -15,8 +17,14 @@ import {
   SaveError,
   type Collection,
   type DocStatus,
+  type DeployStatus,
   type DocSummary,
   type ListQuery,
+  MediaInUseError,
+  type MediaItem,
+  type MediaMeta,
+  type PublishProgress,
+  type UploadProgress,
   type PublishCheck,
   type PublishPlan,
   type RevisionMeta,
@@ -53,6 +61,8 @@ export interface Simulation {
 interface State {
   docs: StudioDocument[];
   revisions: Revision[];
+  /** Media records (usage is computed, never stored). */
+  media?: Omit<MediaItem, "usage">[];
 }
 
 /** Minimum gap between automatic revision checkpoints for one document. */
@@ -66,6 +76,8 @@ export class FakeApi implements StudioClient {
   private key: string;
   private latency: [number, number];
   private now: () => number;
+  /** Image bytes of this browser session: object URLs by media id (the fake keeps no files). */
+  private blobs = new Map<string, string>();
 
   constructor(opts: FakeOptions = {}) {
     this.storage = opts.storage !== undefined ? opts.storage : typeof localStorage !== "undefined" ? localStorage : null;
@@ -189,21 +201,17 @@ export class FakeApi implements StudioClient {
   // ---------------- publishing (design-stage fake: no GitHub yet) ----------------
 
   resolvers(): Resolvers {
-    const docs = this.state.docs;
-    return {
-      terrain: (study) => {
-        const t = TERRAIN.find((x) => x.id === study);
-        return t && { title: t.caption, alt: t.description, src: `/terrain/${t.id}/static.svg` };
-      },
-      project: (pid) => {
-        const d = docs.find((x) => x.collection === "projects" && x.slug === pid && x.publishedSource);
-        return d && { title: d.title, description: d.description, href: `/projects/${d.slug}` };
-      },
-      article: (slug) => {
-        const d = docs.find((x) => x.collection === "notes" && x.slug === slug && x.publishedSource);
-        return d && { title: d.title, description: d.description, href: `/notes/${d.slug}`, date: d.publishedAt?.slice(0, 10) };
-      },
-    };
+    return siteResolvers({
+      entries: this.state.docs.map((d) => ({ collection: d.collection, slug: d.slug, title: d.title, description: d.description, date: d.publishedAt?.slice(0, 10), hidden: !d.publishedSource })),
+      terrain: TERRAIN,
+      media: (this.state.media ?? []).map((m) => manifestOf({ ...m, usage: [] })),
+      mediaUrl: (id) => this.blobs.get(id) ?? MISSING_IMAGE,
+    });
+  }
+
+  mediaSrc(url: string): string {
+    const m = /^\/media\/([a-f0-9]{16})\//.exec(url);
+    return m ? (this.blobs.get(m[1]) ?? MISSING_IMAGE) : url;
   }
 
   checks(doc: Pick<StudioDocument, "source" | "collection" | "slug" | "id" | "publishedSource">): PublishCheck[] {
@@ -216,12 +224,14 @@ export class FakeApi implements StudioClient {
     return publishPlan(doc, this.checks(doc));
   }
 
-  async publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
+  async publish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
     const doc = this.find(id);
-    const steps: PublishStep[] = ["validate", "render", "commit", "deploy"];
+    const images = mediaRefs(doc.source).length;
+    const steps: PublishStep[] = images ? ["validate", "render", "upload", "commit", "deploy"] : ["validate", "render", "commit", "deploy"];
     for (const s of steps) {
-      onStep?.(s);
+      onStep?.(s, s === "upload" ? { done: 0, total: images } : undefined);
       await this.wait(s === "deploy" ? 3 : 1.6);
+      if (s === "upload") onStep?.(s, { done: images, total: images });
       this.online();
       if (s === "validate" && this.checks(doc).some((c) => c.level === "error")) throw new SaveError("Publishing is blocked by validation errors.");
       if (this.sim.publishFailAt === s) {
@@ -235,7 +245,103 @@ export class FakeApi implements StudioClient {
     derive(doc);
     this.addRevision(doc, "published");
     this.persist();
-    return { url: publicUrl(doc), commit: Math.abs(hash(doc.source)).toString(16).padStart(7, "0").slice(0, 7), publishedAt: at };
+    return { url: publicUrl(doc), commit: Math.abs(hash(doc.source)).toString(16).padStart(7, "0").slice(0, 7), commitUrl: null, publishedAt: at, status: doc.status };
+  }
+
+  async unpublish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
+    const doc = this.find(id);
+    if (doc.publishedSource === null) throw new SaveError("This document is not published.");
+    for (const s of ["validate", "commit", "deploy"] as PublishStep[]) {
+      onStep?.(s);
+      await this.wait(1.2);
+      this.online();
+    }
+    const url = publicUrl(doc);
+    doc.publishedSource = null;
+    doc.publishedAt = null;
+    derive(doc);
+    this.persist();
+    return { url, commit: Math.abs(hash(`unpublish:${doc.id}`)).toString(16).padStart(7, "0").slice(0, 7), commitUrl: null, publishedAt: new Date(this.now()).toISOString(), status: doc.status };
+  }
+
+  async deployStatus(_publishId: string): Promise<DeployStatus | null> {
+    return null; // the fake has no build to report on
+  }
+
+  // ---------------- media (design-stage: records persist, image bytes last for this session) ----------------
+
+  private usage(id: string): MediaItem["usage"] {
+    return this.state.docs
+      .map((d) => ({ d, draft: mediaRefs(d.source).includes(id), published: d.publishedSource !== null && mediaRefs(d.publishedSource).includes(id) }))
+      .filter((x) => x.draft || x.published)
+      .map(({ d, draft, published }) => ({ id: d.id, collection: d.collection, slug: d.slug, title: d.title, draft, published }));
+  }
+
+  async listMedia(): Promise<MediaItem[]> {
+    await this.wait(0.4);
+    return (this.state.media ?? []).map((m) => ({ ...m, usage: this.usage(m.id) }));
+  }
+
+  async uploadMedia(file: File | Blob, meta: MediaMeta = {}, onProgress?: (p: UploadProgress) => void): Promise<MediaItem> {
+    this.online();
+    const at = () => new Date(this.now()).toISOString();
+    let rec: Omit<MediaItem, "usage"> | undefined;
+    return uploadImage(
+      file,
+      meta,
+      {
+        register: async (b) => {
+          await this.wait(0.5);
+          const existing = (this.state.media ?? []).find((m) => m.id === b.id);
+          if (existing) return { ...existing, usage: this.usage(existing.id) };
+          const fs = (b.files as MediaItem["files"]).map((f) => ({ ...f, uploaded: false }));
+          const primary = [...fs].sort((x, y) => y.width - x.width).find((f) => f.width <= 1600) ?? fs[0];
+          rec = { id: b.id as string, originalName: b.originalName as string, originalType: b.originalType as string, originalBytes: b.originalBytes as number, width: b.width as number, height: b.height as number, alt: meta.alt ?? "", caption: meta.caption ?? "", credit: meta.credit ?? "", status: "uploading", files: fs, markdownUrl: `/media/${b.id}/${primary.name}`, createdAt: at(), updatedAt: at() };
+          (this.state.media ??= []).unshift(rec);
+          this.persist();
+          return { ...rec, usage: [] };
+        },
+        put: async (id, name, bytes, type) => {
+          await this.wait(0.6);
+          this.online();
+          const m = (this.state.media ?? []).find((x) => x.id === id)!;
+          const f = m.files.find((x) => x.name === name);
+          if (f) {
+            f.uploaded = true;
+            if (!this.blobs.has(id) || name === m.markdownUrl?.split("/").pop()) this.blobs.set(id, URL.createObjectURL(new Blob([bytes as BlobPart], { type })));
+          }
+          if (m.files.every((x) => x.uploaded)) m.status = "ready";
+          m.updatedAt = at();
+          this.persist();
+          return { ...m, usage: this.usage(id) };
+        },
+      },
+      onProgress,
+    );
+  }
+
+  async updateMedia(id: string, meta: MediaMeta): Promise<MediaItem> {
+    await this.wait(0.4);
+    this.online();
+    const m = (this.state.media ?? []).find((x) => x.id === id);
+    if (!m) throw new NotFoundError(id);
+    for (const k of ["alt", "caption", "credit"] as const) if (meta[k] !== undefined) m[k] = meta[k]!.trim();
+    m.updatedAt = new Date(this.now()).toISOString();
+    this.persist();
+    return { ...m, usage: this.usage(id) };
+  }
+
+  async deleteMedia(id: string, force = false): Promise<void> {
+    await this.wait(0.4);
+    this.online();
+    const usage = this.usage(id);
+    if (usage.some((u) => u.published)) throw new MediaInUseError("This image is on the public site. Remove it from the published documents (and publish them) before deleting it.", usage, true);
+    if (usage.length && !force) throw new MediaInUseError(`This image is used in ${usage.length} draft${usage.length > 1 ? "s" : ""}. Delete it anyway?`, usage, false);
+    this.state.media = (this.state.media ?? []).filter((m) => m.id !== id);
+    const u = this.blobs.get(id);
+    if (u) URL.revokeObjectURL(u);
+    this.blobs.delete(id);
+    this.persist();
   }
 
   // ---------------- internals ----------------
@@ -299,3 +405,7 @@ function hash(s: string) {
   for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
   return h;
 }
+
+/** Shown for library images whose bytes this browser session does not hold (the fake keeps no files). */
+const MISSING_IMAGE =
+  "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="10" viewBox="0 0 16 10"><rect width="16" height="10" fill="#e4e0d2"/></svg>');

@@ -1,9 +1,9 @@
 /**
  * Preview: the document rendered by @survey-studio/render (the renderer the public build uses)
  * inside an isolated frame that loads the public site's own stylesheets: src/styles/global.css,
- * the component CSS, the site's fonts, and the <style> blocks of the real page templates
- * (SiteHeader.astro, notes/[slug].astro, ProsePage.astro, PageHeader.astro), read from the
- * repository at build time. Nothing here is a copy that could drift.
+ * src/styles/editorial.css (note page, text page and masthead), the component CSS, the site's
+ * fonts, and the <style> block of SiteHeader.astro, read from the repository at build time.
+ * Nothing here is a copy that could drift.
  */
 import { parseDocument, renderMarkdown, type Diagnostic, type Resolvers } from "@survey-studio/render";
 import globalCss from "@site/src/styles/global.css?inline";
@@ -13,10 +13,8 @@ import newsreaderItalic from "@site-modules/@fontsource-variable/newsreader/wght
 import bricolage from "@site-modules/@fontsource-variable/bricolage-grotesque/index.css?inline";
 import plex400 from "@site-modules/@fontsource/ibm-plex-mono/400.css?inline";
 import plex500 from "@site-modules/@fontsource/ibm-plex-mono/500.css?inline";
+import editorialCss from "@site/src/styles/editorial.css?inline";
 import headerAstro from "@site/src/components/SiteHeader.astro?raw";
-import noteAstro from "@site/src/pages/notes/[slug].astro?raw";
-import proseAstro from "@site/src/layouts/ProsePage.astro?raw";
-import pageHeaderAstro from "@site/src/components/PageHeader.astro?raw";
 import { nav, site } from "@site/src/data/site.ts";
 import type { Collection } from "../api/types.ts";
 import { h } from "../lib/dom.ts";
@@ -31,7 +29,8 @@ export function astroStyles(src: string): string {
   return out.join("\n").replace(/:global\(((?:[^()]|\([^()]*\))*)\)/g, "$1");
 }
 
-const SITE_CSS = [newsreader, newsreaderItalic, bricolage, plex400, plex500, globalCss, componentsCss, astroStyles(headerAstro), astroStyles(noteAstro), astroStyles(pageHeaderAstro), astroStyles(proseAstro)].join("\n");
+// Same order as the public bundle: fonts, global.css, components.css, then the page's own styles.
+const SITE_CSS = [newsreader, newsreaderItalic, bricolage, plex400, plex500, globalCss, componentsCss, astroStyles(headerAstro), editorialCss].join("\n");
 
 let katexCss: Promise<string> | undefined;
 const loadKatexCss = () => (katexCss ??= import("katex/dist/katex.min.css?inline").then((m) => m.default as string));
@@ -50,10 +49,13 @@ export interface PreviewResult {
 }
 
 /** Build the full HTML page for a document, as the public site would serve it. */
-export async function previewHtml(doc: PreviewDoc, resolvers: Resolvers): Promise<PreviewResult> {
+export async function previewHtml(doc: PreviewDoc, resolvers: Resolvers, mediaSrc?: (url: string) => string): Promise<PreviewResult> {
   const parsed = parseDocument(doc.source);
   const d = parsed.data;
   const r = await renderMarkdown(parsed.body, { drafts: { show: true }, resolvers, rawHtml: doc.collection === "pages" ? "trusted" : "sanitize" });
+  // Library images the resolver does not know yet (still uploading) keep their Markdown URL; point
+  // them at the private API too.
+  if (mediaSrc) r.html = r.html.replace(/(<img\b[^>]*?\ssrc=")(\/media\/[a-f0-9]{16}\/[A-Za-z0-9._-]+)"/g, (_m, pre: string, url: string) => `${pre}${mediaSrc(url)}"`);
   const title = esc(String(d.title ?? "Untitled"));
   const desc = esc(String(d.description ?? ""));
   const date = typeof d.date === "string" ? d.date : typeof d.updated === "string" ? d.updated : null;
@@ -84,7 +86,7 @@ export class PreviewPane {
   private seq = 0;
   width: PreviewWidth;
 
-  constructor(private get: () => PreviewDoc, private resolvers: Resolvers, width: PreviewWidth = "desktop", private onWidth?: (w: PreviewWidth) => void) {
+  constructor(private get: () => PreviewDoc, private resolvers: Resolvers, width: PreviewWidth = "desktop", private onWidth?: (w: PreviewWidth) => void, private mediaSrc?: (url: string) => string) {
     this.width = width;
     this.frame = h("iframe", { class: "pv__frame", title: "Preview of the published page", sandbox: "allow-same-origin" });
     this.stage = h("div", { class: "pv__stage", "data-width": width }, h("div", { class: "pv__device" }, this.frame));
@@ -109,7 +111,7 @@ export class PreviewPane {
   async refresh() {
     const seq = ++this.seq;
     const t0 = performance.now();
-    const r = await previewHtml(this.get(), this.resolvers);
+    const r = await previewHtml(this.get(), this.resolvers, this.mediaSrc);
     if (seq !== this.seq) return;
     const y = this.frame.contentWindow?.scrollY ?? 0;
     this.frame.srcdoc = r.html;

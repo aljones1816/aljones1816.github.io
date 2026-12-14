@@ -17,7 +17,8 @@ import { planRecovery, type Offer } from "../lib/recovery.ts";
 import { TabLock } from "../lib/tabs.ts";
 import { formatDate, formatTime, plural, readingMinutes, relative, wordCount } from "../lib/text.ts";
 import { diffLines } from "../lib/diff.ts";
-import { splitFrontmatter } from "@survey-studio/render";
+import { splitFrontmatter, type Resolvers } from "@survey-studio/render";
+import { mediaHooks } from "./media.ts";
 import { TERRAIN } from "../api/seed.ts";
 import { Inspector, type InspectorTab } from "./inspector.ts";
 import { PreviewPane, type PreviewWidth } from "./preview.ts";
@@ -101,7 +102,15 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   let slug = doc.slug;
   let focus = false;
   const listOrNothing = (c: "projects" | "notes") => (openedFromCache ? Promise.resolve([]) : api.listDocuments({ collection: c }).catch(() => []));
-  const [projects, notes] = await Promise.all([listOrNothing("projects"), listOrNothing("notes")]);
+  const [projects, notes] = await Promise.all([listOrNothing("projects"), listOrNothing("notes"), openedFromCache ? null : api.listMedia().catch(() => null)]);
+  // Resolvers read the client's latest lists on every call, so an image uploaded while editing
+  // resolves (with its srcset) in the preview without reopening the document.
+  const resolvers: Resolvers = {
+    terrain: (x) => api.resolvers().terrain?.(x),
+    project: (x) => api.resolvers().project?.(x),
+    article: (x) => api.resolvers().article?.(x),
+    media: (x) => api.resolvers().media?.(x),
+  };
   const catalog = {
     terrain: TERRAIN.map((t) => ({ id: t.id, title: t.caption })),
     projects: projects.map((d) => ({ id: d.slug, title: d.title })),
@@ -131,8 +140,9 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   const scroller = h("div", { class: "ed-scroll" }, canvas, overlay);
 
   const editor = new DocumentEditor(richHost, sourceHost, doc.source, {
-    resolvers: api.resolvers(),
+    resolvers,
     catalog,
+    media: mediaHooks(api),
     overlayHost: () => overlay,
     lineNumbers: prefs().lineNumbers,
     label: "Body",
@@ -442,9 +452,11 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
 
   function renderPublishBtn() {
     clear(btnPublish);
-    btnPublish.append(h("span", { html: icon("publish") }), doc.publishedSource === null ? "Publish" : "Update");
-    btnPublish.disabled = readOnly || (doc.status === "published" && slug === doc.slug);
-    btnPublish.title = btnPublish.disabled ? "The public copy is up to date" : doc.publishedSource === null ? "Review and publish" : "Review and publish your changes";
+    const upToDate = doc.status === "published" && slug === doc.slug;
+    btnPublish.append(h("span", { html: icon(upToDate ? "published" : "publish") }), doc.publishedSource === null ? "Publish" : upToDate ? "Published" : "Update");
+    btnPublish.classList.toggle("btn--primary", !upToDate);
+    btnPublish.disabled = readOnly;
+    btnPublish.title = readOnly ? "Read-only in this tab" : upToDate ? "The public copy is up to date (open to unpublish)" : doc.publishedSource === null ? "Review and publish" : "Review and publish your changes";
   }
   function renderKicker() {
     clear(kicker);
@@ -654,7 +666,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     modeName.textContent = mode === "rich" ? "Rich text" : mode === "source" ? "Markdown source" : "Preview";
     lnToggle.hidden = mode !== "source";
     if (isPreview) {
-      preview ??= new PreviewPane(() => ({ source: editor.value, collection: doc.collection, slug }), api.resolvers(), (m.query.get("width") as PreviewWidth) || "desktop", (w) => router.setQuery({ width: w === "desktop" ? undefined : w }));
+      preview ??= new PreviewPane(() => ({ source: editor.value, collection: doc.collection, slug }), resolvers, (m.query.get("width") as PreviewWidth) || "desktop", (w) => router.setQuery({ width: w === "desktop" ? undefined : w }), (u) => api.mediaSrc(u));
       if (!preview.el.parentElement) previewHost.append(preview.el);
       void preview.refresh();
     } else {
@@ -677,6 +689,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
 
   // ---------------- publish ----------------
   async function openPublish() {
+    if (readOnly) return;
     const dlg = new PublishDialog({
       api,
       doc: () => ({ ...doc, source: editor.value, slug }),

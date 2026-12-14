@@ -57,7 +57,7 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
  * Read a body with a running byte count, so a chunked body (no Content-Length) or one that lies
  * about its length is cut off at `max` instead of being buffered whole first.
  */
-async function readBounded(req: Request, max: number): Promise<Uint8Array> {
+export async function readBounded(req: Request, max: number): Promise<Uint8Array> {
   if (!req.body) return new Uint8Array(0);
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];

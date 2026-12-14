@@ -345,7 +345,7 @@ class LeafView implements NodeView {
 class ImageView implements NodeView {
   dom: HTMLElement;
   private pop: HTMLElement | null = null;
-  constructor(public node: PMNode, public view: EditorView, public getPos: () => number | undefined) {
+  constructor(public node: PMNode, public view: EditorView, public getPos: () => number | undefined, private ctx: EditorContext = {}) {
     this.dom = el("span", "img");
     this.render();
   }
@@ -355,7 +355,7 @@ class ImageView implements NodeView {
     this.dom.classList.toggle("img--no-alt", !alt.trim());
     if (url) {
       const img = el("img");
-      img.src = url;
+      img.src = this.ctx.media ? this.ctx.media.src(url) : url;
       img.alt = alt;
       img.draggable = false;
       img.addEventListener("error", () => img.replaceWith(this.slot(`Image not found: ${url}`)), { once: true });
@@ -375,10 +375,27 @@ class ImageView implements NodeView {
     this.dom.append(btn);
   }
   slot(text: string) {
-    const s = el("span", "img-slot");
-    s.innerHTML = `${icon("image")}<span></span><span class="img-slot__hint">Media library arrives in Phase E</span>`;
+    const media = this.ctx.media;
+    const s = el(media ? "button" : "span", "img-slot") as HTMLElement;
+    s.innerHTML = `${icon("image")}<span></span><span class="img-slot__hint">${media ? "Choose from the library, or drop an image here" : "Drop an image here"}</span>`;
     s.querySelector("span")!.textContent = text;
+    if (media) {
+      (s as HTMLButtonElement).type = "button";
+      s.contentEditable = "false";
+      s.addEventListener("mousedown", (e) => e.preventDefault());
+      s.addEventListener("click", async () => {
+        const r = await media.pick();
+        if (r) this.fill(r);
+      });
+    }
     return s;
+  }
+  /** Put a library image into this slot (and ask for alt text if it has none). */
+  fill(r: InsertedImage) {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, url: r.url, alt: r.alt || this.node.attrs.alt }));
+    if (!(r.alt || this.node.attrs.alt)) requestAnimationFrame(() => this.openAlt());
   }
   openAlt() {
     if (this.pop) return;
@@ -441,7 +458,7 @@ class ImageView implements NodeView {
     this.dom.classList.remove("is-selected");
   }
   stopEvent(e: Event) {
-    return !!(e.target as Element).closest?.(".img__pop, .img__alt");
+    return !!(e.target as Element).closest?.(".img__pop, .img__alt, button.img-slot");
   }
   ignoreMutation() {
     return true;
@@ -537,9 +554,87 @@ export function openBlockMenu(view: EditorView) {
 }
 
 // ---------- the editor ----------
+export interface InsertedImage {
+  url: string;
+  alt: string;
+  caption?: string;
+}
+
+/** The media library, as the editor sees it (views/media.ts mediaHooks). */
+export interface MediaHooks {
+  /** Where the browser loads a Markdown image URL from. */
+  src(url: string): string;
+  /** Choose a library image (or upload one). */
+  pick(): Promise<InsertedImage | null>;
+  /** Upload a dropped or pasted file, asking for alt text. */
+  upload(file: File): Promise<InsertedImage | null>;
+  accepts(file: File): boolean;
+}
+
 export interface EditorContext {
   resolvers?: Resolvers;
   catalog?: Catalog;
+  media?: MediaHooks;
+}
+
+const IMAGE_BLOCKS = new Set(["figure", "gallery", "compare", "inset"]);
+
+/**
+ * Put uploaded images where they were dropped or pasted: into the first empty image slot of the
+ * figure, gallery, comparison or inset under the drop point; appended to a gallery; otherwise as a
+ * new figure after the current block.
+ */
+export async function insertImages(view: EditorView, files: File[], media: MediaHooks, at?: number) {
+  for (const file of files) {
+    const r = await media.upload(file);
+    if (!r || !r.url) continue;
+    const { state } = view;
+    const pos = Math.min(at ?? state.selection.from, state.doc.content.size);
+    const $p = state.doc.resolve(pos);
+    let container: { node: PMNode; pos: number } | null = null;
+    for (let d = $p.depth; d >= 1; d--) {
+      const n = $p.node(d);
+      if (n.type === schema.nodes.container_directive && IMAGE_BLOCKS.has(n.attrs.name)) {
+        container = { node: n, pos: $p.before(d) };
+        break;
+      }
+    }
+    if (!container && state.selection instanceof NodeSelection && state.selection.node.type === schema.nodes.container_directive && IMAGE_BLOCKS.has(state.selection.node.attrs.name)) container = { node: state.selection.node, pos: state.selection.from };
+    const image = schema.nodes.image.create({ url: r.url, alt: r.alt, title: null });
+    let tr = state.tr;
+    let done = false;
+    if (container) {
+      let empty = -1;
+      let lastPara = -1;
+      container.node.descendants((n, p) => {
+        if (empty >= 0) return false;
+        if (n.type === schema.nodes.image && !n.attrs.url) empty = container!.pos + 1 + p;
+        if (n.type === schema.nodes.paragraph && n.firstChild?.type === schema.nodes.image && lastPara < 0) lastPara = container!.pos + 1 + p;
+        return true;
+      });
+      if (empty >= 0) {
+        const old = tr.doc.nodeAt(empty)!;
+        tr = tr.setNodeMarkup(empty, undefined, { ...old.attrs, url: r.url, alt: r.alt || old.attrs.alt });
+        done = true;
+      } else if (lastPara >= 0 && container.node.attrs.name === "gallery") {
+        const para = tr.doc.nodeAt(lastPara)!;
+        tr = tr.insert(lastPara + para.nodeSize - 1, [schema.text("\n"), image]);
+        done = true;
+      }
+    }
+    if (!done) {
+      const block = markdownToDoc(`:::figure\n![](<>)\n\n${r.caption || "Caption."}\n:::`).firstChild!;
+      const fig = block.copy(block.content.replaceChild(0, block.content.child(0).copy(Fragment.from(image))));
+      const after = $p.depth >= 1 ? $p.after(1) : pos;
+      tr = tr.insert(after, fig);
+    }
+    view.dispatch(tr.scrollIntoView());
+  }
+  view.focus();
+}
+
+function imageFiles(list: FileList | null | undefined, media: MediaHooks): File[] {
+  return [...(list ?? [])].filter((f) => media.accepts(f));
 }
 
 export interface RichEditorOptions extends EditorContext {
@@ -562,7 +657,24 @@ export class RichEditor {
       nodeViews: {
         container_directive: (n, v, g) => new ContainerView(n, v, g),
         leaf_directive: (n, v, g) => new LeafView(n, v, g, opts),
-        image: (n, v, g) => new ImageView(n, v, g),
+        image: (n, v, g) => new ImageView(n, v, g, opts),
+      },
+      handlePaste: (view, e) => {
+        const media = opts.media;
+        const files = media ? imageFiles(e.clipboardData?.files, media) : [];
+        if (!media || !files.length) return false;
+        e.preventDefault();
+        void insertImages(view, files, media);
+        return true;
+      },
+      handleDrop: (view, e) => {
+        const media = opts.media;
+        const files = media ? imageFiles((e as DragEvent).dataTransfer?.files, media) : [];
+        if (!media || !files.length) return false;
+        e.preventDefault();
+        const at = view.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos;
+        void insertImages(view, files, media, at);
+        return true;
       },
       dispatchTransaction: (tr: Transaction) => {
         const s = this.view.state.apply(tr);

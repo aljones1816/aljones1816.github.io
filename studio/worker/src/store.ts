@@ -61,6 +61,10 @@ export interface DocRow {
   published_revision_id: string | null;
   published_hash: string | null;
   published_at: string | null;
+  media_ids: string;
+  published_media: string;
+  published_commit: string | null;
+  published_path: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -125,7 +129,7 @@ function safeTags(t: string): string[] {
   }
 }
 
-const DOC_META = "id, collection, slug, content_hash, version, head_revision_id, last_save_id, title, description, tags, words, published_revision_id, published_hash, published_at, created_at, updated_at";
+const DOC_META = "id, collection, slug, content_hash, version, head_revision_id, last_save_id, title, description, tags, words, published_revision_id, published_hash, published_at, media_ids, published_media, published_commit, published_path, created_at, updated_at";
 const REV_META = "id, doc_id, version, kind, label, content_hash, words, parent_id, restored_from, client_id, window_start, created_at";
 
 // ---------------------------------------------------------------- reads
@@ -182,6 +186,9 @@ export async function getDocument(db: D1Database, id: string) {
     publishedSource: pub ? pub.source : null,
     hash: d.content_hash,
     headSaveId: d.last_save_id,
+    publishedCommit: d.published_commit,
+    publishedPath: d.published_path,
+    mediaIds: safeTags(d.media_ids),
   };
 }
 
@@ -254,9 +261,9 @@ export async function createDocument(db: D1Database, input: CreateInput, now = D
     await db.batch([
       db
         .prepare(
-          "INSERT INTO documents (id, collection, slug, source, content_hash, version, head_revision_id, last_save_id, title, description, tags, words, published_revision_id, published_hash, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO documents (id, collection, slug, source, content_hash, version, head_revision_id, last_save_id, title, description, tags, words, published_revision_id, published_hash, published_at, media_ids, published_media, published_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        .bind(input.id, input.collection, slug, source, hash, rid, d.title, d.description, JSON.stringify(d.tags), d.words, pub ? rid : null, pub ? hash : null, pub ? at : null, at, at),
+        .bind(input.id, input.collection, slug, source, hash, rid, d.title, d.description, JSON.stringify(d.tags), d.words, pub ? rid : null, pub ? hash : null, pub ? at : null, JSON.stringify(d.mediaIds), pub ? JSON.stringify(d.mediaIds) : "[]", pub ? `src/content/${input.collection}/${slug}.md` : null, at, at),
       db
         .prepare("INSERT INTO revisions (id, doc_id, version, kind, label, source, content_hash, words, parent_id, restored_from, client_id, window_start, created_at) VALUES (?, ?, 1, ?, NULL, ?, ?, ?, NULL, NULL, ?, ?, ?)")
         .bind(rid, input.id, kind, source, hash, d.words, input.clientId ?? null, at, at),
@@ -387,8 +394,8 @@ export async function saveDraft(db: D1Database, id: string, input: SaveInput, no
 
   const stmts: D1PreparedStatement[] = [
     db
-      .prepare("UPDATE documents SET source = ?, content_hash = ?, version = ?, head_revision_id = ?, last_save_id = ?, title = ?, description = ?, tags = ?, words = ?, slug = ?, updated_at = ? WHERE id = ? AND version = ?")
-      .bind(input.source, hash, version, rid, input.saveId, d.title, d.description, JSON.stringify(d.tags), d.words, slug, at, id, input.baseVersion),
+      .prepare("UPDATE documents SET source = ?, content_hash = ?, version = ?, head_revision_id = ?, last_save_id = ?, title = ?, description = ?, tags = ?, words = ?, media_ids = ?, slug = ?, updated_at = ? WHERE id = ? AND version = ?")
+      .bind(input.source, hash, version, rid, input.saveId, d.title, d.description, JSON.stringify(d.tags), d.words, JSON.stringify(d.mediaIds), slug, at, id, input.baseVersion),
     db
       .prepare(
         `INSERT INTO revisions (id, doc_id, version, kind, label, source, content_hash, words, parent_id, restored_from, client_id, window_start, created_at) SELECT ?2, ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13 WHERE ${applied}`,

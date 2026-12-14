@@ -120,12 +120,98 @@ export interface PublishPlan {
   url: string;
 }
 
-export type PublishStep = "validate" | "render" | "commit" | "deploy";
+/** "upload" happens only when the document has images: their files go to GitHub before the commit. */
+export type PublishStep = "validate" | "render" | "upload" | "commit" | "deploy";
+
+export interface PublishProgress {
+  /** Image files sent to GitHub so far, of `total` (step "upload"). */
+  done: number;
+  total: number;
+}
 
 export interface PublishResult {
   url: string;
+  /** Short commit id. */
   commit: string;
+  /** The commit on GitHub, when the backend made one. */
+  commitUrl?: string | null;
   publishedAt: string;
+  /** The server's publish job, for the rebuild status. */
+  publishId?: string;
+  /** Status of the document after publishing (changed: it was edited while publishing). */
+  status?: DocStatus;
+}
+
+/** The public site's rebuild for a publish commit (GitHub Actions), when it can be read. */
+export interface DeployStatus {
+  status: "queued" | "in_progress" | "completed" | string;
+  conclusion: string | null;
+  url: string | null;
+}
+
+// ---------------- media ----------------
+
+export interface MediaFileInfo {
+  name: string;
+  width: number;
+  height: number;
+  type: string;
+  bytes: number;
+  uploaded: boolean;
+}
+
+export interface MediaUsage {
+  id: string;
+  collection: string;
+  slug: string;
+  title: string;
+  /** The working copy uses it. */
+  draft: boolean;
+  /** The public copy uses it. */
+  published: boolean;
+}
+
+export interface MediaItem {
+  id: string;
+  originalName: string;
+  originalType: string;
+  originalBytes: number;
+  width: number;
+  height: number;
+  alt: string;
+  caption: string;
+  credit: string;
+  status: "uploading" | "ready";
+  files: MediaFileInfo[];
+  /** What to write in Markdown: `/media/<id>/<width>.<ext>`. */
+  markdownUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  usage: MediaUsage[];
+}
+
+export interface MediaMeta {
+  alt?: string;
+  caption?: string;
+  credit?: string;
+}
+
+export interface UploadProgress {
+  phase: "process" | "upload";
+  /** Fraction 0–1 of the phase. */
+  fraction: number;
+}
+
+/** Deleting an image that is used: `published` means it is refused; otherwise confirm with force. */
+export class MediaInUseError extends Error {
+  constructor(
+    message: string,
+    public usage: MediaUsage[],
+    public published: boolean,
+  ) {
+    super(message);
+    this.name = "MediaInUseError";
+  }
 }
 
 export interface ServerCopy {
@@ -165,6 +251,10 @@ export class SaveError extends Error {
     public status?: number,
     /** The request field the server rejected, when it said (e.g. "slug"). */
     public field?: string,
+    /** The server's error code (e.g. "repo_conflict"), when it said. */
+    public code?: string,
+    /** The whole error body, when there was one. */
+    public data?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "SaveError";
@@ -190,13 +280,26 @@ export interface StudioApi {
   getRevision(id: string, revisionId: string): Promise<Revision>;
   restoreRevision(id: string, revisionId: string, baseVersion: number): Promise<StudioDocument>;
   publishPlan(id: string): Promise<PublishPlan>;
-  publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult>;
+  publish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult>;
+  /** Remove the document from the public site (one commit deleting its file). The draft stays. */
+  unpublish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult>;
+  /** Rebuild status of a publish, when the backend can read it; null otherwise. */
+  deployStatus(publishId: string): Promise<DeployStatus | null>;
+
+  listMedia(): Promise<MediaItem[]>;
+  /** Process the image in the browser (orientation, derivatives, metadata removed), then upload it. */
+  uploadMedia(file: File | Blob, meta?: MediaMeta, onProgress?: (p: UploadProgress) => void): Promise<MediaItem>;
+  updateMedia(id: string, meta: MediaMeta): Promise<MediaItem>;
+  /** Throws MediaInUseError when the image is used; pass force to delete one only drafts use. */
+  deleteMedia(id: string, force?: boolean): Promise<void>;
 }
 
 /** What the views use: the API plus synchronous resolvers for previews and validation. */
 export interface StudioClient extends StudioApi {
   readonly kind: "http" | "fake";
   resolvers(): Resolvers;
+  /** Where the browser can load a Markdown image URL (`/media/<id>/<name>` → the private API). */
+  mediaSrc(url: string): string;
   /** Where a full backup can be downloaded, if the backend offers one. */
   exportUrl?(format: "json" | "markdown"): string;
 }

@@ -1,5 +1,6 @@
 ---
 /** Interior page masthead: index label, large serif title, optional lede. */
+import "../styles/editorial.css";
 interface Props {
   label: string;
   title: string;
@@ -15,42 +16,3 @@ const { label, title, lede } = Astro.props;
   {lede && <p class="lede page-header__lede">{lede}</p>}
   <slot />
 </header>
-
-<style>
-  .page-header {
-    padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-7);
-    border-bottom: var(--hairline);
-  }
-
-  /* Global and zero-specificity so it also reaches slotted content (e.g. a page's intro),
-     which pages can still place on the grid at wider widths. */
-  :global(:where(.page-header) > *) {
-    grid-column: 1 / -1;
-  }
-
-  .page-header__label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    color: var(--color-ink);
-  }
-
-  .page-header__title {
-    margin-top: var(--space-5);
-  }
-
-  .page-header__lede {
-    margin-top: var(--space-5);
-    max-width: 40ch;
-  }
-
-  @media (min-width: 900px) {
-    .page-header__title {
-      grid-column: 1 / 10;
-    }
-
-    .page-header__lede {
-      grid-column: 1 / 8;
-    }
-  }
-</style>

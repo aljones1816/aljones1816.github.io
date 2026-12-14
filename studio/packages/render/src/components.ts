@@ -17,7 +17,16 @@ export interface Diagnostic {
   directive?: string;
 }
 
+export interface MediaInfo {
+  src?: string;
+  width?: number;
+  height?: number;
+  srcset?: string;
+}
+
 export interface Resolvers {
+  /** Studio media (`/media/<id>/<file>`): intrinsic size and responsive variants. */
+  media?: (src: string) => MediaInfo | undefined;
   project?: (id: string) => { title: string; description?: string; href: string } | undefined;
   article?: (slug: string) => { title: string; description?: string; href: string; date?: string } | undefined;
   terrain?: (study: string) => { title: string; alt: string; src: string } | undefined;
@@ -81,9 +90,25 @@ function layoutClass(block: string, layout: string | null | undefined) {
   return layout && layout !== "normal" ? ` ${block}--${layout} layout--${layout}` : "";
 }
 
-function img(r: HtmlRenderer, n: MdNode, extra = "") {
-  return r.inline(n).replace(/^<img/, `<img${extra}`);
+function img(r: HtmlRenderer, n: MdNode, extra = "", sizes: string | null = null) {
+  const prev = r.sizes;
+  r.sizes = sizes;
+  try {
+    return r.inline(n).replace(/^<img/, `<img${extra}`);
+  } finally {
+    r.sizes = prev;
+  }
 }
+
+/** `sizes` for responsive images by layout (approximate rendered widths; see components.css). */
+export const SIZES = {
+  normal: "(min-width: 46rem) 42rem, 100vw",
+  wide: "(min-width: 56rem) 52rem, 100vw",
+  full: "100vw",
+  half: "(min-width: 600px) 26rem, 100vw",
+  third: "(min-width: 600px) 17rem, 100vw",
+} as const;
+const sizesFor = (layout: string | null | undefined) => (layout === "wide" ? SIZES.wide : layout === "full" ? SIZES.full : SIZES.normal);
 
 function caption(r: HtmlRenderer, blocks: MdNode[], credit?: string | null, cls = ""): string {
   if (!blocks.length && !credit) return "";
@@ -118,7 +143,7 @@ export const COMPONENTS: ComponentSpec[] = [
     render(node, r) {
       const { images, rest } = splitMedia(node);
       const layout = attr(node, "layout");
-      return `<figure class="figure${layoutClass("figure", layout)}">\n${images.map((i) => img(r, i)).join("\n")}\n${caption(r, rest, attr(node, "credit"))}\n</figure>`.replace(/\n\n/g, "\n");
+      return `<figure class="figure${layoutClass("figure", layout)}">\n${images.map((i) => img(r, i, "", sizesFor(layout))).join("\n")}\n${caption(r, rest, attr(node, "credit"))}\n</figure>`.replace(/\n\n/g, "\n");
     },
   },
   {
@@ -141,7 +166,7 @@ export const COMPONENTS: ComponentSpec[] = [
       const items = images
         .map((i) => {
           const label = i.title ? `<figcaption class="compare__label">${r.text(i.title)}</figcaption>` : "";
-          return `<figure class="compare__item">${img(r, { ...i, title: null })}${label}</figure>`;
+          return `<figure class="compare__item">${img(r, { ...i, title: null }, "", layout === "wide" ? SIZES.half : "(min-width: 600px) 21rem, 100vw")}${label}</figure>`;
         })
         .join("\n");
       return `<figure class="compare${layoutClass("compare", layout)}">\n<div class="compare__pair">\n${items}\n</div>\n${caption(r, rest)}\n</figure>`.replace(/\n\n/g, "\n");
@@ -167,7 +192,10 @@ export const COMPONENTS: ComponentSpec[] = [
       const { images, rest } = splitMedia(node);
       const layout = attr(node, "layout") ?? "wide";
       const cols = attr(node, "columns") ?? "3";
-      const items = images.map((i) => `<li>${img(r, i, ' loading="lazy"')}</li>`).join("\n");
+      const n = Number(cols) || 3;
+      const width = layout === "full" ? "100vw" : layout === "wide" ? "52rem" : "42rem";
+      const gallerySizes = `(min-width: 600px) calc(${width} / ${n}), 50vw`;
+      const items = images.map((i) => `<li>${img(r, i, ' loading="lazy"', gallerySizes)}</li>`).join("\n");
       return `<figure class="gallery gallery--cols-${escapeAttr(cols)}${layoutClass("gallery", layout)}">\n<ul class="gallery__grid" role="list">\n${items}\n</ul>\n${caption(r, rest)}\n</figure>`.replace(/\n\n/g, "\n");
     },
   },
@@ -197,7 +225,7 @@ export const COMPONENTS: ComponentSpec[] = [
       const side = attr(node, "side") ?? "left";
       const size = attr(node, "size") ?? "third";
       const cap = image?.title ? `<figcaption>${r.text(image.title)}</figcaption>` : "";
-      const media = image ? `<figure class="inset__media">${img(r, { ...image, title: null })}${cap}</figure>` : "";
+      const media = image ? `<figure class="inset__media">${img(r, { ...image, title: null }, "", size === "half" ? SIZES.half : SIZES.third)}${cap}</figure>` : "";
       return `<div class="inset inset--${escapeAttr(side)} inset--${escapeAttr(size)}">\n${media}\n<div class="inset__body">\n${r.blocks(kids.slice(image ? 1 : 0))}\n</div>\n</div>`;
     },
   },

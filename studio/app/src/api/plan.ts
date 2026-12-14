@@ -2,7 +2,7 @@
  * Publish checks and the publish plan (diff summary), computed in the browser. Shared by the
  * Worker client and the fake: validation and rendering never run in the Worker (10 ms CPU).
  */
-import { parseDocument, splitFrontmatter, validate, type MdNode, type Resolvers } from "@survey-studio/render";
+import { MEDIA_URL_RE, parseDocument, splitFrontmatter, validate, type MdNode, type Resolvers } from "@survey-studio/render";
 import { COLLECTIONS, validateFields } from "../lib/collections.ts";
 import { blockDelta, diffLines, hunks } from "../lib/diff.ts";
 import { wordCount } from "../lib/text.ts";
@@ -29,6 +29,22 @@ export function publishChecks(doc: PlanDoc, others: Pick<DocSummary, "id" | "col
     const isFm = d.message.startsWith("Frontmatter");
     out.push({ ...d, where: isFm ? "frontmatter" : "body" });
   }
+  // The Worker refuses these too (src/publish.ts); say so here, before anything is sent.
+  if (doc.collection === "projects" ? parsed.data.published === false : parsed.data.draft === true) {
+    const field = doc.collection === "projects" ? "published" : "draft";
+    out.push({ level: "error", where: "frontmatter", field, message: doc.collection === "projects" ? "“Listed on the public site” is off (published: false). The repository is public, so the studio will not publish a hidden file. Turn it on, or keep this as a draft." : "“Hidden on the public site” is on (draft: true). The repository is public, so the studio will not publish a hidden file. Turn it off, or use Unpublish to take the page down." });
+  }
+  // Images from the media library: alt text is required (not just advised), and the image must be
+  // in the library with its files uploaded.
+  walk(parsed.tree, (n) => {
+    if (n.type !== "image" || !n.url || !MEDIA_URL_RE.test(n.url)) return;
+    const line = n.pos ? n.pos[0] + 1 + parsed.bodyLineOffset : undefined;
+    if (!(n.alt ?? "").trim()) {
+      for (let i = out.length - 1; i >= 0; i--) if (out[i].level === "warning" && out[i].line === line && /alt/i.test(out[i].message)) out.splice(i, 1);
+      out.push({ level: "error", message: `An image from the media library (${n.url}) has no alt text. Describe it for people who cannot see it.`, where: "body", line });
+    }
+    if (resolvers.media && !resolvers.media(n.url)) out.push({ level: "error", message: `The image ${n.url} is not in the media library, or has not finished uploading.`, where: "body", line });
+  });
   // Alt text everywhere, including bare images outside components.
   const seen = new Set(out.map((c) => c.line));
   walk(parsed.tree, (n) => {

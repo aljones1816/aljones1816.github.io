@@ -22,7 +22,8 @@ import { applyPrefs } from "./lib/prefs.ts";
 import { libraryView } from "./views/library.ts";
 import { overviewView } from "./views/overview.ts";
 import { editorView } from "./views/editor.ts";
-import { mediaView, scratchpadView, settingsView } from "./views/misc.ts";
+import { scratchpadView, settingsView } from "./views/misc.ts";
+import { mediaView } from "./views/media.ts";
 import { statesView } from "./views/states.ts";
 import type { Collection } from "./api/types.ts";
 
