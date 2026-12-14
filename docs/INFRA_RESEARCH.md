@@ -288,10 +288,10 @@ What this means for the studio:
 **Recommended: a scheduled GitHub Action in a separate private repo** (for example `aljones1816/studio-backups`). It is free within the GitHub Free plan's included Actions usage for private repos: $12/month, about 2,000 Linux minutes (https://docs.github.com/en/billing/reference/product-usage-included ; https://docs.github.com/en/actions/concepts/billing-and-usage). A daily 2–3 minute job uses about 90 min/month.
 
 Nightly job:
-1. `npx wrangler d1 export studio --remote --output=backup/db.sql`
+1. `npx wrangler d1 export alanjones-studio --remote --output=backup/db.sql`
    - Cloudflare API token with D1 permissions stored as a secret in the *private* repo only.
    - **[UNVERIFIED]** Minimum D1 permission (Read vs Edit) for `d1 export`. Test with Read first.
-2. `rclone copy r2:studio-media backup/media` (or `rclone sync`).
+2. `rclone copy r2:alanjones-studio-media backup/media` (or `rclone sync`).
    - Uses an R2 S3 API token with **Object Read only**, scoped to the bucket.
    - Endpoint `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` (https://developers.cloudflare.com/r2/get-started/cli/ ; https://developers.cloudflare.com/r2/get-started/s3/).
 3. Also produce a Markdown archive (the studio's own "complete export", spec §21), so a backup can be read without D1.
@@ -336,6 +336,11 @@ Avoid:
 
 ## 3. Provisioning checklist for Alan (in order)
 
+> **Superseded for Phases 3–4 by `studio/docs/DEPLOY.md`** (Phase F): exact commands, resource
+> names (`alanjones-studio`, `alanjones-studio-media`, `alanjones-site`), the auth configuration
+> (`TEAM_DOMAIN`, `POLICY_AUD`, `ALLOWED_EMAIL`), bypass tests and rollback. The JWT check is
+> hand-written with WebCrypto rather than `jose` (decision 8).
+
 Legend:
 - **[APPROVAL]** Alan decides or acts; an agent must not do it.
 - **[BILLING]** Requires a payment method on file.
@@ -368,9 +373,9 @@ Phases 1–2 can happen any time before launch and do not move the site. Phase 6
 
 ### Phase 3: Create the studio's data resources (agents can prepare the commands; Alan runs them or approves)
 14. `npx wrangler login` (Alan's browser). **[APPROVAL]**
-15. `npx wrangler d1 create studio`. Copy the `database_id` into `studio/wrangler.jsonc`. **[APPROVAL]**
-16. `npx wrangler r2 bucket create studio-media`. Keep the bucket **private**: no public access, no `r2.dev`. **[APPROVAL]**
-17. Apply migrations: `npx wrangler d1 migrations apply studio --remote`. **[APPROVAL]**
+15. `npx wrangler d1 create alanjones-studio`. Copy the `database_id` into `studio/worker/wrangler.jsonc`. **[APPROVAL]**
+16. `npx wrangler r2 bucket create alanjones-studio-media`. Keep the bucket **private**: no public access, no `r2.dev`. **[APPROVAL]**
+17. Apply migrations: `npx wrangler d1 migrations apply alanjones-studio --remote`. **[APPROVAL]**
 
 ### Phase 4: Deploy the studio behind Access (before any real content goes in)
 18. Confirm `studio/wrangler.jsonc` has:
@@ -395,7 +400,7 @@ Phases 1–2 can happen any time before launch and do not move the site. Phase 6
 23. Create a **private** GitHub repo, e.g. `studio-backups`. **[APPROVAL]**
 24. Create tokens and store them only as secrets in that private repo: **[APPROVAL]**
     - a Cloudflare API token with D1 access (narrowest that works)
-    - an R2 API token with **Object Read** on `studio-media` only
+    - an R2 API token with **Object Read** on `alanjones-studio-media` only
 25. Add the nightly backup workflow (§2.7). Run it once. Do a test restore to local D1. **[APPROVAL]**
 
 ### Phase 6: Launch cutover of the public site (with the studio, per decision 1)

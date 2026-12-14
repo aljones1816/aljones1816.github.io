@@ -57,11 +57,16 @@ browser ── editor ── SaveController ──► IndexedDB journal   (every
     the Vite dev proxy knows the token, and it adds it only for requests whose socket peer is
     loopback. It also refuses `/api` with 403 to any non-loopback client, so `vite --host` never
     exposes drafts;
-  * an `AccessVerifier` accepts the request. Phase C's verifier rejects everything; Phase F
-    implements the Access JWT check behind the same interface.
+  * the Access JWT verifier accepts the request (Phase F): `Cf-Access-Jwt-Assertion` signed RS256
+    by a key in the team's JWKS, `iss` the team domain, `aud` the application's AUD tag, inside
+    its time window, `email` equal to `ALLOWED_EMAIL`. Fail closed on any missing config. The
+    dev bypass is also off whenever any Access setting is present. Details and tests:
+    `worker/src/auth.ts`, `worker/test/auth.test.ts`, `docs/DEPLOY.md`.
 
-  Identity headers sent by the client are ignored. Writes must be `application/json`, and a
-  browser `Origin`, when present, must be the Worker's own origin.
+  Identity headers sent by the client are ignored. Cross-site requests (`Sec-Fetch-Site:
+  cross-site` or `same-site`) are refused. Every write needs a browser `Origin` equal to the
+  Worker's own origin (a missing `Origin` is refused since Phase F), and writes with a body must
+  be `application/json` (uploads: the image type).
 
 ## Data model (D1, `migrations/0001_init.sql`)
 
@@ -102,12 +107,13 @@ Do **not** run `vite --host` or `wrangler dev --ip 0.0.0.0` for this. The dev by
 computer only. With `--host`, the phone gets the page, but every `/api` request gets 403 from the
 proxy, by design. To try it on a phone:
 
-* **Recommended:** use a preview deployment behind Cloudflare Access (Phase F), and sign in on
-  the phone like on any other device.
+* **Recommended:** use the deployed studio (`studio.alanjones.dev`, behind Cloudflare Access) and
+  sign in on the phone like on any other device. There are no preview deployments: preview URLs
+  are disabled on purpose (`docs/DEPLOY.md`).
 * **Or:** run a Cloudflare Tunnel (`cloudflared tunnel`) to the local Vite server, with an
-  Access application in front of the tunnel hostname. Access then authenticates the phone. Until
-  the Worker verifies Access JWTs (Phase F), the tunnelled API answers 401, so this only becomes
-  useful after Phase F. That is the point: nothing reaches drafts without real authentication.
+  Access application in front of the tunnel hostname. Access then authenticates the phone, and the
+  Worker needs `TEAM_DOMAIN`, `POLICY_AUD` and `ALLOWED_EMAIL` for that Access application (and
+  then refuses the dev bypass). Nothing reaches drafts without real authentication.
 
 Never put the dev token on the phone, in a URL, or in a shared `.dev.vars`.
 
@@ -268,9 +274,8 @@ and the conflict UI, never a silent overwrite. End-to-end scenario 5 tests exact
 
 ## Known gaps
 
-* Phase F must implement `accessJwtVerifier`. Until then a deployed Worker answers 401 to
-  everything, which is the intended fail-closed behaviour.
-* There is no rate limiting. The design relies on Access plus the D1 daily caps.
+* Rate limiting is per isolate only (publish and upload routes; `worker/src/limits.ts`). The
+  design relies on Access plus the D1 daily caps; see `docs/DEPLOY.md`, "Rate limiting".
 * "Use the other version" needs the studio to be reachable, because it saves this tab's text as
   a named version first. Offline it changes nothing and says so.
 * The JSON export now says which revision is the head and which is published

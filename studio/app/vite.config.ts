@@ -2,6 +2,7 @@ import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { appHeadersFile } from "../worker/src/headers.ts";
 
 /** Repository root: the studio shares the public site's content, tokens, CSS and font install. */
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -30,6 +31,21 @@ function terrainPlates(): Plugin {
         const file = path.join(dir, id, "static.svg");
         if (fs.existsSync(file)) this.emitFile({ type: "asset", fileName: `terrain/${id}/static.svg`, source: fs.readFileSync(file) });
       }
+    },
+  };
+}
+
+/**
+ * Emit `_headers` into the build: Cloudflare's static-asset layer applies it to index.html, the SPA
+ * fallback and every bundle. Generated from studio/worker/src/headers.ts, the same source the Worker
+ * uses for API responses, so the CSP has one definition.
+ */
+function securityHeaders(): Plugin {
+  return {
+    name: "survey-studio:security-headers",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "_headers", source: appHeadersFile() });
     },
   };
 }
@@ -95,7 +111,7 @@ export default defineConfig({
       "@site-modules": path.join(SITE, "node_modules"),
     },
   },
-  plugins: [terrainPlates(), loopbackOnlyApi()],
+  plugins: [terrainPlates(), loopbackOnlyApi(), securityHeaders()],
   // /api goes to the Worker (`npm run dev -w @survey-studio/worker`, wrangler dev on 8787).
   server: { port: 4175, strictPort: true, fs: { allow: [SITE] }, proxy: { "/api": apiProxy() } },
   preview: { port: 4176, strictPort: true, proxy: { "/api": apiProxy() } },

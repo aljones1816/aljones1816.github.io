@@ -1,0 +1,28 @@
+// The public site, alanjones.dev, as an assets-only Cloudflare Worker: Astro's static `dist/`
+// (`npm run build`), no Worker script, no bindings. Prepared for the launch cutover in
+// docs/INFRA_RESEARCH.md §3 Phase 6 and studio/docs/DEPLOY.md; NOT deployed yet, and GitHub Pages
+// keeps serving the site until then. Everything this project creates on Cloudflare is named
+// `alanjones-…` (docs/STUDIO_DECISIONS.md §11).
+//
+// The private studio is a separate Worker (studio/worker/wrangler.jsonc) and shares nothing with this
+// one: no drafts or private data are ever in `dist/`.
+{
+  "$schema": "./studio/node_modules/wrangler/config-schema.json",
+  "name": "alanjones-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Astro writes dist/404.html; unknown paths get it with a 404 status.
+    "not_found_handling": "404-page"
+    // No run_worker_first: there is no script, so every request is a free static-asset request
+    // (docs/INFRA_RESEARCH.md §2.1).
+  },
+  // workers.dev stays ON until the cutover so the full site can be checked at its workers.dev URL
+  // before DNS moves (Phase 6 step 27). After alanjones.dev and www are attached as Custom Domains,
+  // set this to false and redeploy so there is one canonical URL (Phase 6 step 29).
+  "workers_dev": true,
+  // Preview URLs are never needed for the public site.
+  "preview_urls": false
+  // No routes here: the Custom Domains alanjones.dev and www.alanjones.dev are attached in the
+  // dashboard at cutover.
+}

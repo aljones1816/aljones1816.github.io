@@ -38,8 +38,18 @@ export class GitHubError extends Error {
   }
 }
 
+/**
+ * Where the token may be sent: GitHub's API, or a loopback fake in tests. Anything else (a typo, a
+ * hostile var) leaves publishing unconfigured rather than sending the token somewhere else.
+ */
+export function apiBase(env: GitHubEnv): string | null {
+  const base = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
+  if (base === "https://api.github.com") return base;
+  return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(base) ? base : null;
+}
+
 export function configured(env: GitHubEnv): boolean {
-  return !!env.GITHUB_TOKEN && !!env.GITHUB_REPO && /^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPO);
+  return !!env.GITHUB_TOKEN && !!env.GITHUB_REPO && /^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPO) && apiBase(env) !== null;
 }
 
 export class GitHub {
@@ -56,7 +66,7 @@ export class GitHub {
     if (!configured(env)) throw new HttpError(503, "publishing_not_configured", "Publishing is not set up: the studio has no GitHub token. See studio/docs/PUBLISHING.md.");
     this.repo = env.GITHUB_REPO!;
     this.branch = env.GITHUB_BRANCH || "main";
-    this.base = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
+    this.base = apiBase(env)!;
   }
 
   async request<T>(method: string, path: string, body?: unknown, accept = "application/vnd.github+json"): Promise<T> {

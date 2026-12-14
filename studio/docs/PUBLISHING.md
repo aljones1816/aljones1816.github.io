@@ -41,9 +41,10 @@ Publishing needs one secret: a GitHub token that can write this one repository. 
 3. **Check the vars** in `studio/worker/wrangler.jsonc`: `GITHUB_REPO`
    (`aljones1816/aljones1816.github.io`), `GITHUB_BRANCH` (`main`), `GITHUB_API_URL`
    (`https://api.github.com`), `PUBLIC_SITE_URL` (`https://alanjones.dev`).
-4. **Create the private R2 bucket** (Phase F, with the D1 database): `npx wrangler r2 bucket create
-   studio-media`. Do not enable public access or an r2.dev URL on it.
-5. **Apply the migration**: `npx wrangler d1 migrations apply studio` (adds
+4. **Create the private R2 bucket** (with the D1 database; `docs/DEPLOY.md` step 1):
+   `npx wrangler r2 bucket create alanjones-studio-media`. Do not enable public access or an r2.dev
+   URL on it.
+5. **Apply the migrations**: `npx wrangler d1 migrations apply alanjones-studio --remote` (adds
    `0002_media_publish.sql`: media, publish jobs, published files).
 6. **Branch protection** (recommended): if `main` is protected, allow the token's owner to push,
    or publishing fails with a 422/403 from GitHub and nothing changes. Do not allow force pushes;
@@ -51,8 +52,10 @@ Publishing needs one secret: a GitHub token that can write this one repository. 
 
 **Local development.** Without `GITHUB_TOKEN`, publishing falls back to Phase C's record-only
 publish (marks the document published in local D1, no commit), so the UI can be exercised. To
-try the real pipeline locally without touching GitHub, point `GITHUB_API_URL` at a fake (the test
-suite's `worker/test/fake-github.ts` runs over a real local git repository) and put a dummy token
+try the real pipeline locally without touching GitHub, point `GITHUB_API_URL` at a loopback fake
+(`http://127.0.0.1:<port>`; any other host than `https://api.github.com` or loopback leaves
+publishing unconfigured, so the token can never be sent elsewhere; the test suite's
+`worker/test/fake-github.ts` runs over a real local git repository) and put a dummy token
 in `studio/worker/.dev.vars` (gitignored). Never put a real token in `.dev.vars` on a shared machine.
 
 **Revoking.** Delete the token on GitHub; publishing stops at once. Rotate by creating a new token

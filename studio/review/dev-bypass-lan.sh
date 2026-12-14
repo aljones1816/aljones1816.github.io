@@ -16,6 +16,7 @@ STUDIO="$(cd "$(dirname "$0")/.." && pwd)"
 LAN_IP="$(hostname -I | awk '{print $1}')"
 [ -n "$LAN_IP" ] || { echo "no non-loopback IP found"; exit 2; }
 STATE="$(mktemp -d)"
+mkdir -p "$STUDIO/app/dist" # wrangler.jsonc's assets directory must exist
 # Post-review contract (I8): the bypass needs a per-run token, which only the Vite proxy adds, and
 # only for loopback clients. The loopback control row sends it directly; no other row knows it.
 TOKEN="$(openssl rand -hex 24)"

@@ -8,7 +8,7 @@ them needs Alan's approval and a Cloudflare API token (see `docs/INFRA_RESEARCH.
 
 | Source | What you get | Restore path |
 |---|---|---|
-| `wrangler d1 export studio --remote --output=db.sql` | The whole database: documents, every revision, migration state. | `wrangler d1 execute studio --remote --file=db.sql` into an empty database. |
+| `wrangler d1 export alanjones-studio --remote --output=db.sql` | The whole database: documents, every revision, migration state. | `wrangler d1 execute alanjones-studio --remote --file=db.sql` into an empty database. |
 | `GET /api/export?format=json&revisions=1` | Every document (draft and published source, metadata, `headRevisionId`, `publishedRevisionId`, `publishedHash`) and every revision, as JSON. | Re-import through the API (a future import script), or read it directly. |
 | `GET /api/export?format=markdown` | A `.tar` file with `drafts/<collection>/<slug>.md`, `published/<collection>/<slug>.md` and `manifest.json`. | Readable without the studio. It is plain Markdown in the documented format (`FORMAT.md`). |
 
@@ -17,7 +17,7 @@ The schema is designed so the SQL dump round-trips. It has no FTS5 or other virt
 foreign keys, so insert order does not matter. This has been checked locally:
 
 1. Seed the local D1.
-2. Run `wrangler d1 export studio --local`.
+2. Run `wrangler d1 export alanjones-studio --local`.
 3. Run `wrangler d1 execute --local --file` into an empty database.
 
 The result had the same documents, revisions, migration row and total bytes of revision
@@ -34,7 +34,7 @@ The Worker endpoints are for on-demand downloads (Settings → Backups). The nig
 A scheduled GitHub Actions workflow in a **separate private repository** (for example
 `aljones1816/studio-backups`). It must never run in, or push to, this public repository.
 
-1. `npx wrangler d1 export studio --remote --output=backup/db.sql`. This needs a Cloudflare API
+1. `npx wrangler d1 export alanjones-studio --remote --output=backup/db.sql`. This needs a Cloudflare API
    token with D1 permission, stored as a secret in the private repo only. Try the Read
    permission first.
 2. Build the Markdown archive from the dump. Start from an empty local D1 and run
@@ -49,7 +49,7 @@ At one 2–3 minute run a day, this stays well inside the free Actions minutes f
 
 **Restore drill (quarterly):**
 
-1. Restore `db.sql` into a local D1 (`wrangler d1 execute studio --local --file db.sql`).
+1. Restore `db.sql` into a local D1 (`wrangler d1 execute alanjones-studio --local --file db.sql`).
 2. Run `wrangler dev`.
 3. Open the studio against it and spot-check a few documents and their histories.
 

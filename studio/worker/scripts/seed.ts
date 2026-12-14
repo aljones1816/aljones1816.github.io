@@ -28,7 +28,7 @@ const CONTENT = opt("--content", path.resolve(ROOT, "../../src/content"));
 const PERSIST = opt("--persist", path.join(ROOT, ".wrangler/state"));
 
 const wrangler = path.join(ROOT, "../node_modules/wrangler/bin/wrangler.js");
-execFileSync(process.execPath, [wrangler, "d1", "migrations", "apply", "studio", "--local", "--persist-to", PERSIST], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, CI: "1" } });
+execFileSync(process.execPath, [wrangler, "d1", "migrations", "apply", "alanjones-studio", "--local", "--persist-to", PERSIST], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, CI: "1" } });
 
 const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath: path.join(ROOT, "wrangler.jsonc"), persist: { path: path.join(PERSIST, "v3") } });
 const db = proxy.env.DB;

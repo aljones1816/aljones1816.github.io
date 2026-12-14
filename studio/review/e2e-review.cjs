@@ -37,6 +37,7 @@ const TOKEN = require("node:crypto").randomBytes(24).toString("hex");
 const TOKEN_HEADERS = { "X-Studio-Dev-Token": TOKEN };
 fs.mkdirSync(OUT, { recursive: true });
 const state = fs.mkdtempSync(path.join(os.tmpdir(), "studio-review-d1-"));
+fs.mkdirSync(path.join(APP, "dist"), { recursive: true }); // wrangler.jsonc's assets directory must exist
 const procs = new Set();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -68,7 +69,9 @@ async function waitFor(url, ms = 60000) {
   throw new Error(`timeout waiting for ${url}`);
 }
 async function api(method, p, body) {
-  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json", ...TOKEN_HEADERS } : TOKEN_HEADERS, body: body ? JSON.stringify(body) : undefined });
+  // Phase F: writes need the same-origin Origin a browser sends.
+  const origin = method === "GET" || method === "HEAD" ? {} : { Origin: API };
+  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json", ...TOKEN_HEADERS, ...origin } : { ...TOKEN_HEADERS, ...origin }, body: body ? JSON.stringify(body) : undefined });
   return r.json();
 }
 let n = 0;

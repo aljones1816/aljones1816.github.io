@@ -11,6 +11,7 @@
  */
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,6 +19,10 @@ const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NM = path.join(STUDIO, "node_modules");
 const token = randomBytes(24).toString("hex");
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
+
+// wrangler.jsonc serves the app build as static assets and refuses to start without the directory
+// (a fresh clone before `npm run build`). Vite serves the app in dev; wrangler only needs it to exist.
+mkdirSync(path.join(STUDIO, "app/dist"), { recursive: true });
 
 const procs = [
   spawn(process.execPath, [path.join(NM, "wrangler/bin/wrangler.js"), "dev", "--local", "--ip", "127.0.0.1", "--port", "8787", "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--var", `STUDIO_DEV_TOKEN:${token}`], { cwd: path.join(STUDIO, "worker"), env, stdio: "inherit", detached: true }),

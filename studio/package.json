@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build -w @survey-studio/app"
+    "build": "npm run build -w @survey-studio/app && node scripts/scan-dist.mjs",
+    "scan": "node scripts/scan-dist.mjs",
+    "csp-check": "node app/scripts/csp-check.cjs"
   }
 }

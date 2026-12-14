@@ -5,11 +5,11 @@
   "description": "Survey Studio API: a Cloudflare Worker on D1. Hand-written router, no framework.",
   "scripts": {
     "dev": "WRANGLER_SEND_METRICS=false wrangler dev --local --ip 127.0.0.1 --port 8787",
-    "migrate": "wrangler d1 migrations apply studio --local",
+    "migrate": "wrangler d1 migrations apply alanjones-studio --local",
     "seed": "node scripts/seed.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "export": "WRANGLER_SEND_METRICS=false wrangler d1 export studio --local --output=.wrangler/backup.sql"
+    "export": "WRANGLER_SEND_METRICS=false wrangler d1 export alanjones-studio --local --output=.wrangler/backup.sql"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261211.1",

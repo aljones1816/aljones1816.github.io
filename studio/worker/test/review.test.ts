@@ -167,7 +167,7 @@ describe("M8: streamed request bodies", () => {
     });
     const req = new Request("http://localhost:8787/api/documents/doc1/draft", {
       method: "PUT",
-      headers: { "Content-Type": "application/json", [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN },
+      headers: { "Content-Type": "application/json", [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN, Origin: "http://localhost:8787" },
       body,
       duplex: "half",
     } as RequestInit);

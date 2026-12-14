@@ -35,7 +35,9 @@ const SITE_CSS = [newsreader, newsreaderItalic, bricolage, plex400, plex500, glo
 let katexCss: Promise<string> | undefined;
 const loadKatexCss = () => (katexCss ??= import("katex/dist/katex.min.css?inline").then((m) => m.default as string));
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** A frontmatter date for display: formatted when it parses, else the escaped text (never raw HTML). */
+const showDate = (s: string) => (Number.isNaN(Date.parse(s)) ? esc(s) : esc(formatDate(s)));
 
 export interface PreviewDoc {
   source: string;
@@ -68,8 +70,8 @@ export async function previewHtml(doc: PreviewDoc, resolvers: Resolvers, mediaSr
   if (doc.collection === "pages") {
     main = `<header class="page-header wrap"><p class="mono-label">${title}</p><h1 class="page-title">${title}</h1>${desc ? `<p class="lede">${desc}</p>` : ""}</header><div class="wrap grid prose-page"><aside class="prose-page__rail"></aside><div class="prose prose-page__body">${r.html}</div></div>`;
   } else {
-    const kicker = `<a href="${def.urlPrefix}">${esc(def.label)}</a><span aria-hidden="true">/</span>${date ? `<time datetime="${date}">${formatDate(date)}</time>` : ""}${d.draft === true ? '<span class="draft-badge">Draft</span>' : ""}`;
-    const meta = [date ? `<div><dt class="mono-label">Published</dt><dd class="mono"><time datetime="${date}">${formatDate(date)}</time></dd></div>` : "", typeof d.updated === "string" ? `<div><dt class="mono-label">Updated</dt><dd class="mono">${formatDate(d.updated)}</dd></div>` : "", `<div><dt class="mono-label">Reading</dt><dd class="mono">${esc(typeof d.readingTime === "string" ? d.readingTime : `${readingMinutes(words)} min`)}</dd></div>`, tags.length ? `<div><dt class="mono-label">Filed under</dt><dd class="mono">${esc(tags.join(", "))}</dd></div>` : ""].join("");
+    const kicker = `<a href="${def.urlPrefix}">${esc(def.label)}</a><span aria-hidden="true">/</span>${date ? `<time datetime="${esc(date)}">${showDate(date)}</time>` : ""}${d.draft === true ? '<span class="draft-badge">Draft</span>' : ""}`;
+    const meta = [date ? `<div><dt class="mono-label">Published</dt><dd class="mono"><time datetime="${esc(date)}">${showDate(date)}</time></dd></div>` : "", typeof d.updated === "string" ? `<div><dt class="mono-label">Updated</dt><dd class="mono">${showDate(d.updated)}</dd></div>` : "", `<div><dt class="mono-label">Reading</dt><dd class="mono">${esc(typeof d.readingTime === "string" ? d.readingTime : `${readingMinutes(words)} min`)}</dd></div>`, tags.length ? `<div><dt class="mono-label">Filed under</dt><dd class="mono">${esc(tags.join(", "))}</dd></div>` : ""].join("");
     main = `<article class="note"><header class="note__head wrap grid"><p class="note__kicker mono-label">${kicker}</p><h1 class="page-title note__title">${title}</h1>${desc ? `<p class="lede note__deck">${desc}</p>` : ""}</header><div class="note__body wrap grid"><aside class="note__meta" aria-label="About this note"><dl>${meta}</dl></aside><div class="prose note__prose">${r.html}</div></div></article>`;
   }
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><base href="${location.origin}/"><style>${css}</style><style>html{scrollbar-gutter:stable}a{pointer-events:none}</style></head><body>${header}<main id="main">${main}</main></body></html>`;

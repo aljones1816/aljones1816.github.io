@@ -27,6 +27,9 @@ let log = "";
 
 beforeAll(async () => {
   state = fs.mkdtempSync(path.join(os.tmpdir(), "studio-live-"));
+  // wrangler.jsonc serves the app build as static assets; wrangler refuses to start if the directory
+  // is missing (a fresh clone before `npm run build`). An empty one is enough for the API.
+  fs.mkdirSync(path.join(ROOT, "../app/dist"), { recursive: true });
   execFileSync(process.execPath, [path.join(ROOT, "scripts/seed.ts"), "--persist", state], { cwd: ROOT, env: ENV, stdio: "pipe" });
   proc = spawn(process.execPath, [WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", String(PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--var", `STUDIO_DEV_TOKEN:${TOKEN}`, "--show-interactive-dev-session=false"], { cwd: ROOT, env: ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
   proc.stdout!.on("data", (d) => (log += d));
@@ -63,7 +66,9 @@ afterAll(async () => {
 });
 
 const api = async (method: string, p: string, body?: unknown, headers: Record<string, string> = {}) => {
-  const res = await fetch(`${BASE}${p}`, { method, headers: { [TOKEN_HEADER]: TOKEN, ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  // Writes carry the same-origin Origin a browser sends; the API refuses writes without one.
+  const origin = method === "GET" || method === "HEAD" ? {} : { Origin: BASE };
+  const res = await fetch(`${BASE}${p}`, { method, headers: { [TOKEN_HEADER]: TOKEN, ...origin, ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await res.text();
   let json: any = null;
   try {

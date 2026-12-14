@@ -1,19 +1,35 @@
-// Survey Studio API Worker. Local development only until Phase F (see docs/INFRA_RESEARCH.md).
-// No account id is stored here; `wrangler dev --local` needs none.
+// Survey Studio: one Worker serving the app (static assets) and the API (/api/*).
+// Deploy runbook: studio/docs/DEPLOY.md. Everything this project creates on Cloudflare is named
+// `alanjones-…` (docs/STUDIO_DECISIONS.md §11). No account id, database id, team domain, AUD tag or
+// email is stored here: the repository is public.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "survey-studio",
+  "name": "alanjones-studio",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  // Never expose the studio on *.workers.dev or on preview URLs: both would bypass the
-  // Access application on the studio hostname. Set explicitly (omitting keeps old settings).
+  // Never expose the studio on *.workers.dev or on preview URLs: both would be a second hostname to
+  // protect. Set explicitly (omitting either keeps whatever the dashboard last had).
+  // test/config.test.ts asserts both stay false.
   "workers_dev": false,
   "preview_urls": false,
+  // No routes or custom domain here yet. The studio's hostname is studio.alanjones.dev, attached as a
+  // Workers Custom Domain in the dashboard (DEPLOY.md step 4) so it is never deployed unprotected.
+  // The app build (studio/app/dist). `npm run build` in studio/ makes it, including the `_headers`
+  // file that gives every asset the CSP and security headers (src/headers.ts).
+  "assets": {
+    "directory": "../app/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Only the API runs the Worker. Everything else is the app shell and its bundles, which hold no
+    // data; Access at the edge (Worker-level Access + the self-hosted app) covers them, and every
+    // byte of private data comes from /api, where the Worker verifies the Access JWT itself.
+    "run_worker_first": ["/api/*"]
+  },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "studio",
-      // Placeholder. Phase F: `wrangler d1 create studio` and paste the real id (with approval).
+      "database_name": "alanjones-studio",
+      // Placeholder. DEPLOY.md step 1: `wrangler d1 create alanjones-studio`, then paste the real id.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
@@ -23,20 +39,25 @@
   "r2_buckets": [
     {
       "binding": "MEDIA",
-      "bucket_name": "studio-media"
+      "bucket_name": "alanjones-studio-media"
     }
   ],
+  // Keep variables set in the dashboard across deploys. TEAM_DOMAIN and POLICY_AUD (set when
+  // Worker-level Access is enabled) and the ALLOWED_EMAIL secret are deliberately NOT listed below:
+  // a placeholder here would overwrite the real value on every deploy. Missing or malformed, the
+  // Worker refuses every request (src/auth.ts, fail closed).
+  //   TEAM_DOMAIN    https://<team>.cloudflareaccess.com   (dashboard variable)
+  //   POLICY_AUD     <the Access application's AUD tag>     (dashboard variable)
+  //   ALLOWED_EMAIL  wrangler secret put ALLOWED_EMAIL       (secret; never commit it)
+  //   GITHUB_TOKEN   wrangler secret put GITHUB_TOKEN        (secret; studio/docs/PUBLISHING.md)
+  "keep_vars": true,
   "vars": {
-    // Phase F: set to the Access team domain and application AUD tag.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
-    // Publishing (studio/docs/PUBLISHING.md). The token is a Worker secret, never a var:
-    //   wrangler secret put GITHUB_TOKEN
     "GITHUB_REPO": "aljones1816/aljones1816.github.io",
     "GITHUB_BRANCH": "main",
     "GITHUB_API_URL": "https://api.github.com",
     "PUBLIC_SITE_URL": "https://alanjones.dev"
   }
-  // STUDIO_DEV_AUTH_BYPASS is deliberately NOT a var here: it lives only in .dev.vars (gitignored)
-  // and only takes effect for requests to localhost. See src/auth.ts.
+  // STUDIO_DEV_AUTH_BYPASS and STUDIO_DEV_TOKEN are deliberately NOT vars here: they live only in
+  // .dev.vars (gitignored) or `--var` on `wrangler dev`, and only take effect for loopback requests
+  // with no Access config. test/config.test.ts fails if either appears in this file.
 }

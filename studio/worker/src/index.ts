@@ -19,11 +19,15 @@
  *   GET    /api/media/:id/files/:name                    media library (src/media.ts)
  *   GET    /api/export?format=json|markdown&revisions=1  everything, for backups
  *
- * Every route is behind `authenticate` (fail-closed) and every write behind the JSON/Origin CSRF
- * checks. Handlers do little CPU work: hashing and a frontmatter read per save; rendering is
+ * Every request that reaches the Worker, whatever its path, is behind `authenticate` (fail-closed;
+ * src/auth.ts). Cross-site requests are refused, every write needs a same-origin `Origin` and, when it
+ * has a body, JSON or an upload content type; publishing and uploads are rate-limited per isolate
+ * (src/limits.ts). Every response carries the security headers in src/headers.ts. Handlers do little CPU work: hashing and a frontmatter read per save; rendering is
  * client-side.
  */
-import { authenticate, sameOrigin, type AccessVerifier, type AuthEnv, type Identity } from "./auth.ts";
+import { authenticate, crossSite, sameOrigin, type AccessVerifier, type AuthEnv, type Identity } from "./auth.ts";
+import { withSecurityHeaders } from "./headers.ts";
+import { RateLimiter, bucketFor } from "./limits.ts";
 import { HttpError, errorResponse, json, raw, readJson } from "./http.ts";
 import { Router } from "./router.ts";
 import * as store from "./store.ts";
@@ -178,22 +182,51 @@ export interface HandleOptions {
   now?: () => number;
   /** fetch for outbound GitHub requests (tests). */
   fetch?: typeof fetch;
+  /** Rate limiter (tests pass their own; production uses one per isolate). */
+  limiter?: RateLimiter;
 }
 
+const isolateLimiter = new RateLimiter();
+
 export async function handle(req: Request, env: Env, opts: HandleOptions = {}): Promise<Response> {
-  const url = new URL(req.url);
+  return withSecurityHeaders(await route(req, env, opts));
+}
+
+async function route(req: Request, env: Env, opts: HandleOptions): Promise<Response> {
+  let url: URL;
   try {
-    if (!url.pathname.startsWith("/api/")) throw new HttpError(404, "not_found", "Not found.");
+    url = new URL(req.url);
+  } catch {
+    return errorResponse(new HttpError(400, "bad_request", "Bad request."));
+  }
+  try {
+    // Authenticate first, for every path: with `run_worker_first: ["/api/*"]` only /api reaches the
+    // Worker, but if a config change ever routed anything else here it must not answer unauthenticated.
     const user = await authenticate(req, env, opts.verifier);
     if (!user) throw new HttpError(401, "unauthenticated", "Sign in to use the studio.");
+    if (crossSite(req)) throw new HttpError(403, "cross_site", "Cross-site requests are not allowed.");
     if (req.method !== "GET" && req.method !== "HEAD" && !sameOrigin(req)) throw new HttpError(403, "bad_origin", "Cross-origin writes are not allowed.");
+    if (!url.pathname.startsWith("/api/")) throw new HttpError(404, "not_found", "Not found.");
     const m = router.match(req.method, url.pathname);
     if (m === "method") throw new HttpError(405, "method_not_allowed", "Method not allowed.");
     if (!m) throw new HttpError(404, "not_found", "Not found.");
-    return await m.handler(req, m.params, { env, user, now: (opts.now ?? Date.now)(), url, fetch: opts.fetch });
+    const now = (opts.now ?? Date.now)();
+    const bucket = bucketFor(req.method, url.pathname);
+    if (bucket) {
+      const wait = (opts.limiter ?? isolateLimiter).take(bucket, now);
+      if (wait) {
+        await req.body?.cancel().catch(() => undefined);
+        const r = errorResponse(new HttpError(429, "rate_limited", "Too many requests. Wait a moment and try again.", { retryAfter: wait }));
+        r.headers.set("Retry-After", String(wait));
+        return r;
+      }
+    }
+    return await m.handler(req, m.params, { env, user, now, url, fetch: opts.fetch });
   } catch (e) {
     if (e instanceof HttpError) return errorResponse(e);
-    console.error("studio api error", e);
+    // Log the kind of failure only: messages can quote request data (draft text) and must never
+    // carry a token. The client gets a generic message.
+    console.error("studio api error", req.method, url.pathname, e instanceof Error ? e.name : typeof e);
     return errorResponse(new HttpError(500, "internal", "The server could not complete the request."));
   }
 }

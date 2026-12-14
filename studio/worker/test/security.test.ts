@@ -4,6 +4,9 @@ import { harness, TEST_DEV_TOKEN, type Harness } from "./harness.ts";
 import { handle } from "../src/index.ts";
 import { DEV_TOKEN_HEADER, isDevBypass, type AccessVerifier } from "../src/auth.ts";
 import { MAX_SOURCE_BYTES } from "../src/validate.ts";
+import { API_CSP, APP_CSP, COMMON_HEADERS } from "../src/headers.ts";
+import { LIMITS, RateLimiter, bucketFor } from "../src/limits.ts";
+import { configured as githubConfigured } from "../src/github.ts";
 
 let h: Harness;
 beforeAll(async () => {
@@ -90,6 +93,142 @@ describe("authentication", () => {
     expect(r.status).toBe(403);
     const ok = await h.call("POST", "/api/documents", { id: "d", collection: "notes" }, { Origin: "http://localhost:4175" });
     expect(ok.status).toBe(201);
+  });
+});
+
+describe("CSRF", () => {
+  beforeEach(async () => {
+    expect((await h.call("POST", "/api/documents", { id: "doc1", collection: "notes" })).status).toBe(201);
+  });
+
+  /** Every state-changing route, with a body it would accept. */
+  const writes: [string, string, unknown][] = [
+    ["POST", "/api/documents", { id: "d2", collection: "notes" }],
+    ["PUT", "/api/documents/doc1/draft", { source: "x", baseVersion: 1 }],
+    ["POST", "/api/documents/doc1/revisions/r/restore", { baseVersion: 1 }],
+    ["POST", "/api/documents/doc1/publish", { baseVersion: 1 }],
+    ["POST", "/api/documents/doc1/publish/prepare", { publishId: "pub_x", baseVersion: 1 }],
+    ["POST", "/api/publish/pub_x/blobs", undefined],
+    ["POST", "/api/publish/pub_x/commit", undefined],
+    ["POST", "/api/media", { id: "0123456789abcdef" }],
+    ["PATCH", "/api/media/0123456789abcdef", { alt: "x" }],
+    ["DELETE", "/api/media/0123456789abcdef", undefined],
+    ["PUT", "/api/media/0123456789abcdef/files/orig", "bytes"],
+  ];
+
+  it("refuses every write without a same-origin Origin (missing, foreign, null, same-site sibling)", async () => {
+    for (const origin of [undefined, "https://evil.example", "null", "https://alanjones.dev", "http://localhost.evil.example"]) {
+      for (const [m, p, body] of writes) {
+        const headers: Record<string, string> = { Origin: origin as string };
+        if (origin === undefined) delete headers.Origin;
+        const init: RequestInit = { method: m, headers: { [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN, "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) };
+        const r = await handle(req(`http://localhost:8787${p}`, init), h.env);
+        expect(r.status, `${m} ${p} Origin=${origin}`).toBe(403);
+      }
+    }
+    expect((await h.call("GET", "/api/documents/doc1")).body.version).toBe(1);
+    expect((await h.call("GET", "/api/documents")).body).toHaveLength(1);
+  });
+
+  it("refuses cross-site and same-site requests by Sec-Fetch-Site, reads included", async () => {
+    for (const site of ["cross-site", "same-site"]) {
+      expect((await h.call("GET", "/api/export", undefined, { "Sec-Fetch-Site": site })).status).toBe(403);
+      expect((await h.call("GET", "/api/media/0123456789abcdef/files/w640.webp", undefined, { "Sec-Fetch-Site": site })).status).toBe(403);
+      expect((await h.call("PUT", "/api/documents/doc1/draft", { source: "x", baseVersion: 1 }, { "Sec-Fetch-Site": site })).status).toBe(403);
+    }
+    expect((await h.call("GET", "/api/documents", undefined, { "Sec-Fetch-Site": "same-origin" })).status).toBe(200);
+    expect((await h.call("GET", "/api/documents", undefined, { "Sec-Fetch-Site": "none" })).status).toBe(200);
+  });
+
+  it("requires a JSON body on writes with a body: form and text/plain posts are refused before any change", async () => {
+    for (const ct of ["application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "text/plain"]) {
+      const r = await h.call("PUT", "/api/documents/doc1/draft", JSON.stringify({ source: "x", baseVersion: 1 }), { "Content-Type": ct });
+      expect(r.status, ct).toBe(415);
+      const c = await h.call("POST", "/api/documents", JSON.stringify({ id: "d3", collection: "notes" }), { "Content-Type": ct });
+      expect(c.status, ct).toBe(415);
+    }
+    expect((await h.call("GET", "/api/documents/doc1")).body.version).toBe(1);
+  });
+
+  it("answers no CORS preflight and sends no CORS headers", async () => {
+    const pre = await h.call("OPTIONS", "/api/documents", undefined, { "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "content-type" });
+    expect(pre.status).toBe(405);
+    expect(pre.res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    const get = await h.call("GET", "/api/documents", undefined, { Origin: "https://evil.example" });
+    expect(get.res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+});
+
+describe("security headers", () => {
+  it("puts the security headers and a no-document CSP on every API response, errors and 401s included", async () => {
+    const responses = [
+      (await h.call("GET", "/api/documents")).res,
+      (await h.call("GET", "/api/nothing")).res,
+      (await h.call("POST", "/api/documents", "{bad", {})).res,
+      await handle(req("https://studio.alanjones.dev/api/documents"), { DB: h.db }),
+    ];
+    for (const r of responses) {
+      for (const [k, val] of Object.entries(COMMON_HEADERS)) expect(r.headers.get(k), k).toBe(val);
+      expect(r.headers.get("Content-Security-Policy")).toBe(API_CSP);
+      expect(r.headers.get("Cache-Control")).toBe("no-store");
+    }
+  });
+
+  it("the app CSP allows no inline or external script and no framing", () => {
+    const d = Object.fromEntries(APP_CSP.split("; ").map((x) => [x.split(" ")[0], x.split(" ").slice(1)]));
+    expect(d["default-src"]).toEqual(["'none'"]);
+    expect(d["script-src"]).toEqual(["'self'"]);
+    expect(d["frame-ancestors"]).toEqual(["'none'"]);
+    expect(d["object-src"]).toEqual(["'none'"]);
+    expect(d["connect-src"]).toEqual(["'self'"]);
+    expect(APP_CSP).not.toMatch(/unsafe-eval|https?:|\*/);
+  });
+});
+
+describe("GitHub token", () => {
+  it("is only ever sent to api.github.com (or a loopback fake in tests)", () => {
+    const env = { GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" };
+    expect(githubConfigured(env)).toBe(true);
+    expect(githubConfigured({ ...env, GITHUB_API_URL: "https://api.github.com/" })).toBe(true);
+    expect(githubConfigured({ ...env, GITHUB_API_URL: "http://127.0.0.1:9999" })).toBe(true);
+    for (const u of ["https://evil.example", "http://api.github.com", "https://api.github.com.evil.example", "https://api.github.com@evil.example", "http://127.0.0.1.evil.example:80"]) expect(githubConfigured({ ...env, GITHUB_API_URL: u }), u).toBe(false);
+  });
+});
+
+describe("rate limits (per isolate)", () => {
+  it("classifies publish and upload routes", () => {
+    expect(bucketFor("POST", "/api/documents/d/publish/prepare")).toBe("publish");
+    expect(bucketFor("POST", "/api/documents/d/publish")).toBe("publish");
+    expect(bucketFor("POST", "/api/publish/p/commit")).toBe("publish");
+    expect(bucketFor("POST", "/api/publish/p/blobs")).toBe("publish");
+    expect(bucketFor("POST", "/api/media")).toBe("upload");
+    expect(bucketFor("PUT", "/api/media/abc/files/orig")).toBe("upload");
+    expect(bucketFor("PUT", "/api/documents/d/draft")).toBeNull();
+    expect(bucketFor("GET", "/api/publish/p")).toBeNull();
+  });
+
+  it("answers 429 with Retry-After once a bucket is spent, and refills after the window", async () => {
+    const limiter = new RateLimiter({ upload: { max: 3, windowMs: 60_000 } });
+    const lh = await harness({ limiter });
+    try {
+      const statuses: number[] = [];
+      for (let i = 0; i < 4; i++) statuses.push((await lh.call("POST", "/api/media", { id: "bad" })).status);
+      expect(statuses.slice(0, 3).every((s) => s !== 429)).toBe(true);
+      const last = await lh.call("POST", "/api/media", { id: "bad" });
+      expect(last.status).toBe(429);
+      expect(Number(last.res.headers.get("Retry-After"))).toBeGreaterThan(0);
+      // Saves are never limited.
+      expect((await lh.call("POST", "/api/documents", { id: "d", collection: "notes" })).status).toBe(201);
+      lh.clock.now += 60_000;
+      expect((await lh.call("POST", "/api/media", { id: "bad" })).status).not.toBe(429);
+    } finally {
+      await lh.dispose();
+    }
+  });
+
+  it("the default limits are generous for one author", () => {
+    expect(LIMITS.publish.max).toBeGreaterThanOrEqual(30);
+    expect(LIMITS.upload.max).toBeGreaterThanOrEqual(100);
   });
 });
 

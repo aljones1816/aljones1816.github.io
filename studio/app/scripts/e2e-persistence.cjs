@@ -34,6 +34,7 @@ const TOKEN_HEADERS = { "X-Studio-Dev-Token": TOKEN };
 fs.mkdirSync(OUT, { recursive: true });
 
 const state = fs.mkdtempSync(path.join(os.tmpdir(), "studio-e2e-d1-"));
+fs.mkdirSync(path.join(APP, "dist"), { recursive: true }); // wrangler.jsonc's assets directory must exist
 const procs = new Set();
 let worker = null;
 
@@ -72,7 +73,9 @@ async function startWorker() {
   await waitFor(`${API}/api/health`);
 }
 async function api(method, p, body) {
-  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json", ...TOKEN_HEADERS } : TOKEN_HEADERS, body: body ? JSON.stringify(body) : undefined });
+  // Phase F: writes need the same-origin Origin a browser sends.
+  const origin = method === "GET" || method === "HEAD" ? {} : { Origin: API };
+  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json", ...TOKEN_HEADERS, ...origin } : { ...TOKEN_HEADERS, ...origin }, body: body ? JSON.stringify(body) : undefined });
   return r.json();
 }
 
