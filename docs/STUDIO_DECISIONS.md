@@ -81,3 +81,9 @@ It was verified that the token has no DNS or route access on other zones.
 - Zero Trust already exists, because the account also hosts other projects.
 
 **Rule.** Agents create and modify only resources named `alanjones-…` and never touch other projects' Workers, D1 databases or Access apps.
+
+## 12. Studio sign-in (Alan, 2026-12-14)
+
+- **Identity provider:** Cloudflare Access One-time PIN, a code emailed to Alan's address. Add it under Zero Trust → Integrations → Identity providers if it isn't already enabled.
+- **Session duration:** 1 week. Set it on both the self-hosted app for `studio.alanjones.dev` and the Worker-level Access policy.
+- **Policy:** allow exactly one email. The email is never committed; it is entered at deploy time as the Access policy value and the `ALLOWED_EMAIL` secret.
