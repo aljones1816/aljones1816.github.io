@@ -1,0 +1,176 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PageHeader from "../components/PageHeader.astro";
+import Arrow from "../components/Arrow.astro";
+import { render } from "astro:content";
+import { formatDate, getPage, getWorkbench, isoDate } from "../lib/content";
+
+const page = await getPage("workbench");
+const { Content } = await render(page);
+const items = await getWorkbench();
+---
+<BaseLayout title={page.data.title} description={page.data.description}>
+  <PageHeader label="Workbench" title="The workbench.">
+    <div class="intro lede"><Content /></div>
+  </PageHeader>
+
+  <section class="wrap section" aria-label="On the bench">
+    {items.length === 0 ? (
+      <div class="empty grid">
+        <svg class="empty__mark" viewBox="0 0 120 120" aria-hidden="true">
+          <rect x="30" y="30" width="60" height="60" transform="rotate(45 60 60)" />
+          <circle cx="60" cy="60" r="44" />
+          <line x1="4" y1="60" x2="116" y2="60" />
+          <line x1="60" y1="4" x2="60" y2="116" />
+        </svg>
+        <div class="empty__text">
+          <p class="empty__title">Nothing on the bench yet.</p>
+          <p class="empty__copy">
+            Experiments, half-built tools and ideas that didn't pan out will collect here as they happen.
+            For finished work, see the projects.
+          </p>
+          <a class="link-arrow" href="/projects/">Projects<Arrow /></a>
+        </div>
+      </div>
+    ) : (
+      <ol class="bench" role="list">
+        {items.map((item) => (
+          <li class="bench__row grid">
+            <p class="bench__status mono-label">{item.data.status}</p>
+            <div class="bench__main">
+              <h2 class="bench__title">
+                {item.data.title}
+                {item.data.draft && <span class="draft-badge">Draft</span>}
+              </h2>
+              <p class="bench__desc">{item.data.description}</p>
+              {item.data.links.length > 0 && (
+                <p class="bench__links">
+                  {item.data.links.map((l) => <a class="link-arrow" href={l.href}>{l.label}<Arrow /></a>)}
+                </p>
+              )}
+            </div>
+            <time class="bench__date mono" datetime={isoDate(item.data.date)}>{formatDate(item.data.date)}</time>
+          </li>
+        ))}
+      </ol>
+    )}
+  </section>
+</BaseLayout>
+
+<style>
+  .intro {
+    margin-top: var(--space-5);
+    max-width: 44ch;
+  }
+
+  @media (min-width: 900px) {
+    .intro {
+      grid-column: 1 / 8;
+    }
+  }
+
+  .empty {
+    row-gap: var(--space-6);
+    align-items: center;
+    padding-block: var(--space-7);
+    border-top: var(--rule-strong);
+    border-bottom: var(--hairline);
+  }
+
+  .empty__mark {
+    grid-column: 1 / -1;
+    width: 120px;
+    height: 120px;
+  }
+
+  .empty__mark * {
+    fill: none;
+    stroke: var(--color-oxide);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .empty__mark circle {
+    stroke-dasharray: 2 5;
+    stroke: var(--color-ink);
+  }
+
+  .empty__mark line {
+    stroke: var(--color-rule);
+  }
+
+  .empty__text {
+    grid-column: 1 / -1;
+  }
+
+  .empty__title {
+    font-family: var(--font-serif);
+    font-size: var(--step-section);
+    line-height: 1.1;
+    color: var(--color-ink);
+  }
+
+  .empty__copy {
+    margin-block: var(--space-4) var(--space-5);
+    max-width: 48ch;
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.45;
+  }
+
+  .empty .link-arrow {
+    font-size: var(--step-ui);
+    font-weight: 500;
+  }
+
+  @media (min-width: 768px) {
+    .empty__mark {
+      grid-column: 1 / 3;
+    }
+
+    .empty__text {
+      grid-column: 3 / 11;
+    }
+  }
+
+  .bench {
+    margin: 0;
+    border-top: var(--rule-strong);
+  }
+
+  .bench__row {
+    row-gap: var(--space-2);
+    padding-block: var(--space-5);
+    border-bottom: var(--hairline);
+  }
+
+  .bench__status,
+  .bench__main,
+  .bench__date {
+    grid-column: 1 / -1;
+  }
+
+  .bench__title {
+    font-family: var(--font-sans);
+    font-size: 1.5rem;
+    font-weight: 650;
+    color: var(--color-ink);
+  }
+
+  .bench__desc {
+    margin-top: var(--space-2);
+    max-width: 58ch;
+  }
+
+  .bench__links {
+    display: flex;
+    gap: var(--space-5);
+    margin-top: var(--space-3);
+  }
+
+  @media (min-width: 768px) {
+    .bench__status { grid-column: 1 / 3; padding-top: 0.5em; }
+    .bench__main { grid-column: 3 / 11; }
+    .bench__date { grid-column: 11 / 13; text-align: right; padding-top: 0.5em; }
+  }
+</style>

@@ -1,0 +1,638 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SectionHead from "../components/SectionHead.astro";
+import Arrow from "../components/Arrow.astro";
+import ProjectArtwork from "../components/artwork/ProjectArtwork.astro";
+import PhotoFrame from "../components/PhotoFrame.astro";
+import LivingTerrain from "../components/terrain/LivingTerrain.astro";
+import { getEntry } from "astro:content";
+import {
+  formatDate,
+  getNotes,
+  getPage,
+  isoDate,
+  showDrafts,
+  visibleItems,
+} from "../lib/content";
+
+const home = await getPage("home");
+const now = await getPage("now");
+const { hero, selectedWork, away } = home.data;
+if (!hero || !selectedWork || !away) {
+  throw new Error("src/content/pages/home.md is missing hero, selectedWork or away frontmatter.");
+}
+
+const notes = (await getNotes()).slice(0, 4);
+const currently = visibleItems(now.data.currently);
+
+const featured = (
+  await Promise.all(selectedWork.projects.map((id) => getEntry("projects", id)))
+).filter((p): p is NonNullable<typeof p> => Boolean(p) && (showDrafts || p!.data.published));
+const lead = featured[0];
+
+const showAway = away.visibility === "always" || (away.visibility === "dev" && showDrafts);
+---
+<BaseLayout title={home.data.title} description={home.data.description} bareTitle>
+  <script is:inline slot="head">
+    // The previous site used hash routes (/#/notes/<slug>). Send old links to their new home.
+    (function () {
+      var h = location.hash;
+      var m = h.match(/^#\/notes\/([\w-]+)/);
+      if (m) location.replace("/notes/" + m[1] + "/");
+      else if (/^#\/notes\/?$/.test(h)) location.replace("/notes/");
+      else if (/^#\/about\/?$/.test(h)) location.replace("/about/");
+      else if (/^#\/(work|principles)\/?$/.test(h)) location.replace("/projects/");
+    })();
+  </script>
+
+  <!-- ── Hero ─────────────────────────────────────────────────────────── -->
+  <section class="hero wrap grid" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <p class="hero__annotation mono-label">
+        <span class="survey-mark" aria-hidden="true"></span>
+        {hero.annotation}
+      </p>
+      <h1 class="hero__title" id="hero-title">
+        <span>{hero.headline[0]}</span>
+        <span>{hero.headline[1]}</span>
+        <em>{hero.headline[2]}</em>
+      </h1>
+      <div class="hero__foot">
+        <p class="hero__intro">{hero.intro}</p>
+        <a class="hero__link link-arrow" href={hero.link.href}>{hero.link.label}<Arrow /></a>
+      </div>
+    </div>
+    <div class="hero__figure">
+      <LivingTerrain />
+    </div>
+  </section>
+
+  <!-- ── 01 Selected work ──────────────────────────────────────────────── -->
+  <section class="section wrap" aria-labelledby="selected-work">
+    <SectionHead
+      number="01"
+      label="Selected work"
+      id="selected-work"
+      link={{ label: "All work", href: "/projects" }}
+    />
+    <div class="work grid">
+      {lead && (
+        <a class:list={["work-card", `work-card--${lead.data.theme}`, "artwork-host", "on-dark"]} href={`/projects/${lead.id}`}>
+          <div class="work-card__art">
+            <ProjectArtwork variant={lead.data.artwork} theme={lead.data.theme} />
+          </div>
+          <div class="work-card__body">
+            <p class="work-card__label">{lead.data.category}</p>
+            <h3 class="work-card__title">{lead.data.title}</h3>
+            <p class="work-card__desc">{lead.data.description}</p>
+            <span class="work-card__go" aria-hidden="true"><Arrow /></span>
+          </div>
+        </a>
+      )}
+      <a class="work-card work-card--oxide artwork-host on-dark" href="/workbench">
+        <div class="work-card__art">
+          <ProjectArtwork variant="bench" theme="oxide" />
+        </div>
+        <div class="work-card__body">
+          <p class="work-card__label">{selectedWork.workbench.label}</p>
+          <h3 class="work-card__title work-card__title--serif">{selectedWork.workbench.title}</h3>
+          <p class="work-card__desc">{selectedWork.workbench.description}</p>
+          <span class="work-card__go" aria-hidden="true"><Arrow /></span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ── 02 Recent notes · 03 Currently ────────────────────────────────── -->
+  <section class="section wrap grid journal">
+    <div class="journal__notes" aria-labelledby="recent-notes">
+      <SectionHead
+        number="02"
+        label="Recent notes"
+        id="recent-notes"
+        link={{ label: "All notes", href: "/notes" }}
+      />
+      <ol class="note-index" role="list">
+        {notes.map((note) => (
+          <li>
+            <a class="note-row" href={`/notes/${note.id}/`}>
+              <span class="note-row__title">
+                {note.data.title}
+                {note.data.draft && <span class="draft-badge">Draft</span>}
+              </span>
+              <span class="note-row__desc">{note.data.description}</span>
+              <time class="note-row__date mono" datetime={isoDate(note.data.date)}>{formatDate(note.data.date)}</time>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <aside class="journal__now" aria-labelledby="currently">
+      <SectionHead number="03" label="Currently" id="currently" />
+      <dl class="now-list">
+        {currently.map((item) => (
+          <div class:list={["now-list__item", { draft: item.draft }]}>
+            <dt class="mono-label">{item.label}</dt>
+            <dd>{item.href ? <a href={item.href}>{item.text}</a> : item.text}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="now-more">
+        <a class="link-arrow" href="/now">The full Now page<Arrow /></a>
+        {now.data.updated && (
+          <span class="mono">Updated <time datetime={isoDate(now.data.updated)}>{formatDate(now.data.updated)}</time></span>
+        )}
+      </p>
+    </aside>
+  </section>
+
+  <!-- ── 04 Away from the keyboard ─────────────────────────────────────── -->
+  {showAway && (
+    <section class="section wrap away" aria-labelledby="away">
+      <SectionHead number="04" label="Away from the keyboard" id="away" />
+      <div class="grid away__body">
+        <div class="away__photos">
+          {away.photos.map((photo, i) => (
+            <PhotoFrame photo={photo} class={i === 0 ? "away__photo away__photo--a" : "away__photo away__photo--b"} />
+          ))}
+        </div>
+        <div class="away__text">
+          <p class="away__headline">
+            <span>{away.headline[0]}</span>
+            <span>{away.headline[1]}</span>
+          </p>
+          <p class="away__copy">{away.text}</p>
+          {away.visibility === "dev" && <p class="draft">Shown in dev only until real photographs are added.</p>}
+        </div>
+      </div>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  /* ── Hero ─────────────────────────────────────────────────────────── */
+  .hero {
+    --terrain-aspect: 1 / 1;
+    row-gap: var(--space-7);
+    padding-block: var(--space-7) var(--space-section);
+  }
+
+  /* The hero is not a .section, so draw the rule into Selected work explicitly. */
+  .hero + .section {
+    border-top: var(--hairline);
+  }
+
+  .hero__text,
+  .hero__figure {
+    grid-column: 1 / -1;
+  }
+
+  .hero__text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hero__annotation {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+  }
+
+  .hero__title {
+    margin-top: var(--space-6);
+    font-family: var(--font-serif);
+    font-size: var(--step-hero);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    line-height: 0.98;
+    letter-spacing: -0.022em;
+    color: var(--color-ink);
+  }
+
+  .hero__title span,
+  .hero__title em {
+    display: block;
+  }
+
+  .hero__title em {
+    font-style: italic;
+    letter-spacing: -0.012em;
+  }
+
+  .hero__foot {
+    margin-top: var(--space-6);
+  }
+
+  .hero__intro {
+    max-width: 30ch;
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.42;
+    color: var(--color-body);
+    text-wrap: pretty;
+  }
+
+  .hero__link {
+    margin-top: var(--space-5);
+    font-size: var(--step-ui);
+    font-weight: 500;
+  }
+
+  @media (min-width: 600px) {
+    .hero {
+      --terrain-aspect: 4 / 3;
+    }
+  }
+
+  /* Split hero from 900px: text in columns 1–6, artwork in 7–12. */
+  @media (min-width: 900px) {
+    .hero {
+      --terrain-aspect: 8 / 7;
+      padding-top: clamp(3rem, 1rem + 4vw, 5.5rem);
+      align-items: start;
+    }
+
+    .hero__text {
+      grid-column: 1 / 7;
+      align-self: stretch;
+      /* Bottom of the intro block lines up with the bottom of the plate,
+         leaving the caption to hang below the artwork on its own. */
+      padding-bottom: var(--terrain-caption-height, 3.25rem);
+    }
+
+    .hero__figure {
+      grid-column: 7 / 13;
+    }
+
+    .hero__foot {
+      margin-top: auto;
+      padding-top: var(--space-6);
+    }
+  }
+
+  /* Tablet split: the column is narrow, so the headline steps down to keep the
+     text block no taller than the plate. */
+  @media (min-width: 900px) and (max-width: 1099px) {
+    .hero__title {
+      font-size: 7.4vw;
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .hero__title {
+      margin-top: var(--space-7);
+    }
+  }
+
+  /* ── Selected work ────────────────────────────────────────────────── */
+  .work {
+    row-gap: var(--gutter);
+  }
+
+  .work-card {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    color: var(--color-paper);
+    text-decoration: none;
+  }
+
+  .work-card--ink {
+    background: var(--color-ink);
+  }
+
+  .work-card--oxide {
+    background: var(--color-oxide-deep);
+  }
+
+  .work-card--fog {
+    background: var(--color-fog);
+    color: var(--color-ink);
+  }
+
+  .work-card__art {
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+
+  .work-card__body {
+    position: relative;
+    flex: 1;
+    display: grid;
+    align-content: end;
+    padding: var(--space-5) calc(var(--space-6) + 2rem) var(--space-6) var(--space-6);
+  }
+
+  .work-card__label {
+    font-family: var(--font-mono);
+    font-size: var(--step-mono);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-on-ink-muted);
+  }
+
+  .work-card--oxide .work-card__label {
+    color: var(--color-paper);
+  }
+
+  .work-card__title {
+    margin-top: var(--space-3);
+    font-family: var(--font-sans);
+    font-size: var(--step-project);
+    font-weight: 720;
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+  }
+
+  .work-card__title--serif {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-style: italic;
+    letter-spacing: -0.015em;
+  }
+
+  .work-card__desc {
+    margin-top: var(--space-2);
+    max-width: 34ch;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .work-card__go {
+    position: absolute;
+    right: var(--space-6);
+    bottom: var(--space-6);
+    width: 1.25rem;
+    height: 1.25rem;
+    transition: transform var(--dur-state) var(--ease);
+  }
+
+  .work-card__go :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  .work-card:hover .work-card__go {
+    transform: translate(2px, -2px);
+  }
+
+  .work-card:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 4px;
+  }
+
+  @media (min-width: 600px) and (max-width: 899px) {
+    .work-card--ink {
+      grid-column: 1 / 7;
+    }
+
+    .work-card--oxide {
+      grid-column: 7 / 13;
+    }
+
+    .work-card__art {
+      aspect-ratio: 5 / 4;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .work-card--ink {
+      grid-column: 1 / 8;
+    }
+
+    .work-card--oxide {
+      grid-column: 8 / 13;
+    }
+  }
+
+  /* ── Recent notes · Currently ─────────────────────────────────────── */
+  .journal {
+    row-gap: var(--space-8);
+  }
+
+  .journal__notes,
+  .journal__now {
+    grid-column: 1 / -1;
+  }
+
+  @media (min-width: 900px) {
+    .journal__notes {
+      grid-column: 1 / 9;
+    }
+
+    .journal__now {
+      grid-column: 9 / 13;
+      padding-left: var(--gutter);
+      border-left: var(--hairline);
+    }
+  }
+
+  .note-index {
+    margin: 0;
+    border-top: var(--rule-strong);
+  }
+
+  .note-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-6);
+    row-gap: var(--space-1);
+    padding-block: var(--space-4) var(--space-5);
+    border-bottom: var(--hairline);
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .note-row__title {
+    font-family: var(--font-serif);
+    font-size: var(--step-listing);
+    line-height: 1.22;
+    color: var(--color-ink);
+    text-wrap: balance;
+    transition: color var(--dur-hover) var(--ease);
+  }
+
+  .note-row__desc {
+    grid-column: 1;
+    max-width: 62ch;
+    font-size: var(--step-small);
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+
+  .note-row__date {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 0.45em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note-row:hover .note-row__title {
+    color: var(--color-oxide-deep);
+  }
+
+  @media (max-width: 599px) {
+    .note-row {
+      grid-template-columns: 1fr;
+    }
+
+    .note-row__date {
+      grid-column: 1;
+      grid-row: auto;
+      order: -1;
+      padding-top: 0;
+    }
+
+    .note-row__desc {
+      display: none;
+    }
+  }
+
+  .now-list {
+    margin: 0;
+    border-top: var(--rule-strong);
+  }
+
+  .now-list__item {
+    padding-block: var(--space-3) var(--space-4);
+    border-bottom: var(--hairline);
+  }
+
+  .now-list__item dt {
+    color: var(--color-muted);
+  }
+
+  .now-list__item dd {
+    margin: var(--space-1) 0 0;
+    font-size: 1.0625rem;
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+
+  .now-list__item dd a {
+    text-decoration-color: var(--color-rule);
+    text-underline-offset: 0.22em;
+  }
+
+  .now-list__item dd a:hover {
+    color: var(--color-oxide-deep);
+    text-decoration-color: currentColor;
+  }
+
+  .now-more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-5);
+    font-size: var(--step-ui);
+    font-weight: 500;
+  }
+
+  /* ── Away from the keyboard ───────────────────────────────────────── */
+  .away__body {
+    row-gap: var(--space-7);
+    align-items: end;
+  }
+
+  .away__photos {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+  }
+
+  .away__photos :global(.away__photo--a) {
+    grid-column: 1 / 10;
+    grid-row: 1;
+    align-self: start;
+    --photo-aspect: 3 / 2;
+  }
+
+  .away__photos :global(.away__photo--b) {
+    grid-column: 8 / 13;
+    grid-row: 1;
+    align-self: end;
+    margin-bottom: -4rem;
+    --photo-aspect: 4 / 5;
+    z-index: 1;
+    box-shadow: 0 0 0 var(--space-3) var(--color-paper);
+  }
+
+  .away__text {
+    grid-column: 1 / -1;
+    margin-top: var(--space-6);
+  }
+
+  /* Small screens: one plate, full width; the overlapping pair needs room. */
+  @media (max-width: 599px) {
+    .away__photos :global(.away__photo--a) {
+      grid-column: 1 / -1;
+    }
+
+    .away__photos :global(.away__photo--b) {
+      display: none;
+    }
+  }
+
+  .away__headline {
+    font-family: var(--font-serif);
+    font-size: var(--step-section);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+
+  .away__headline span {
+    display: block;
+  }
+
+  .away__copy {
+    margin-top: var(--space-5);
+    max-width: 36ch;
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.45;
+  }
+
+  @media (min-width: 900px) {
+    .away__photos {
+      grid-column: 1 / 8;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .away__photos :global(.away__photo--a) {
+      grid-column: 1 / 6;
+    }
+
+    .away__photos :global(.away__photo--b) {
+      grid-column: 5 / 8;
+      margin-top: 40%;
+      margin-bottom: 0;
+    }
+
+    .away__text {
+      grid-column: 9 / 13;
+      margin-top: 0;
+      padding-bottom: var(--space-2);
+    }
+  }
+
+  @media (min-width: 900px) and (max-width: 1099px) {
+    .away__text {
+      grid-column: 8 / 13;
+    }
+
+    .away__headline {
+      font-size: clamp(1.75rem, 3.3vw, 2.25rem);
+    }
+  }
+</style>

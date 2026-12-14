@@ -1,0 +1,58 @@
+---
+import ProsePage from "../layouts/ProsePage.astro";
+import Arrow from "../components/Arrow.astro";
+import { render } from "astro:content";
+import { getPage } from "../lib/content";
+import { contact } from "../data/site";
+
+const page = await getPage("about");
+const { Content } = await render(page);
+---
+<ProsePage title={page.data.title} description={page.data.description} label="About" heading="Alan Jones">
+  <dl class="rail" slot="rail">
+    <div><dt class="mono-label">Based in</dt><dd>Maine</dd></div>
+    <div><dt class="mono-label">Work</dt><dd>Data engineering, technical leadership</dd></div>
+    <div><dt class="mono-label">Before that</dt><dd>Computational earth science</dd></div>
+    <div><dt class="mono-label">Education</dt><dd>M.S. Earth Science, UC Santa Barbara<br />B.S. Geology, University of New Hampshire</dd></div>
+    <div>
+      <dt class="mono-label">Elsewhere</dt>
+      <dd>
+        <ul role="list">
+          <li><a class="link-arrow" href={`mailto:${contact.email}`}>{contact.email}<Arrow /></a></li>
+          <li><a class="link-arrow" href={contact.github} rel="me">GitHub<Arrow /></a></li>
+          <li><a class="link-arrow" href={contact.linkedin} rel="me">LinkedIn<Arrow /></a></li>
+        </ul>
+      </dd>
+    </div>
+  </dl>
+  <Content />
+</ProsePage>
+
+<style>
+  .rail {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding-top: var(--space-1);
+  }
+
+  .rail dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--step-small);
+    line-height: 1.45;
+    color: var(--color-ink);
+  }
+
+  .rail ul {
+    margin: 0;
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  @media (min-width: 600px) and (max-width: 999px) {
+    .rail {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+</style>

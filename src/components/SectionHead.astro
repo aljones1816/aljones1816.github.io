@@ -1,0 +1,62 @@
+---
+/**
+ * Section heading row: "01 — Selected work" on the left, optional link on the right.
+ * The number is the section's index on the page, like a figure or plate number.
+ */
+import Arrow from "./Arrow.astro";
+interface Props {
+  number?: string;
+  label: string;
+  id: string;
+  link?: { label: string; href: string };
+  level?: 2 | 3;
+}
+const { number, label, id, link, level = 2 } = Astro.props;
+const Tag = level === 2 ? "h2" : "h3";
+---
+<div class="section-head">
+  <Tag class="section-head__label mono-label" id={id}>
+    {number && <span class="section-head__num">{number}</span>}
+    {number && <span class="section-head__dash" aria-hidden="true">—</span>}
+    <span>{label}</span>
+  </Tag>
+  {link && (
+    <a class="section-head__link mono-label link-arrow" href={link.href}>
+      {link.label}<Arrow />
+    </a>
+  )}
+</div>
+
+<style>
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+  }
+
+  .section-head__label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    color: var(--color-ink);
+  }
+
+  .section-head__num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-head__dash {
+    color: var(--color-muted);
+  }
+
+  .section-head__link {
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .section-head__link:hover {
+    color: var(--color-oxide-deep);
+  }
+</style>

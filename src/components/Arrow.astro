@@ -1,0 +1,8 @@
+---
+/** North-east arrow (↗), drawn so it matches across all three typefaces. */
+interface Props { class?: string }
+const { class: className = "arrow" } = Astro.props;
+---
+<svg class={className} viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+  <path d="M2 8L8 2M3.2 2H8V6.8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="square" />
+</svg>

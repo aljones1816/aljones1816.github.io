@@ -1,0 +1,161 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import ProjectArtwork from "../../components/artwork/ProjectArtwork.astro";
+import Arrow from "../../components/Arrow.astro";
+import { render } from "astro:content";
+import { getPage, getProjects } from "../../lib/content";
+
+const page = await getPage("projects");
+const { Content } = await render(page);
+const projects = await getProjects();
+---
+<BaseLayout title={page.data.title} description={page.data.description}>
+  <PageHeader label="Projects" title="Projects">
+    <div class="intro lede"><Content /></div>
+  </PageHeader>
+
+  <section class="wrap section" aria-label="All projects">
+    <ol class="projects" role="list">
+      {projects.map((project, i) => (
+        <li class="project grid artwork-host">
+          <div class:list={["project__art", `project__art--${project.data.theme}`]}>
+            <ProjectArtwork variant={project.data.artwork} theme={project.data.theme} />
+          </div>
+          <div class="project__text">
+            <p class="mono-label project__meta">
+              <span>{String(i + 1).padStart(2, "0")}</span>
+              <span>{project.data.category}</span>
+              <span>{project.data.status}</span>
+              {!project.data.published && <span class="draft-badge">Unpublished</span>}
+            </p>
+            <h2 class="project__title">
+              <a href={`/projects/${project.id}/`}>{project.data.title}</a>
+            </h2>
+            <p class="project__desc">{project.data.description}</p>
+            {project.data.summary && <p class="project__summary">{project.data.summary}</p>}
+            <span class="project__more link-arrow" aria-hidden="true">
+              {project.data.needsContent ? "Overview" : "Read the write-up"}<Arrow />
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <p class="bench-note">
+      Smaller experiments and unfinished ideas live on
+      <a class="link-arrow" href="/workbench/">the workbench<Arrow /></a>
+    </p>
+  </section>
+</BaseLayout>
+
+<style>
+  .intro {
+    margin-top: var(--space-5);
+    max-width: 44ch;
+  }
+
+  @media (min-width: 900px) {
+    .intro {
+      grid-column: 1 / 8;
+    }
+  }
+
+  .projects {
+    margin: 0;
+    display: grid;
+    gap: var(--space-8);
+  }
+
+  .project {
+    position: relative;
+    row-gap: var(--space-5);
+    align-items: end;
+  }
+
+  .project__art {
+    grid-column: 1 / -1;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+
+  .project__art--ink { background: var(--color-ink); }
+  .project__art--oxide { background: var(--color-oxide-deep); }
+  .project__art--fog { background: var(--color-fog); }
+
+  .project__text {
+    grid-column: 1 / -1;
+    padding-top: var(--space-4);
+    border-top: var(--rule-strong);
+  }
+
+  .project__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    color: var(--color-ink);
+  }
+
+  .project__title {
+    margin-top: var(--space-5);
+    font-family: var(--font-sans);
+    font-size: clamp(2.5rem, 1.6rem + 3vw, 4rem);
+    font-weight: 720;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: var(--color-ink);
+  }
+
+  .project__title a {
+    text-decoration: none;
+  }
+
+  .project__title a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .project__desc {
+    margin-top: var(--space-4);
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+
+  .project__summary {
+    margin-top: var(--space-2);
+    max-width: 40ch;
+    color: var(--color-body);
+  }
+
+  .project__more {
+    margin-top: var(--space-6);
+    font-size: var(--step-ui);
+    font-weight: 500;
+  }
+
+  .project:hover .project__more {
+    color: var(--color-oxide-deep);
+  }
+
+  @media (min-width: 900px) {
+    .project__art {
+      grid-column: 1 / 8;
+    }
+
+    .project__text {
+      grid-column: 8 / 13;
+    }
+  }
+
+  .bench-note {
+    margin-top: var(--space-8);
+    padding-top: var(--space-5);
+    border-top: var(--hairline);
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    color: var(--color-body);
+  }
+</style>

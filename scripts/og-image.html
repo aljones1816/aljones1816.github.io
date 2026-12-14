@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Source for public/og.png (1200×630). Regenerate with: node scripts/render-og.cjs -->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800;
+    src: url(../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800;
+    src: url(../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2) format("woff2"); }
+  @font-face { font-family: "Plex Mono"; font-weight: 500;
+    src: url(../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Bricolage"; font-weight: 200 800;
+    src: url(../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2) format("woff2"); }
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; background: #F1EFE6; color: #263D41; position: relative; overflow: hidden; }
+  .frame { position: absolute; inset: 56px 64px; display: grid; grid-template-columns: 1fr 470px; gap: 56px; }
+  .top { display: flex; align-items: center; gap: 14px; font: 600 15px/1 "Bricolage"; letter-spacing: .14em; text-transform: uppercase; }
+  .left { display: flex; flex-direction: column; justify-content: space-between; border-top: 1px solid #263D41; padding-top: 28px; }
+  h1 { margin: 0; font: 400 104px/0.96 "Newsreader"; letter-spacing: -0.022em; }
+  h1 em { display: block; font-style: italic; }
+  .foot { font: 500 15px/1.4 "Plex Mono"; letter-spacing: .12em; text-transform: uppercase; color: #56685D; display: flex; align-items: center; gap: 12px; }
+  .sq { width: 11px; height: 11px; background: #B74D34; }
+  .art { background: #263D41; position: relative; }
+  .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="left">
+      <div class="top">
+        <svg width="34" height="34" viewBox="0 0 32 32"><g fill="none" stroke="#263D41" stroke-width="3.5"><circle cx="8.75" cy="15" r="4.25"/><path d="M20.5 9V24A4.25 4.25 0 0 1 16.25 28.25H12.75"/></g><rect x="11.25" y="9" width="3.5" height="12" fill="#263D41"/><rect x="18.75" y="3.5" width="3.5" height="3.5" fill="#263D41"/><rect x="25.75" y="17.5" width="3.5" height="3.5" fill="#B74D34"/></svg>
+        Alan Jones
+      </div>
+      <h1>A curious<br />work in <em>progress.</em></h1>
+      <div class="foot"><span class="sq"></span>alanjones.dev · Based in Maine</div>
+    </div>
+    <div class="art">
+      <svg viewBox="0 0 470 518">
+        <g stroke="#F1EFE6" stroke-opacity=".12" stroke-width=".5">
+          <path d="M0 40H470M0 80H470M0 120H470M0 160H470M0 200H470M0 240H470M0 280H470M0 320H470M0 360H470M0 400H470M0 440H470M0 480H470M40 0V518M80 0V518M120 0V518M160 0V518M200 0V518M240 0V518M280 0V518M320 0V518M360 0V518M400 0V518M440 0V518"/>
+        </g>
+        <g fill="none" stroke="#F1EFE6" stroke-width="1">
+          <circle cx="235" cy="259" r="190"/><circle cx="235" cy="259" r="168"/><circle cx="235" cy="259" r="132"/>
+          <circle cx="235" cy="259" r="112"/><circle cx="235" cy="259" r="78"/>
+          <circle cx="235" cy="259" r="150" stroke-dasharray="2 6"/>
+          <path d="M0 259H470M235 0V518"/>
+          <circle cx="40" cy="40" r="8"/><path d="M26 40H54M40 26V54"/>
+          <circle cx="430" cy="478" r="8"/><path d="M416 478H444M430 464V492"/>
+        </g>
+        <circle cx="235" cy="259" r="44" fill="#F1EFE6"/>
+        <circle cx="235" cy="259" r="13" fill="#B74D34"/>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

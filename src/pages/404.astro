@@ -1,0 +1,95 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Arrow from "../components/Arrow.astro";
+---
+<BaseLayout title="Not found" description="This page could not be found." noindex>
+  <section class="wrap grid lost">
+    <p class="lost__code mono-label"><span class="survey-mark" aria-hidden="true"></span>Error 404 / Off the map</p>
+    <h1 class="page-title lost__title">Nothing surveyed here.</h1>
+    <p class="lede lost__copy">
+      The page you were looking for doesn't exist, or it moved when the site was rebuilt.
+      Older links to notes should still find their way.
+    </p>
+    <ul class="lost__links" role="list">
+      <li><a class="link-arrow" href="/">Home<Arrow /></a></li>
+      <li><a class="link-arrow" href="/notes/">Notes<Arrow /></a></li>
+      <li><a class="link-arrow" href="/projects/">Projects<Arrow /></a></li>
+    </ul>
+    <svg class="lost__mark" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="88" />
+      <circle cx="100" cy="100" r="60" />
+      <circle cx="100" cy="100" r="32" />
+      <line x1="0" y1="100" x2="200" y2="100" />
+      <line x1="100" y1="0" x2="100" y2="200" />
+      <rect x="94" y="94" width="12" height="12" />
+    </svg>
+  </section>
+</BaseLayout>
+
+<style>
+  .lost {
+    position: relative;
+    padding-block: clamp(3rem, 2rem + 6vw, 8rem);
+    row-gap: var(--space-5);
+  }
+
+  .lost > * {
+    grid-column: 1 / -1;
+  }
+
+  .lost__code {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+  }
+
+  .lost__copy {
+    max-width: 44ch;
+  }
+
+  .lost__links {
+    display: flex;
+    gap: var(--space-6);
+    margin: var(--space-3) 0 0;
+    font-size: var(--step-ui);
+    font-weight: 500;
+  }
+
+  .lost__mark {
+    width: min(240px, 60vw);
+    margin-top: var(--space-6);
+  }
+
+  .lost__mark * {
+    fill: none;
+    stroke: var(--color-lichen);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .lost__mark circle:nth-child(2) {
+    stroke-dasharray: 2 5;
+  }
+
+  .lost__mark rect {
+    fill: var(--color-oxide);
+    stroke: none;
+  }
+
+  @media (min-width: 900px) {
+    .lost__code, .lost__title, .lost__copy, .lost__links {
+      grid-column: 1 / 8;
+    }
+
+    .lost__mark {
+      grid-column: 9 / 13;
+      grid-row: 1 / span 4;
+      align-self: center;
+      justify-self: end;
+      width: 100%;
+      max-width: 320px;
+      margin-top: 0;
+    }
+  }
+</style>

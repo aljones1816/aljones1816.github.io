@@ -1,0 +1,200 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ProjectArtwork from "../../components/artwork/ProjectArtwork.astro";
+import Arrow from "../../components/Arrow.astro";
+import { render, type CollectionEntry } from "astro:content";
+import { getProjects, showDrafts } from "../../lib/content";
+
+export async function getStaticPaths() {
+  const projects = await getProjects();
+  return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+}
+
+interface Props {
+  project: CollectionEntry<"projects">;
+}
+
+const { project } = Astro.props;
+const { Content } = await render(project);
+const { title, description, summary, category, status, theme, artwork, needsContent, links, published } =
+  project.data;
+---
+<BaseLayout title={title} description={summary ?? description}>
+  <article>
+    <header class:list={["masthead", `masthead--${theme}`, "on-dark"]}>
+      <div class="wrap grid masthead__inner">
+        <div class="masthead__text">
+          <p class="masthead__kicker">
+            <a href="/projects/">Projects</a>
+            <span aria-hidden="true">/</span>
+            <span>{category}</span>
+            {!published && <span class="draft-badge">Unpublished</span>}
+          </p>
+          <h1 class="masthead__title">{title}</h1>
+          <p class="masthead__desc">{description}</p>
+        </div>
+        <div class="masthead__art">
+          <ProjectArtwork variant={artwork} theme={theme} />
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap grid body">
+      <aside class="facts" aria-label="Project details">
+        <dl>
+          <div><dt class="mono-label">Category</dt><dd>{category}</dd></div>
+          <div><dt class="mono-label">Status</dt><dd class="status">{status}</dd></div>
+          {links.length > 0 && (
+            <div>
+              <dt class="mono-label">Links</dt>
+              <dd>
+                <ul role="list">
+                  {links.map((l) => <li><a class="link-arrow" href={l.href}>{l.label}<Arrow /></a></li>)}
+                </ul>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </aside>
+      <div class="prose">
+        {summary && <p class="summary">{summary}</p>}
+        {needsContent && !showDrafts && (
+          <p class="pending">The full write-up is still being written.</p>
+        )}
+        <Content />
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .masthead {
+    color: var(--color-paper);
+  }
+
+  .masthead--ink { background: var(--color-ink); }
+  .masthead--oxide { background: var(--color-oxide-deep); }
+  .masthead--fog { background: var(--color-fog); color: var(--color-ink); }
+
+  .masthead__inner {
+    row-gap: var(--space-6);
+    padding-block: var(--space-7) 0;
+  }
+
+  .masthead__text {
+    grid-column: 1 / -1;
+    align-self: end;
+  }
+
+  .masthead__kicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--step-mono);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-on-ink-muted);
+  }
+
+  .masthead--oxide .masthead__kicker {
+    color: var(--color-paper);
+  }
+
+  .masthead__kicker a {
+    color: inherit;
+  }
+
+  .masthead__title {
+    margin-top: var(--space-5);
+    font-family: var(--font-sans);
+    font-size: clamp(3rem, 1.6rem + 5.5vw, 6.5rem);
+    font-weight: 740;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
+
+  .masthead__desc {
+    margin-top: var(--space-4);
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.4;
+  }
+
+  .masthead__art {
+    grid-column: 1 / -1;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+
+  @media (min-width: 900px) {
+    .masthead__inner {
+      padding-block: var(--space-8) 0;
+    }
+
+    .masthead__text {
+      grid-column: 1 / 6;
+      padding-bottom: var(--space-7);
+    }
+
+    .masthead__art {
+      grid-column: 6 / 13;
+    }
+  }
+
+  .body {
+    padding-top: var(--space-7);
+    row-gap: var(--space-6);
+  }
+
+  .facts,
+  .body .prose {
+    grid-column: 1 / -1;
+  }
+
+  .facts dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-7);
+    margin: 0;
+  }
+
+  .facts dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--step-ui);
+    color: var(--color-ink);
+  }
+
+  .facts ul {
+    margin: 0;
+  }
+
+  .status {
+    text-transform: capitalize;
+  }
+
+  .summary {
+    font-size: var(--step-lede);
+    color: var(--color-ink);
+  }
+
+  .pending {
+    font-style: italic;
+    color: var(--color-muted);
+  }
+
+  @media (min-width: 1000px) {
+    .facts {
+      grid-column: 1 / 4;
+    }
+
+    .facts dl {
+      flex-direction: column;
+    }
+
+    .body .prose {
+      grid-column: 4 / 12;
+    }
+  }
+</style>

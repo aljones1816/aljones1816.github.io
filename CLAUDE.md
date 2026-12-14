@@ -1,34 +1,117 @@
-# Claude Instructions for aljones1816.github.io
+# alanjones.dev
 
-This is a personal portfolio website for a data engineer, built with React, TypeScript, and Vite, deployed to GitHub Pages at alanjones.dev.
+Personal website of Alan Jones, deployed to GitHub Pages at https://alanjones.dev.
+**`docs/SPEC.md` is the source of truth for design and content decisions.** Read it before
+changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data contract.
 
-## Project Structure
-- **Frontend**: React 18 with TypeScript
-- **Build Tool**: Vite
-- **Styling**: CSS modules
-- **Icons**: Tabler Icons React
-- **Deployment**: GitHub Pages via `gh-pages`
-- **API**: Vercel serverless functions in `/api/`
+## Stack
 
-## Development Commands
-- `npm run dev` - Start development server
-- `npm run build` - Build for production (runs TypeScript compiler + Vite build)
-- `npm run lint` - Run ESLint on TypeScript/TSX files
-- `npm run preview` - Preview production build
-- `npm run deploy` - Deploy to GitHub Pages
+- **Astro 7** (static output), **TypeScript**, hand-written **CSS** with custom properties.
+- **Content collections** in Markdown (`src/content.config.ts`), rendered by Astro's
+  default Sätteri processor, extended with one plugin (`src/lib/drafts.mjs`).
+- Self-hosted fonts via Fontsource: Newsreader (serif), Bricolage Grotesque (sans),
+  IBM Plex Mono (annotation).
+- `@astrojs/rss` (notes feed at `/rss.xml`), `@astrojs/sitemap`.
+- No UI framework, no CSS framework, no analytics, no client-side JS except a tiny
+  inline redirect for old `/#/notes/<slug>` links on the homepage.
 
-## Key Files
-- `/src/components/App.tsx` - Main application component
-- `/src/components/ProjectCard.tsx` - Project showcase component
-- `/src/assets/content.ts` - Content data
-- `/api/github-events.ts` - Vercel API endpoint for GitHub events
-- `/vercel.json` - Vercel deployment configuration
+## Commands
 
-## Build Process
-1. TypeScript compilation (`tsc`)
-2. Vite build
-3. CNAME file creation for custom domain
-4. Deployment to `gh-pages` branch
+- `npm run dev` — dev server (http://localhost:4321); drafts visible and marked.
+- `npm run build` — production build into `dist/`; drafts excluded.
+- `npm run check` — `astro check` type-checking. Run `check` and `build` after changes;
+  both must pass with zero errors.
+- `npm run preview` — serve `dist/`.
+- `SHOW_DRAFTS=true npm run build` — review build including drafts (separate cache). Never deploy.
+- `node scripts/render-og.cjs` — re-render `public/og.png` and `public/apple-touch-icon.png`
+  from `scripts/og-image.html` (needs Playwright + Chromium available; not a dependency).
 
-## Linting & Type Checking
-Always run `npm run lint` and `npm run build` after making changes to ensure code quality and type safety.
+## Layout of the repo
+
+```
+src/
+  content.config.ts        collection schemas (notes, projects, workbench, pages)
+  content/
+    notes/*.md             articles
+    projects/*.md          projects
+    workbench/*.md         experiments (currently empty: page shows an empty state)
+    pages/*.md             home, now, about, colophon, notes, projects, workbench copy
+  data/site.ts             site name, nav, contact links
+  lib/content.ts           collection helpers, draft filtering, date formatting
+  lib/drafts.mjs           draft visibility + Markdown "[Draft…]" plugin
+  styles/global.css        tokens, grid, shared type, prose
+  layouts/                 BaseLayout (head/meta/header/footer), ProsePage
+  components/              header, footer, monogram, section heads, photo frame
+  components/artwork/      shared geometric project artwork system
+  components/terrain/      Living Terrain (owned by the terrain component; currently a stub)
+  pages/                   routes
+public/                    favicon.svg, og.png, apple-touch-icon.png
+public/terrain/, src/data/terrain/, terrain/   terrain pipeline output (do not hand-edit)
+api/, vercel.json          separate Vercel function from the old site (not part of the build)
+```
+
+## Adding content
+
+### A note
+Create `src/content/notes/<slug>.md` (the file name is the URL slug):
+
+```yaml
+---
+title: "Title"
+description: "One or two sentences for the index, RSS and meta description."
+date: 2026-12-14
+tags: ["engineering"]
+draft: true          # remove or set false to publish
+# updated: 2027-01-02
+# readingTime: "6 min"   # optional; estimated otherwise
+---
+```
+Markdown supports footnotes (`[^1]`), tables, code blocks, blockquotes (set as pull quotes)
+and images.
+
+### A project
+Create `src/content/projects/<slug>.md` with `title`, `description`, `category`, `status`
+(`active|paused|complete|archived`), `theme` (`ink|oxide|fog`), `artwork`
+(`rings|bench|grid`), optional `summary`, `links`, `order`, `published`, `needsContent`.
+To feature it on the homepage, add its id to `selectedWork.projects` in
+`src/content/pages/home.md`.
+
+### A workbench entry
+Create `src/content/workbench/<slug>.md` with `title`, `description`, `date`, `status`
+(`idea|in progress|paused|abandoned|done`), optional `tags`, `links`, `draft`.
+
+### Homepage copy
+All homepage text is frontmatter in `src/content/pages/home.md`: hero annotation, the
+three-line headline (last line italic), intro, about link, workbench card, and the
+"Away from the keyboard" section. "Currently" items come from `currently` in
+`src/content/pages/now.md` (they also drive the Now page).
+
+**Away from the keyboard:** `away.visibility` is `always` (shown), `dev` (dev/review builds
+only) or `hidden`. Photos without `src` render as labelled placeholder frames. Put real
+photos in `public/photos/` and set `src: /photos/<file>.jpg` plus a real `alt`.
+Set visibility to `dev` before launch if real photos are not in yet.
+
+### Drafts and placeholders
+- `draft: true` (notes, workbench, pages) or `published: false` (projects) hides an entry in
+  production, RSS and the sitemap.
+- In any Markdown body, a paragraph, heading or list item starting with `[Draft` is a
+  placeholder: shown with a loud dashed style in dev, removed from production HTML.
+- `currently` items with `draft: true` show in dev only.
+- **Never publish invented facts, projects, stats or photos.** Unknowns stay as `[Draft: …]`.
+
+## Design rules (summary of SPEC)
+
+- Palette tokens in `src/styles/global.css`. `--color-muted` and `--color-oxide-deep` are
+  AA-adjusted; use `--color-oxide-deep` for oxide *text* and oxide fields with text,
+  brand `--color-oxide` only for marks and artwork. Lichen and Survey Rule are never text colours.
+- Serif for editorial text and headlines, Bricolage for UI and project titles, Plex Mono only
+  for annotations. Radius 0, hairline rules, no shadows, no gradients, no card grids.
+- 12-column grid (`.wrap.grid`), max 1320px. Spacing scale tokens `--space-1…10`.
+- Check 1440, 1280, 1024, 768, 390 and 320px widths; no horizontal overflow.
+
+## Terrain hand-off
+
+`src/components/terrain/LivingTerrain.astro` is a development stub. Its interface:
+`<LivingTerrain class? />`, a root `<figure class="terrain">` that fills its container, plate
+aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure.
+Hero layout CSS lives in `src/pages/index.astro`, not in the component.

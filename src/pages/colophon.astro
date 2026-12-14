@@ -1,0 +1,50 @@
+---
+import ProsePage from "../layouts/ProsePage.astro";
+import { render } from "astro:content";
+import { formatDate, getPage, isoDate } from "../lib/content";
+
+const page = await getPage("colophon");
+const { Content } = await render(page);
+---
+<ProsePage title={page.data.title} description={page.data.description} label="Colophon" heading="How this site is made">
+  <dl class="rail" slot="rail">
+    <div><dt class="mono-label">Typefaces</dt><dd>Newsreader<br />Bricolage Grotesque<br />IBM Plex Mono</dd></div>
+    <div><dt class="mono-label">Built with</dt><dd>Astro, TypeScript, CSS</dd></div>
+    <div><dt class="mono-label">Hosted on</dt><dd>GitHub Pages</dd></div>
+    {page.data.updated && (
+      <div><dt class="mono-label">Updated</dt><dd class="mono"><time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></dd></div>
+    )}
+  </dl>
+  <Content />
+</ProsePage>
+
+<style>
+  .rail {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding-top: var(--space-1);
+  }
+
+  .rail dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--step-small);
+    line-height: 1.45;
+    color: var(--color-ink);
+  }
+
+  @media (min-width: 600px) and (max-width: 999px) {
+    .rail {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--gutter);
+    }
+  }
+
+  .prose :global(.swatch) {
+    display: inline-block;
+    width: 1.5rem;
+    height: 1.5rem;
+    vertical-align: middle;
+    box-shadow: inset 0 0 0 1px rgb(38 61 65 / 0.18);
+  }
+</style>

@@ -1,0 +1,95 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PageHeader from "../components/PageHeader.astro";
+import { render } from "astro:content";
+import { formatDate, getPage, isoDate, visibleItems } from "../lib/content";
+
+const page = await getPage("now");
+const { Content } = await render(page);
+const items = visibleItems(page.data.currently);
+---
+<BaseLayout title={page.data.title} description={page.data.description}>
+  <PageHeader label="Now" title="Now">
+    {page.data.updated && (
+      <p class="updated mono">Last updated <time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></p>
+    )}
+  </PageHeader>
+
+  <div class="wrap grid now">
+    <div class="prose now__intro"><Content /></div>
+    <dl class="now__list">
+      {items.map((item) => (
+        <div class:list={["now__item", { draft: item.draft }]}>
+          <dt class="mono-label">{item.label}</dt>
+          <dd>{item.href ? <a href={item.href}>{item.text}</a> : item.text}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</BaseLayout>
+
+<style>
+  .updated {
+    margin-top: var(--space-4);
+  }
+
+  .now {
+    padding-top: var(--space-7);
+    row-gap: var(--space-7);
+  }
+
+  .now__intro,
+  .now__list {
+    grid-column: 1 / -1;
+  }
+
+  .now__list {
+    margin: 0;
+    border-top: var(--rule-strong);
+  }
+
+  .now__item {
+    display: grid;
+    gap: var(--space-2);
+    padding-block: var(--space-4) var(--space-5);
+    border-bottom: var(--hairline);
+  }
+
+  .now__item dt {
+    padding-top: 0.55em;
+  }
+
+  .now__item dd {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: var(--step-listing);
+    line-height: 1.3;
+    color: var(--color-ink);
+  }
+
+  .now__item dd a {
+    text-decoration-color: var(--color-oxide);
+  }
+
+  .now__item dd a:hover {
+    color: var(--color-oxide-deep);
+  }
+
+  @media (min-width: 768px) {
+    .now__item {
+      grid-template-columns: 10rem 1fr;
+      gap: var(--gutter);
+    }
+  }
+
+  @media (min-width: 1000px) {
+    .now__intro {
+      grid-column: 1 / 5;
+      font-size: var(--step-ui);
+    }
+
+    .now__list {
+      grid-column: 6 / 13;
+    }
+  }
+</style>

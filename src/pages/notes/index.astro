@@ -1,0 +1,128 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import { render } from "astro:content";
+import { formatDate, getNotes, getPage, isoDate, readingTime } from "../../lib/content";
+
+const page = await getPage("notes");
+const { Content } = await render(page);
+const notes = await getNotes();
+---
+<BaseLayout title={page.data.title} description={page.data.description}>
+  <PageHeader label="Notes" title="Notes">
+    <div class="intro lede"><Content /></div>
+  </PageHeader>
+
+  <section class="wrap section" aria-label="All notes">
+    {notes.length === 0 ? (
+      <p class="lede">Nothing published yet.</p>
+    ) : (
+      <ol class="index" role="list">
+        {notes.map((note) => (
+          <li class="index__row grid">
+            <time class="index__date mono" datetime={isoDate(note.data.date)}>{formatDate(note.data.date)}</time>
+            <div class="index__main">
+              <h2 class="index__title">
+                <a href={`/notes/${note.id}/`}>{note.data.title}</a>
+                {note.data.draft && <span class="draft-badge">Draft</span>}
+              </h2>
+              <p class="index__desc">{note.data.description}</p>
+            </div>
+            <p class="index__meta mono">
+              {readingTime(note)} read<br />
+              {note.data.tags.slice(0, 2).join(", ")}
+            </p>
+          </li>
+        ))}
+      </ol>
+    )}
+  </section>
+</BaseLayout>
+
+<style>
+  .intro {
+    margin-top: var(--space-5);
+    max-width: 44ch;
+  }
+
+  @media (min-width: 900px) {
+    .intro {
+      grid-column: 1 / 8;
+    }
+  }
+
+  .index {
+    margin: 0;
+    border-top: var(--rule-strong);
+  }
+
+  .index__row {
+    position: relative;
+    row-gap: var(--space-2);
+    padding-block: var(--space-5) var(--space-6);
+    border-bottom: var(--hairline);
+  }
+
+  .index__date {
+    grid-column: 1 / -1;
+    font-variant-numeric: tabular-nums;
+    padding-top: 0.5em;
+  }
+
+  .index__main {
+    grid-column: 1 / -1;
+  }
+
+  .index__title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+
+  .index__title a {
+    text-decoration: none;
+  }
+
+  /* Whole row is the click target; the link text stays the accessible name. */
+  .index__title a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .index__row:hover .index__title {
+    color: var(--color-oxide-deep);
+  }
+
+  .index__desc {
+    margin-top: var(--space-3);
+    max-width: 58ch;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-body);
+  }
+
+  .index__meta {
+    grid-column: 1 / -1;
+  }
+
+  @media (min-width: 768px) {
+    .index__date {
+      grid-column: 1 / 3;
+    }
+
+    .index__main {
+      grid-column: 3 / 11;
+    }
+
+    .index__meta {
+      grid-column: 11 / 13;
+      padding-top: 0.5em;
+      text-align: right;
+    }
+  }
+</style>

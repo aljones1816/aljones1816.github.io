@@ -1,0 +1,133 @@
+---
+import Monogram from "./Monogram.astro";
+import { nav, site } from "../data/site";
+
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const isCurrent = (href: string) => path === href || path.startsWith(href + "/");
+---
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="/" aria-label={`${site.name}, home`}>
+      <Monogram size={30} class="brand__mark" />
+      <span class="brand__name">{site.name}</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul role="list">
+        {nav.map((item) => (
+          <li>
+            <a href={item.href} aria-current={isCurrent(item.href) ? "page" : undefined}>
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+    min-height: 76px;
+    border-bottom: var(--rule-strong);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+    text-decoration: none;
+  }
+
+  .brand :global(.brand__mark) {
+    flex: none;
+    margin-top: 2px;
+  }
+
+  .brand__name {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .site-nav ul {
+    display: flex;
+    gap: clamp(1.25rem, 0.6rem + 2vw, 2.25rem);
+    margin: 0;
+  }
+
+  .site-nav a {
+    position: relative;
+    display: inline-block;
+    padding-block: var(--space-2);
+    font-family: var(--font-sans);
+    font-size: var(--step-ui);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: color var(--dur-hover) var(--ease);
+  }
+
+  .site-nav a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur-state) var(--ease);
+  }
+
+  .site-nav a:hover {
+    color: var(--color-oxide-deep);
+  }
+
+  .site-nav a:hover::after {
+    transform: scaleX(1);
+  }
+
+  .site-nav a[aria-current="page"]::after {
+    transform: scaleX(1);
+    height: 2px;
+    background: var(--color-oxide);
+  }
+
+  /* Narrow screens: brand on one row, navigation on its own row below. */
+  @media (max-width: 599px) {
+    .site-header__inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      min-height: 0;
+      padding-top: var(--space-4);
+    }
+
+    .brand {
+      align-self: flex-start;
+    }
+
+    .site-nav {
+      margin-top: var(--space-3);
+      border-top: var(--hairline);
+    }
+
+    .site-nav ul {
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .site-nav a {
+      padding-block: var(--space-3);
+    }
+  }
+</style>

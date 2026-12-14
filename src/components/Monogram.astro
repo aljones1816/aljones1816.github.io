@@ -1,0 +1,33 @@
+---
+/**
+ * The aj. monogram. Geometric lowercase a + j built on a 32-unit grid with 3.5-unit
+ * strokes; the j's descender tucks under the a, and the full stop is the oxide survey
+ * point. Single-colour safe: set `mono` to render everything in currentColor.
+ * The same geometry is used for public/favicon.svg.
+ */
+interface Props {
+  size?: number;
+  mono?: boolean;
+  class?: string;
+  title?: string;
+}
+const { size = 32, mono = false, class: className, title } = Astro.props;
+---
+<svg
+  class={className}
+  width={size}
+  height={size}
+  viewBox="0 0 32 32"
+  role={title ? "img" : undefined}
+  aria-hidden={title ? undefined : "true"}
+  aria-label={title}
+  focusable="false"
+>
+  <g fill="none" stroke="currentColor" stroke-width="3.5">
+    <circle cx="8.75" cy="15" r="4.25" />
+    <path d="M20.5 9V24A4.25 4.25 0 0 1 16.25 28.25H12.75" />
+  </g>
+  <rect x="11.25" y="9" width="3.5" height="12" fill="currentColor" />
+  <rect x="18.75" y="3.5" width="3.5" height="3.5" fill="currentColor" />
+  <rect x="25.75" y="17.5" width="3.5" height="3.5" fill={mono ? "currentColor" : "var(--color-oxide, #B74D34)"} />
+</svg>

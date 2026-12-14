@@ -1,0 +1,54 @@
+---
+/** Interior page masthead: index label, large serif title, optional lede. */
+interface Props {
+  label: string;
+  title: string;
+  lede?: string;
+}
+const { label, title, lede } = Astro.props;
+---
+<header class="page-header wrap grid">
+  <p class="page-header__label mono-label">
+    <span class="survey-mark" aria-hidden="true"></span>{label}
+  </p>
+  <h1 class="page-title page-header__title">{title}</h1>
+  {lede && <p class="lede page-header__lede">{lede}</p>}
+  <slot />
+</header>
+
+<style>
+  .page-header {
+    padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-7);
+    border-bottom: var(--hairline);
+  }
+
+  .page-header > * {
+    grid-column: 1 / -1;
+  }
+
+  .page-header__label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+  }
+
+  .page-header__title {
+    margin-top: var(--space-5);
+  }
+
+  .page-header__lede {
+    margin-top: var(--space-5);
+    max-width: 40ch;
+  }
+
+  @media (min-width: 900px) {
+    .page-header__title {
+      grid-column: 1 / 10;
+    }
+
+    .page-header__lede {
+      grid-column: 1 / 8;
+    }
+  }
+</style>

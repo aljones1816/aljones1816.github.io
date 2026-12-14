@@ -1,0 +1,71 @@
+---
+import Arrow from "./Arrow.astro";
+import Monogram from "./Monogram.astro";
+import { contact, site } from "../data/site";
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="wrap site-footer__inner">
+    <p class="site-footer__signoff">
+      <Monogram size={20} mono />
+      <span>{site.signoff}</span>
+    </p>
+    <ul class="site-footer__links" role="list">
+      <li><a class="link-arrow" href="/colophon">Colophon<Arrow /></a></li>
+      <li><a class="link-arrow" href="/rss.xml">RSS<Arrow /></a></li>
+      <li><a class="link-arrow" href={contact.github} rel="me">GitHub<Arrow /></a></li>
+      <li><a class="link-arrow" href={`mailto:${contact.email}`}>Email<Arrow /></a></li>
+    </ul>
+    <p class="site-footer__copy">© {year} {site.name}</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: var(--space-section);
+  }
+
+  .site-footer__inner {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: var(--space-4) var(--space-7);
+    padding-block: var(--space-5) var(--space-7);
+    border-top: var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: var(--step-mono);
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  .site-footer__signoff {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+  }
+
+  .site-footer__signoff :global(svg) {
+    flex: none;
+  }
+
+  .site-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .site-footer__links a {
+    padding-block: var(--space-1);
+  }
+
+  @media (max-width: 767px) {
+    .site-footer__inner {
+      grid-template-columns: 1fr;
+      align-items: start;
+    }
+  }
+</style>

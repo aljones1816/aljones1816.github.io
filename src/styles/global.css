@@ -1,0 +1,574 @@
+/* ==========================================================================
+   alanjones.dev — global styles
+   Tokens · base · layout grid · shared typographic pieces · prose
+   Component-specific styles live in each .astro file.
+   ========================================================================== */
+
+/* ---------- Tokens ---------------------------------------------------------- */
+
+:root {
+  /* Palette (SPEC §3.1). Two tones adjusted for WCAG AA, see colophon:
+     --color-muted   #65786D → #56685D  (4.09:1 → 5.16:1 on paper)
+     --color-oxide-deep is a deepened oxide for oxide text and text-bearing oxide fields
+     (#B74D34 is 4.42:1 with paper; #A8452F is 5.12:1). Brand oxide is kept for marks. */
+  --color-paper: #f1efe6;      /* Limestone */
+  --color-ink: #263d41;        /* Deep Ink */
+  --color-lichen: #84998b;     /* Lichen — graphics only, never small text */
+  --color-oxide: #b74d34;      /* Oxide — marks, markers, artwork */
+  --color-oxide-deep: #a8452f; /* Oxide for text and text-bearing fields */
+  --color-fog: #d2d9cb;        /* Fog */
+  --color-terrain: #e7e8de;    /* Terrain Paper */
+  --color-body: #46534f;       /* Graphite Green */
+  --color-muted: #56685d;      /* Muted Ink (adjusted) */
+  --color-rule: #a8ada4;       /* Survey Rule — lines only */
+  --color-on-ink-muted: #a9b8ac; /* secondary text on ink, 5.55:1 */
+
+  /* Type families */
+  --font-serif: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: "Bricolage Grotesque Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Type scale (SPEC §3.2), fluid between ~360px and ~1440px */
+  --step-hero: clamp(3.25rem, 1.55rem + 6.6vw, 6rem);       /* 52 → 96 */
+  --step-page: clamp(2.625rem, 1.9rem + 3.1vw, 4.5rem);     /* 42 → 72 */
+  --step-section: clamp(2rem, 1.5rem + 2vw, 3rem);          /* 32 → 48 */
+  --step-project: clamp(1.875rem, 1.4rem + 1.9vw, 2.75rem); /* 30 → 44 */
+  --step-listing: clamp(1.3125rem, 1.15rem + 0.6vw, 1.625rem); /* 21 → 26 */
+  --step-lede: clamp(1.1875rem, 1.08rem + 0.45vw, 1.4375rem);  /* 19 → 23 */
+  --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);  /* 17 → 19 */
+  --step-ui: 0.9375rem;    /* 15 */
+  --step-small: 0.875rem;  /* 14 */
+  --step-mono: 0.75rem;    /* 12 */
+  --step-mono-sm: 0.6875rem; /* 11 */
+
+  --tracking-label: 0.12em;
+
+  /* Spacing scale (SPEC §4.2) */
+  --space-1: 0.25rem;  /* 4 */
+  --space-2: 0.5rem;   /* 8 */
+  --space-3: 0.75rem;  /* 12 */
+  --space-4: 1rem;     /* 16 */
+  --space-5: 1.5rem;   /* 24 */
+  --space-6: 2rem;     /* 32 */
+  --space-7: 3rem;     /* 48 */
+  --space-8: 4rem;     /* 64 */
+  --space-9: 6rem;     /* 96 */
+  --space-10: 8rem;    /* 128 */
+
+  /* Section rhythm: padding on each side of a section rule, 40 → 72 */
+  --space-section: clamp(2.5rem, 1.75rem + 3vw, 4.5rem);
+
+  /* Layout */
+  --page-max: 1320px;
+  --page-margin: clamp(1.25rem, 0.4rem + 3.6vw, 4rem); /* 20 → 64 */
+  --gutter: clamp(1rem, 0.6rem + 1.4vw, 2rem);         /* 16 → 32 */
+  --measure: 66ch;
+
+  /* Lines */
+  --hairline: 1px solid var(--color-rule);
+  --rule-strong: 1px solid var(--color-ink);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --dur-hover: 150ms;
+  --dur-state: 220ms;
+  --dur-large: 420ms;
+
+  color-scheme: light;
+}
+
+/* ---------- Reset & base ---------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--color-paper);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-paper);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+h1, h2, h3, h4, p, figure, blockquote, dl, dd, ul, ol {
+  margin: 0;
+}
+
+ul[role="list"], ol[role="list"] {
+  list-style: none;
+  padding: 0;
+}
+
+img, svg, video {
+  display: block;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+::selection {
+  background: var(--color-fog);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-oxide-deep);
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+
+/* On dark or oxide fields, invert the focus ring. */
+.on-dark :focus-visible,
+.on-dark:focus-visible {
+  outline-color: var(--color-paper);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--page-margin);
+  top: -100px;
+  z-index: 10;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font: 500 var(--step-small) / 1.2 var(--font-sans);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Layout ---------------------------------------------------------- */
+
+/* Content frame: 1320px max, fluid side margins. */
+.wrap {
+  width: min(100% - 2 * var(--page-margin), var(--page-max));
+  margin-inline: auto;
+}
+
+/* The 12-column editorial grid. Children place themselves with grid-column. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+}
+
+.section {
+  padding-block: var(--space-section);
+}
+
+.section + .section {
+  border-top: var(--hairline);
+}
+
+/* ---------- Shared typographic pieces --------------------------------------- */
+
+/* Technical annotation: mono, small, tracked caps. */
+.mono-label {
+  font-family: var(--font-mono);
+  font-size: var(--step-mono);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--step-mono);
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+}
+
+/* The small oxide survey square used before annotations. */
+.survey-mark {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--color-oxide);
+  flex: none;
+}
+
+/* Arrow-tailed text link: "All work ↗". */
+.link-arrow {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule);
+  text-underline-offset: 0.28em;
+  transition: text-decoration-color var(--dur-hover) var(--ease),
+    text-underline-offset var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+}
+
+.link-arrow:hover {
+  color: var(--color-oxide-deep);
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.34em;
+}
+
+.link-arrow .arrow {
+  width: 0.62em;
+  height: 0.62em;
+  flex: none;
+  align-self: center;
+  transition: transform var(--dur-hover) var(--ease);
+}
+
+.link-arrow:hover .arrow {
+  transform: translate(1px, -1px);
+}
+
+.page-title {
+  font-family: var(--font-serif);
+  font-size: var(--step-page);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+
+.lede {
+  font-family: var(--font-serif);
+  font-size: var(--step-lede);
+  line-height: 1.45;
+  color: var(--color-body);
+  text-wrap: pretty;
+}
+
+/* ---------- Draft placeholders ----------------------------------------------
+   Only ever rendered in dev / SHOW_DRAFTS builds. Loud on purpose. */
+
+.draft,
+.draft-text {
+  font-family: var(--font-mono) !important;
+  font-size: var(--step-mono) !important;
+  font-style: normal !important;
+  line-height: 1.5 !important;
+  letter-spacing: 0.02em;
+  color: var(--color-oxide-deep) !important;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6px,
+    rgb(183 77 52 / 0.07) 6px 12px
+  );
+  outline: 1px dashed var(--color-oxide);
+  outline-offset: 2px;
+}
+
+.draft {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  margin-block: var(--space-4);
+}
+
+li.draft {
+  list-style: none;
+}
+
+.draft::before,
+.draft-badge {
+  content: "DRAFT · NOT PUBLISHED";
+  display: block;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-oxide-deep);
+}
+
+.draft-badge {
+  display: inline-block;
+  margin: 0 0 0 var(--space-2);
+  padding: 1px 5px;
+  outline: 1px dashed var(--color-oxide);
+  vertical-align: middle;
+}
+
+/* ---------- Prose (notes, about, colophon) ---------------------------------- */
+
+.prose {
+  font-family: var(--font-serif);
+  font-size: var(--step-body);
+  line-height: 1.62;
+  color: var(--color-body);
+  max-width: var(--measure);
+  font-optical-sizing: auto;
+  hanging-punctuation: first;
+  text-wrap: pretty;
+}
+
+.prose > * + * {
+  margin-top: 1.05em;
+}
+
+.prose h2 {
+  margin-top: 2.1em;
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 1.875rem);
+  font-weight: 450;
+  line-height: 1.2;
+  letter-spacing: -0.008em;
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+.prose h3 {
+  margin-top: 1.9em;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+
+.prose h2 + *,
+.prose h3 + * {
+  margin-top: 0.6em;
+}
+
+.prose strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.prose a {
+  color: var(--color-ink);
+  text-decoration-color: var(--color-oxide);
+  text-decoration-thickness: 1px;
+  transition: color var(--dur-hover) var(--ease);
+}
+
+.prose a:hover {
+  color: var(--color-oxide-deep);
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.3em;
+}
+
+.prose li + li {
+  margin-top: 0.35em;
+}
+
+.prose li::marker {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+}
+
+.prose hr {
+  border: 0;
+  height: 0;
+  margin-block: 2.4em;
+  border-top: var(--hairline);
+  width: 6rem;
+}
+
+/* Pull quote */
+.prose blockquote {
+  margin-block: 1.8em;
+  padding: 0.1em 0 0.1em 1.1em;
+  border-left: 2px solid var(--color-oxide);
+  font-size: 1.32em;
+  font-style: italic;
+  line-height: 1.38;
+  color: var(--color-ink);
+}
+
+.prose blockquote p + p {
+  margin-top: 0.6em;
+}
+
+/* Inline and block code */
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  padding: 0.08em 0.3em;
+  background: var(--color-terrain);
+  border: 1px solid color-mix(in srgb, var(--color-rule) 45%, transparent);
+  border-radius: 2px;
+  color: var(--color-ink);
+}
+
+.prose pre {
+  margin-block: 1.6em;
+  padding: var(--space-4) var(--space-5);
+  overflow-x: auto;
+  background: var(--color-terrain) !important;
+  border-top: var(--hairline);
+  border-bottom: var(--hairline);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: inherit;
+}
+
+/* Shiki "css-variables" theme, mapped to the palette */
+:root {
+  --astro-code-foreground: var(--color-ink);
+  --astro-code-background: var(--color-terrain);
+  --astro-code-token-constant: #7a4a1f;
+  --astro-code-token-string: #3f6650;
+  --astro-code-token-comment: #56685d;
+  --astro-code-token-keyword: var(--color-oxide-deep);
+  --astro-code-token-parameter: var(--color-ink);
+  --astro-code-token-function: #2f5560;
+  --astro-code-token-string-expression: #3f6650;
+  --astro-code-token-punctuation: #56685d;
+  --astro-code-token-link: var(--color-ink);
+}
+
+/* Figures */
+.prose figure,
+.prose img {
+  margin-block: 1.8em;
+}
+
+.prose figcaption {
+  margin-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--step-mono);
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* Tables */
+.prose table {
+  width: 100%;
+  margin-block: 1.6em;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose thead th {
+  font-family: var(--font-mono);
+  font-size: var(--step-mono-sm);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-muted);
+  text-align: left;
+  border-bottom: var(--rule-strong);
+}
+
+.prose th,
+.prose td {
+  padding: 0.55em 0.75em 0.55em 0;
+  border-bottom: var(--hairline);
+  vertical-align: top;
+}
+
+/* Footnotes (GFM) */
+.prose sup a,
+.prose a[data-footnote-ref] {
+  font-family: var(--font-mono);
+  font-size: 0.7em;
+  text-decoration: none;
+  color: var(--color-oxide-deep);
+  padding-inline: 0.1em;
+}
+
+.prose .footnotes {
+  margin-top: 3em;
+  padding-top: var(--space-4);
+  border-top: var(--hairline);
+  font-size: 0.875em;
+  line-height: 1.55;
+}
+
+.prose .footnotes h2 {
+  margin-top: 0;
+  font-family: var(--font-mono);
+  font-size: var(--step-mono);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.prose .footnotes ol {
+  padding-left: 1.4em;
+}
+
+.prose .data-footnote-backref {
+  text-decoration: none;
+  font-family: var(--font-mono);
+  color: var(--color-muted);
+}
+
+/* Overflow safety for long words/URLs on narrow screens */
+.prose p,
+.prose li {
+  overflow-wrap: break-word;
+}
