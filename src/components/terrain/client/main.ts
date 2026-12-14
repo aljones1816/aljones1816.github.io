@@ -1,0 +1,261 @@
+/**
+ * Living Terrain controller: the only terrain code on the initial page.
+ *
+ * Owns the study selector, crossfades, the pause control and the scheduling of the ambient
+ * drift. Everything heavier is imported on demand:
+ *   ./live     contours.json → live SVG + drift   (after load, when idle; never for reduced motion)
+ *   ./explore  survey point, pan/zoom, elevation   (on Explore)
+ *   ./relief   layered relief                      (on Relief, from inside ./explore)
+ */
+import type { Layer } from "./layer";
+import type { StudyData } from "./types";
+import type { Explorer } from "./explore";
+
+const KEY_STUDY = "terrain-study";
+const KEY_PAUSED = "terrain-paused";
+const pad = (n: number) => String(n).padStart(2, "0");
+
+const fig = document.querySelector<HTMLElement>("[data-terrain]");
+if (fig) init(fig);
+
+function init(fig: HTMLElement) {
+  const q = <T extends Element = HTMLElement>(k: string) => fig.querySelector(`[data-t="${k}"]`) as T;
+  let S: StudyData[];
+  try {
+    S = JSON.parse(fig.querySelector("[data-terrain-data]")!.textContent!);
+  } catch {
+    return;
+  }
+  let idx = Number(fig.dataset.index) || 0;
+
+  const plate = q("plate");
+  const art = q("art");
+  const liveRegion = q("live");
+  const pauseBtn = q<HTMLButtonElement>("pause");
+  const exploreBtn = q<HTMLButtonElement>("explore");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  const motionAllowed = () => !reduce.matches && !conn?.saveData;
+
+  const firstEl = q("layer");
+  let layer: Layer = {
+    el: firstEl,
+    stage: q("stage"),
+    marker: q("marker"),
+    study: S[idx],
+    img: firstEl.querySelector("img.terrain__static"),
+    live: null,
+    anim: null,
+  };
+  // A clean copy of the layer markup (keeps Astro's scoped-style attributes) for new studies.
+  const template = firstEl.cloneNode(true) as HTMLElement;
+  template.querySelectorAll(".terrain__static, noscript").forEach((n) => n.remove());
+
+  let userPaused = sessionStorage_get(KEY_PAUSED) === "1";
+  let onScreen = true;
+  let explorer: Explorer | null = null;
+  let switchToken = 0;
+
+  // ── Live rendering & ambient drift ────────────────────────────────────
+  const live = () => import("./live");
+
+  function ensureLive(l: Layer): Promise<boolean> {
+    l.livePromise ??= live()
+      .then((m) => m.attachLive(l))
+      .then(() => true)
+      .catch(() => false); // contours.json failed: the static artwork simply stays
+    return l.livePromise;
+  }
+
+  async function startAmbient(l: Layer) {
+    if (!motionAllowed() || explorer?.active || !(await ensureLive(l))) return;
+    if (l !== layer || l.anim || explorer?.active) return;
+    l.anim = (await live()).startDrift(l);
+    syncPlay();
+  }
+
+  function stopAmbient(l: Layer) {
+    l.anim?.cancel();
+    l.anim = null;
+  }
+
+  function syncPlay() {
+    const run = !userPaused && onScreen && !document.hidden && !explorer?.active;
+    const a = layer.anim;
+    if (!a) return;
+    if (run && a.playState !== "running") a.play();
+    else if (!run && a.playState === "running") a.pause();
+  }
+
+  function scheduleAmbient() {
+    const go = () => startAmbient(layer);
+    const idle = (cb: () => void) =>
+      "requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1200);
+    if (document.readyState === "complete") idle(go);
+    else addEventListener("load", () => idle(go), { once: true });
+  }
+
+  new IntersectionObserver((entries) => {
+    onScreen = entries[entries.length - 1].isIntersecting;
+    syncPlay();
+  }).observe(plate);
+  document.addEventListener("visibilitychange", syncPlay);
+  reduce.addEventListener("change", () => {
+    if (reduce.matches) stopAmbient(layer);
+    else startAmbient(layer);
+  });
+
+  // ── Pause ─────────────────────────────────────────────────────────────
+  function renderPause() {
+    pauseBtn.setAttribute("aria-pressed", String(userPaused));
+    pauseBtn.setAttribute("aria-label", userPaused ? "Resume terrain motion" : "Pause terrain motion");
+    pauseBtn.title = userPaused ? "Resume motion" : "Pause motion";
+  }
+  pauseBtn.addEventListener("click", () => {
+    userPaused = !userPaused;
+    sessionStorage_set(KEY_PAUSED, userPaused ? "1" : "0");
+    renderPause();
+    syncPlay();
+  });
+  renderPause();
+
+  // ── Study selector ────────────────────────────────────────────────────
+  function announce(msg: string) {
+    liveRegion.textContent = "";
+    // A fresh text node makes repeated identical messages announce again.
+    requestAnimationFrame(() => (liveRegion.textContent = msg));
+  }
+
+  function applyText(s: StudyData) {
+    q("fig").textContent = s.fig;
+    q("caption").textContent = s.caption;
+    q("count").textContent = pad(s.n);
+    if (!explorer?.active) art.setAttribute("aria-label", s.label);
+  }
+
+  function createLayer(s: StudyData): Layer {
+    const el = template.cloneNode(true) as HTMLElement;
+    const stage = el.querySelector<HTMLElement>('[data-t="stage"]')!;
+    const marker = el.querySelector<HTMLElement>('[data-t="marker"]')!;
+    stage.style.setProperty("--vw", String(s.view.w));
+    stage.style.setProperty("--vh", String(s.view.h));
+    marker.style.setProperty("--mx", `${s.mk[0]}%`);
+    marker.style.setProperty("--my", `${s.mk[1]}%`);
+    marker.querySelector('[data-t="spot"]')!.textContent = s.spot;
+    const img = new Image();
+    img.className = "terrain__static";
+    img.alt = "";
+    img.src = s.assets.art;
+    stage.prepend(img);
+    return { el, stage, marker, study: s, img, live: null, anim: null };
+  }
+
+  function whenLoaded(img: HTMLImageElement): Promise<void> {
+    const done = img.decode ? img.decode() : new Promise<void>((r, j) => ((img.onload = () => r()), (img.onerror = j)));
+    const timeout = new Promise<void>((r) => setTimeout(r, 2500));
+    return Promise.race([done.catch(() => img.remove()), timeout]);
+  }
+
+  async function switchTo(j: number) {
+    j = (j + S.length) % S.length;
+    if (j === idx) return;
+    idx = j;
+    const token = ++switchToken;
+    const s = S[j];
+    sessionStorage_set(KEY_STUDY, s.id);
+    fig.dataset.index = String(j);
+    applyText(s);
+    announce(`Study ${pad(s.n)} of ${pad(S.length)}: ${s.caption}`);
+
+    const next = createLayer(s);
+    next.el.style.opacity = "0";
+    art.append(next.el);
+    await whenLoaded(next.img!);
+    if (explorer?.active) await ensureLive(next);
+    if (token !== switchToken) {
+      next.el.remove();
+      return;
+    }
+    const old = layer;
+    layer = next;
+    old.anim?.pause();
+    // Drop anything older still fading out from rapid clicks.
+    art.querySelectorAll<HTMLElement>('[data-t="layer"]').forEach((n) => {
+      if (n !== old.el && n !== next.el) n.remove();
+    });
+    next.el.getBoundingClientRect(); // commit opacity 0 before transitioning
+    next.el.style.opacity = "1";
+    old.el.style.opacity = "0";
+    setTimeout(() => old.el.remove(), reduce.matches ? 0 : 800);
+
+    if (explorer?.active) explorer.setLayer(next);
+    else startAmbient(next);
+  }
+
+  const prefetch = (j: number) => {
+    const s = S[(j + S.length) % S.length];
+    if (s !== layer.study) new Image().src = s.assets.art;
+  };
+  const prev = q<HTMLButtonElement>("prev");
+  const next = q<HTMLButtonElement>("next");
+  prev.addEventListener("click", () => switchTo(idx - 1));
+  next.addEventListener("click", () => switchTo(idx + 1));
+  for (const [btn, d] of [[prev, -1], [next, 1]] as const) {
+    btn.addEventListener("pointerenter", () => prefetch(idx + d), { once: true });
+    btn.addEventListener("focus", () => prefetch(idx + d), { once: true });
+  }
+  q("prev").parentElement!.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      switchTo(idx + (e.key === "ArrowLeft" ? -1 : 1));
+    }
+  });
+
+  // ── Exploration ───────────────────────────────────────────────────────
+  let explorerLoading: Promise<Explorer> | null = null;
+  function getExplorer(): Promise<Explorer> {
+    explorerLoading ??= import("./explore").then((m) => {
+      explorer = m.createExplorer({
+        fig,
+        plate,
+        art,
+        exploreBtn,
+        reduce,
+        getLayer: () => layer,
+        ensureLive,
+        stopAmbient,
+        resumeAmbient: () => startAmbient(layer),
+        announce,
+        restoreLabel: () => art.setAttribute("aria-label", layer.study.label),
+      });
+      return explorer;
+    });
+    return explorerLoading;
+  }
+
+  exploreBtn.addEventListener("click", async () => {
+    const ex = await getExplorer();
+    if (ex.active) ex.exit();
+    else ex.enter();
+  });
+  // Warm the exploration code when someone shows intent.
+  exploreBtn.addEventListener("pointerenter", () => import("./explore"), { once: true });
+
+  scheduleAmbient();
+}
+
+function sessionStorage_get(k: string): string | null {
+  try {
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+
+function sessionStorage_set(k: string, v: string) {
+  try {
+    sessionStorage.setItem(k, v);
+  } catch {
+    /* storage unavailable: selection lasts for this page view only */
+  }
+}

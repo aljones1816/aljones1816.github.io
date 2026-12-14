@@ -43,7 +43,7 @@ src/
   layouts/                 BaseLayout (head/meta/header/footer), ProsePage
   components/              header, footer, monogram, section heads, photo frame
   components/artwork/      shared geometric project artwork system
-  components/terrain/      Living Terrain (owned by the terrain component; currently a stub)
+  components/terrain/      Living Terrain: real USGS contour studies, explore and relief modes
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
 public/terrain/, src/data/terrain/, terrain/   terrain pipeline output (do not hand-edit)
@@ -109,9 +109,13 @@ Set visibility to `dev` before launch if real photos are not in yet.
 - 12-column grid (`.wrap.grid`), max 1320px. Spacing scale tokens `--space-1…10`.
 - Check 1440, 1280, 1024, 768, 390 and 320px widths; no horizontal overflow.
 
-## Terrain hand-off
+## Living Terrain
 
-`src/components/terrain/LivingTerrain.astro` is a development stub. Its interface:
+`src/components/terrain/LivingTerrain.astro` renders the homepage artwork from the studies in
+`src/data/terrain/` and `public/terrain/` (produced by `terrain/pipeline/`; see
+`terrain/pipeline/README.md` and `docs/TERRAIN_CONTRACT.md`). Client code lives in
+`src/components/terrain/client/` and is split so only `main.ts` loads up front; live contours,
+exploration and relief load lazily. `?study=<id>` forces a study. Its interface:
 `<LivingTerrain class? />`, a root `<figure class="terrain">` that fills its container, plate
 aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure.
 Hero layout CSS lives in `src/pages/index.astro`, not in the component.
