@@ -65,4 +65,4 @@ Removed:
 - `resume` (the server is gone) and its stale `_acme-challenge` TXT records.
 - `blog` (unused; a dangling GitHub Pages CNAME).
 
-The site and email were verified working after the move. DNSSEC still has to be re-enabled once the zone is Active (Cloudflare DS record added at Porkbun). The site stays on GitHub Pages until launch.
+The site and email were verified working after the move. The zone is Active. DNSSEC is enabled in Cloudflare, and its DS record (key tag 2371, algorithm 13, digest type 2) was added at Porkbun on 2026-12-14. The site stays on GitHub Pages until launch.

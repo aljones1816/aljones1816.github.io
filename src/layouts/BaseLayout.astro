@@ -6,10 +6,6 @@ import "@fontsource-variable/bricolage-grotesque/index.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/global.css";
-// Survey Studio components (figure, gallery, pull quote, chart, …): the shared renderer's CSS.
-import "../../studio/packages/render/styles/components.css";
-// KaTeX's stylesheet is linked only on pages whose Markdown contains math (`math` prop).
-import katexCss from "katex/dist/katex.min.css?url";
 // Same file the @font-face above resolves to (Vite dedupes by content), preloaded because
 // the roman serif sets the hero headline above the fold.
 import newsreaderRoman from "@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url";
@@ -30,8 +26,6 @@ interface Props {
   image?: string;
   noindex?: boolean;
   bodyClass?: string;
-  /** The page's Markdown contains math: link the KaTeX stylesheet. */
-  math?: boolean;
 }
 
 const {
@@ -43,7 +37,6 @@ const {
   image = site.ogImage,
   noindex = false,
   bodyClass,
-  math = false,
 } = Astro.props;
 
 const fullTitle = bareTitle ? title : `${title} · ${site.name}`;
@@ -56,7 +49,6 @@ const ogImage = new URL(image, Astro.site);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" href={newsreaderRoman} as="font" type="font/woff2" crossorigin />
-    {math && <link rel="stylesheet" href={katexCss} />}
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}

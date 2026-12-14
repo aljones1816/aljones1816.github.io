@@ -15,11 +15,11 @@ interface Props {
 }
 
 const { project } = Astro.props;
-const { Content, remarkPluginFrontmatter } = await render(project);
+const { Content } = await render(project);
 const { title, description, summary, category, status, theme, artwork, needsContent, links, published } =
   project.data;
 ---
-<BaseLayout title={title} description={summary ?? description} math={remarkPluginFrontmatter?.hasMath === true}>
+<BaseLayout title={title} description={summary ?? description}>
   <article>
     <header class:list={["masthead", `masthead--${theme}`, "on-dark"]}>
       <div class="wrap grid masthead__inner">

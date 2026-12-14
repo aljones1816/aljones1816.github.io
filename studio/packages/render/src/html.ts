@@ -20,35 +20,17 @@ export interface HtmlOptions {
   slug?: (text: string, depth: number) => string;
   /** Element filter (e.g. draft placeholders): return "drop", a class to add, or undefined. */
   elementHook?: (tag: string, text: string) => "drop" | { addClass: string } | undefined;
-  /**
-   * Responsive images: given an image URL, return its intrinsic size and variants (studio media,
-   * `/media/<id>/<file>`), or undefined to render a plain `<img>`.
-   */
-  image?: (url: string) => ImageInfo | undefined;
   warn?: (msg: string, node?: MdNode) => void;
-}
-
-export interface ImageInfo {
-  /** URL to use for `src` (defaults to the written URL). */
-  src?: string;
-  width?: number;
-  height?: number;
-  /** `srcset` candidates, already formatted ("/a 640w, /b 1024w"). */
-  srcset?: string;
 }
 
 /** Marks an element removed by elementHook: like Sätteri, its separating newlines are kept. */
 const DROPPED = "\u0003";
-/** An image in the text column: at most the 53ch measure (about 42rem), else the viewport. */
-export const DEFAULT_SIZES = "(min-width: 46rem) 42rem, 100vw";
 
 export class HtmlRenderer {
   o: HtmlOptions;
   footnoteOrder: string[] = [];
   footnoteRefCount = new Map<string, number>();
   footnoteDefs = new Map<string, MdNode>();
-  /** `sizes` for the next responsive image; components set it around their images. */
-  sizes: string | null = null;
   constructor(o: HtmlOptions) {
     this.o = o;
   }
@@ -287,13 +269,6 @@ export class HtmlRenderer {
       case "imageReference": {
         const t = n.title ? ` title="${this.attr(n.title)}"` : "";
         const u = this.url(n.url ?? "", "src");
-        const info = u !== null && !this.spec && this.o.image ? this.o.image(u) : undefined;
-        if (info) {
-          let extra = "";
-          if (info.width && info.height) extra += ` width="${info.width}" height="${info.height}"`;
-          if (info.srcset) extra += ` srcset="${this.attr(info.srcset)}" sizes="${this.attr(this.sizes ?? DEFAULT_SIZES)}"`;
-          return this.void("img", ` src="${this.attr(info.src ?? u!)}" alt="${this.attr(n.alt ?? "")}"${t}${extra} decoding="async"`);
-        }
         const src = u === null ? "" : ` src="${this.attr(u)}"`;
         return this.void("img", `${src} alt="${this.attr(n.alt ?? "")}"${t}`);
       }

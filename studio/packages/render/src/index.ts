@@ -20,9 +20,7 @@ import { Slugger } from "./slug.ts";
 import { sanitizeHtml } from "./sanitize.ts";
 
 export type { MdNode, Attr } from "./ast.ts";
-export type { Diagnostic, Resolvers, MediaInfo } from "./components.ts";
-export { SIZES } from "./components.ts";
-export { siteResolvers, mediaRefs, parseMediaUrl, MEDIA_URL_RE, type SiteEntry, type TerrainEntry, type MediaManifest, type SiteResolverInput } from "./resolvers.ts";
+export type { Diagnostic, Resolvers } from "./components.ts";
 export { COMPONENTS, COMPONENT_MAP, imageParagraph } from "./components.ts";
 export { serialize, serializeBlock, serializeInlines, serializeAttributes } from "./serialize.ts";
 export { parseBlocks, parseDirectiveHead } from "./block.ts";
@@ -149,7 +147,6 @@ function renderTree(tree: MdNode, opts: RenderOptions, highlighted: Map<string, 
     dialect: "site",
     rawHtml: opts.rawHtml ?? "sanitize",
     warn: (message, node) => diagnostics.push({ level: message.startsWith("Unsupported directive") ? "error" : "warning", message, line: node?.pos ? node.pos[0] + 1 : undefined }),
-    image: opts.resolvers?.media,
     directive: (node, rr) => renderDirective(node, rr, { resolvers: opts.resolvers ?? {}, nextId: (p) => `${p}-${++ids}` }),
     highlight: (code, lang, meta) => {
       let pre: string | undefined;
