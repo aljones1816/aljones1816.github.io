@@ -7,8 +7,10 @@ changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data co
 ## Stack
 
 - **Astro 7** (static output), **TypeScript**, hand-written **CSS** with custom properties.
-- **Content collections** in Markdown (`src/content.config.ts`), rendered by Astro's
-  default Sätteri processor, extended with one plugin (`src/lib/drafts.mjs`).
+- **Content collections** in Markdown (`src/content.config.ts`), rendered by the shared
+  `@survey-studio/render` package (`studio/packages/render`) through Astro's `markdown.processor`
+  (`studioMarkdown` in `astro.config.mjs`), the same renderer the studio preview uses. Reference
+  cards, terrain plates and responsive `/media/` images resolve from `src/lib/render-resolvers.mjs`.
 - Self-hosted fonts via Fontsource: Newsreader (serif), Bricolage Grotesque (sans),
   IBM Plex Mono (annotation).
 - `@astrojs/rss` (notes feed at `/rss.xml`), `@astrojs/sitemap`.
@@ -40,7 +42,10 @@ src/
     pages/*.md             home, now, about, colophon, notes, projects, workbench copy
   data/site.ts             site name, nav, contact links
   lib/content.ts           collection helpers, draft filtering, date formatting
-  lib/drafts.mjs           draft visibility + Markdown "[Draft…]" plugin
+  lib/drafts.mjs           SHOW_DRAFTS (the "[Draft…]" placeholders are handled by the renderer)
+  lib/render-resolvers.mjs project/article/terrain/media lookups for the renderer
+  data/redirects.json      old URL → new URL (slug renames from the studio); read by astro.config
+  styles/editorial.css     note/prose page styles shared with the studio preview
   styles/global.css        tokens, grid, shared type, prose
   layouts/                 BaseLayout (head/meta/header/footer), ProsePage
   components/              header, footer, monogram, section heads, photo frame
@@ -49,6 +54,8 @@ src/
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
 public/terrain/, src/data/terrain/, terrain/   terrain pipeline output (do not hand-edit)
+public/media/<id>/         image derivatives + media.json written by Survey Studio's publish commits
+                           (do not hand-edit; see studio/docs/PUBLISHING.md)
 api/, vercel.json          separate Vercel function from the old site (not part of the build)
 ```
 
