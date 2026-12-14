@@ -1,0 +1,140 @@
+{
+  "id": "gaviota-coast-01",
+  "regionId": "santa-barbara",
+  "regionName": "Santa Barbara",
+  "title": "Santa Ynez Mountains, Gaviota Coast",
+  "caption": "Gaviota Coast, California",
+  "description": "Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota Coast, California: Santa Ynez Peak, the crest, and parallel canyons running to the sea. Drawn from USGS lidar-derived elevation data.",
+  "bounds": {
+    "west": -120.06722,
+    "south": 34.43624,
+    "east": -119.9064,
+    "north": 34.54549
+  },
+  "projection": "EPSG:26911",
+  "verticalDatum": "NAVD88",
+  "elevationUnits": "meters",
+  "source": {
+    "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n35w120/USGS_13_n35w120.tif",
+    "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n35w120/USGS_13_n35w120.tif",
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n35w121/USGS_13_n35w121.tif"
+    ],
+    "tiles": [
+      "USGS_13_n35w120",
+      "USGS_13_n35w121"
+    ],
+    "retrievedAt": "2026-12-14",
+    "sourceDate": "2025-08-27",
+    "sourceDates": {
+      "USGS_13_n35w120": "2025-08-27",
+      "USGS_13_n35w121": "2025-08-27"
+    },
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+    "originalResolutionMeters": 10,
+    "license": "Public domain (USGS)",
+    "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
+  },
+  "processing": {
+    "cellSizeMeters": 38.0,
+    "smoothing": "land-only normalized gaussian, sigma=2.0 cells (76 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (11.4 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "transformations": [
+      "warped from EPSG:4269 to EPSG:26911 (GDAL warper)",
+      "resampled (average) from ~10 m to 38 m",
+      "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
+      "5 hydro-flattened water surface(s) detected: 0.89 m (2.316 km²), 0.42 m (0.692 km²), 0.58 m (1.168 km²), 0.58 m (0.511 km²), 0.07 m (15.715 km²)",
+      "land-only (normalized) gaussian smoothing, sigma=2.0 cells",
+      "contours by marching squares (scikit-image) on the smoothed surface",
+      "elevation.bin holds the resampled, unsmoothed land elevation"
+    ],
+    "waterBodies": [
+      {
+        "kind": "sea surface",
+        "level": 0.89,
+        "cells": 1604,
+        "areaKm2": 2.316
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.42,
+        "cells": 479,
+        "areaKm2": 0.692
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.58,
+        "cells": 809,
+        "areaKm2": 1.168
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.58,
+        "cells": 354,
+        "areaKm2": 0.511
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.07,
+        "cells": 10883,
+        "areaKm2": 15.715
+      }
+    ],
+    "pipeline": "terrain/pipeline/build.py"
+  },
+  "grid": {
+    "cols": 380,
+    "rows": 308,
+    "cellSizeMeters": 38.0,
+    "originX": 218511.0,
+    "originY": 3826489.0
+  },
+  "geo": {
+    "a": -120.0671709397,
+    "b": 0.0004133197,
+    "c": 1.2212e-05,
+    "d": 34.5416589635,
+    "e": 1.01115e-05,
+    "f": -0.0003422244,
+    "maxErrorDeg": 5.01e-05
+  },
+  "elevation": {
+    "min": 0.1,
+    "max": 1306.9,
+    "contourInterval": 40,
+    "indexContourInterval": 200,
+    "levelCount": 32,
+    "maxExaggeration": 2
+  },
+  "water": {
+    "present": true,
+    "rule": "elevation <= 0 m or nodata treated as water; hydro-flattened lake/river surfaces detected as water at their surface level; no bathymetry"
+  },
+  "composition": {
+    "viewport": {
+      "x": 10.0,
+      "y": 14.0,
+      "w": 320,
+      "h": 284
+    },
+    "defaultRotation": 0.0,
+    "drift": {
+      "dx": 40,
+      "dy": -4
+    },
+    "cycleSeconds": 120,
+    "marker": {
+      "x": 213.5,
+      "y": 49.5
+    },
+    "markerLabel": "Santa Ynez Peak",
+    "markerElevation": 1306.9,
+    "palette": null
+  },
+  "assets": {
+    "staticArtwork": "/terrain/gaviota-coast-01/static.svg",
+    "contours": "/terrain/gaviota-coast-01/contours.json",
+    "elevationGrid": "/terrain/gaviota-coast-01/elevation.bin"
+  }
+}

@@ -1,0 +1,10 @@
+# Living Terrain pipeline (Python 3.11+; built and tested with 3.13)
+rasterio==1.5.2
+numpy==2.5.5
+scipy==1.18.1
+scikit-image==0.26.0
+shapely==2.2.0
+pyproj==3.8.0
+matplotlib==3.11.2
+PyYAML==6.0.4
+# contact_sheet.py / rasterize.cjs also need Node with the `playwright` package and its Chromium.

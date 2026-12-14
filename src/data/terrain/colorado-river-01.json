@@ -1,0 +1,113 @@
+{
+  "id": "colorado-river-01",
+  "regionId": "texas-hill-country",
+  "regionName": "Texas Hill Country",
+  "title": "Colorado River, Balcones Escarpment",
+  "caption": "Colorado River, Texas Hill Country",
+  "description": "Contour study of the Colorado River winding through the Balcones Escarpment west of Austin, Texas, where the river (here Lake Austin) is incised into limestone hills and side canyons. Drawn from USGS lidar-derived elevation data.",
+  "bounds": {
+    "west": -97.90994,
+    "south": 30.31106,
+    "east": -97.79951,
+    "north": 30.39034
+  },
+  "projection": "EPSG:26914",
+  "verticalDatum": "NAVD88",
+  "elevationUnits": "meters",
+  "source": {
+    "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n31w098/USGS_13_n31w098.tif",
+    "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n31w098/USGS_13_n31w098.tif"
+    ],
+    "tiles": [
+      "USGS_13_n31w098"
+    ],
+    "retrievedAt": "2026-12-14",
+    "sourceDate": "2025-05-12",
+    "sourceDates": {
+      "USGS_13_n31w098": "2025-05-12"
+    },
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+    "originalResolutionMeters": 10,
+    "license": "Public domain (USGS)",
+    "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
+  },
+  "processing": {
+    "cellSizeMeters": 28.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.8 cells (50.4 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (8.4 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "transformations": [
+      "warped from EPSG:4269 to EPSG:26914 (GDAL warper)",
+      "resampled (average) from ~10 m to 28 m",
+      "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
+      "1 hydro-flattened water surface(s) detected: 149.99 m (2.013 km²)",
+      "land-only (normalized) gaussian smoothing, sigma=1.8 cells",
+      "contours by marching squares (scikit-image) on the smoothed surface",
+      "elevation.bin holds the resampled, unsmoothed land elevation"
+    ],
+    "waterBodies": [
+      {
+        "kind": "lake / river surface",
+        "level": 149.99,
+        "cells": 2568,
+        "areaKm2": 2.013
+      }
+    ],
+    "pipeline": "terrain/pipeline/build.py"
+  },
+  "grid": {
+    "cols": 376,
+    "rows": 310,
+    "cellSizeMeters": 28.0,
+    "originX": 604806.0,
+    "originY": 3362544.0
+  },
+  "geo": {
+    "a": -97.9090540818,
+    "b": 0.0002912843,
+    "c": -2.9424e-06,
+    "d": 30.3903442348,
+    "e": -2.5518e-06,
+    "f": -0.0002526249,
+    "maxErrorDeg": 2.19e-05
+  },
+  "elevation": {
+    "min": 146.9,
+    "max": 336.9,
+    "contourInterval": 10,
+    "indexContourInterval": 50,
+    "levelCount": 19,
+    "maxExaggeration": 8
+  },
+  "water": {
+    "present": true,
+    "rule": "elevation <= 0 m or nodata treated as water; hydro-flattened lake/river surfaces detected as water at their surface level; no bathymetry"
+  },
+  "composition": {
+    "viewport": {
+      "x": 10.0,
+      "y": 16.0,
+      "w": 320,
+      "h": 284
+    },
+    "defaultRotation": 0.0,
+    "drift": {
+      "dx": 36,
+      "dy": -6
+    },
+    "cycleSeconds": 120,
+    "marker": {
+      "x": 211.5,
+      "y": 59.5
+    },
+    "markerLabel": null,
+    "markerElevation": 327.9,
+    "palette": null
+  },
+  "assets": {
+    "staticArtwork": "/terrain/colorado-river-01/static.svg",
+    "contours": "/terrain/colorado-river-01/contours.json",
+    "elevationGrid": "/terrain/colorado-river-01/elevation.bin"
+  }
+}

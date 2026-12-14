@@ -1,0 +1,311 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Living Terrain — candidate contact sheet</title>
+<style>
+body{background:#F1EFE6;color:#263D41;font:13px/1.45 ui-monospace,Menlo,monospace;margin:32px}
+h1{font:600 22px/1.2 Georgia,serif;margin:0 0 4px} h2{font:600 16px Georgia,serif;margin:28px 0 10px;border-top:1px solid #A8ADA4;padding-top:10px}
+.prod{grid-template-columns:repeat(auto-fill,minmax(640px,1fr))!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:22px}
+figure{margin:0;background:#fff8;padding:8px;border:1px solid #A8ADA4}
+figure.chosen{border:2px solid #B74D34}
+img{display:block;width:100%;height:auto;border:1px solid #A8ADA4}
+.id{font-weight:700;margin-top:6px} .t{font-family:Georgia,serif;font-size:14px} .k{color:#65786D;font-size:11px}
+.pick{color:#B74D34} p{margin:4px 0 0;color:#46534F}
+</style></head><body>
+<h1>Living Terrain — candidate windows</h1>
+<div class="k">USGS 3DEP 1/3 arc-second DEM, reprojected to UTM (NAD83). Thumbnails are the static.svg artwork of each candidate's default viewport at 480px. Regenerate: <code>python build.py --candidates &amp;&amp; python contact_sheet.py</code></div>
+<section><h2>Production studies (static.svg at 640px)</h2><div class="grid prod">
+<figure class="chosen">
+  <img src="production/lake-travis-01.png" width="640" height="568" alt="Contour study of Lake Travis on the Colorado River west of Austin, Texas: rolling limestone hills of the Edwards Plateau cut by drowned tributary valleys. Drawn from USGS lidar-derived elevation data; the lake appears as the flat water surface recorded at survey time.">
+  <figcaption><div class="id">STUDY 01 / lake-travis-01</div><div class="t">Lake Travis, Texas Hill Country</div>
+  <div class="k">interval 10 m · index 50 m · 20 levels · z 148–366 m</div></figcaption>
+</figure>
+<figure class="chosen">
+  <img src="production/santa-ynez-crest-01.png" width="640" height="568" alt="Contour study of the crest of the Santa Ynez Mountains above Santa Barbara, California, around La Cumbre Peak: steep south-facing canyons and the long east–west ridge. Drawn from USGS lidar-derived elevation data.">
+  <figcaption><div class="id">STUDY 02 / santa-ynez-crest-01</div><div class="t">Santa Ynez Mountains, California</div>
+  <div class="k">interval 40 m · index 200 m · 28 levels · z 66–1213 m</div></figcaption>
+</figure>
+<figure class="chosen">
+  <img src="production/mount-desert-island-01.png" width="640" height="568" alt="Contour study of Mount Desert Island, Maine: glacially sculpted granite domes divided by the Somes Sound fjord, with ponds, coves and surrounding islands. Drawn from USGS lidar-derived elevation data; the sea is left as quiet negative space with no invented bathymetry.">
+  <figcaption><div class="id">STUDY 03 / mount-desert-island-01</div><div class="t">Mount Desert Island, Maine</div>
+  <div class="k">interval 20 m · index 100 m · 22 levels · z 0–461 m</div></figcaption>
+</figure>
+<figure class="chosen">
+  <img src="production/colorado-river-01.png" width="640" height="568" alt="Contour study of the Colorado River winding through the Balcones Escarpment west of Austin, Texas, where the river (here Lake Austin) is incised into limestone hills and side canyons. Drawn from USGS lidar-derived elevation data.">
+  <figcaption><div class="id">STUDY 04 / colorado-river-01</div><div class="t">Colorado River, Texas Hill Country</div>
+  <div class="k">interval 10 m · index 50 m · 19 levels · z 147–337 m</div></figcaption>
+</figure>
+<figure class="chosen">
+  <img src="production/gaviota-coast-01.png" width="640" height="568" alt="Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota Coast, California: Santa Ynez Peak, the crest, and parallel canyons running to the sea. Drawn from USGS lidar-derived elevation data.">
+  <figcaption><div class="id">STUDY 05 / gaviota-coast-01</div><div class="t">Gaviota Coast, California</div>
+  <div class="k">interval 40 m · index 200 m · 32 levels · z 0–1307 m</div></figcaption>
+</figure>
+<figure class="chosen">
+  <img src="production/casco-bay-01.png" width="640" height="568" alt="Contour study of the island chains of outer Casco Bay, Maine: low, glacially streamlined ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented bathymetry.">
+  <figcaption><div class="id">STUDY 06 / casco-bay-01</div><div class="t">Casco Bay, Maine</div>
+  <div class="k">interval 2 m · index 10 m · 25 levels · z 0–53 m</div></figcaption>
+</figure></div></section>
+<section><h2>Texas Hill Country</h2><div class="grid">
+<figure class="chosen">
+  <img src="thumbs/tx-a-lake-travis.png" width="480" height="426" alt="Lake Travis">
+  <figcaption>
+    <div class="id">tx-a-lake-travis <span class="pick">SELECTED → lake-travis-01</span></div>
+    <div class="t">Lake Travis</div>
+    <div class="k">W -98.019 · S 30.380 · E -97.877 · N 30.483 (full grid)</div>
+    <div class="k">centre 30.430°N 97.955°W · view 11.5×10.2 km · cell 36 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 10 m · 21 levels · z 148–374 m · marker 327 m</div>
+    <div class="k">contours.json 45 KB gz · static.svg 124 KB</div>
+    <p>The broad lower basin of Lake Travis; drowned tributary valleys as negative space.</p>
+  </figcaption>
+</figure>
+<figure class="chosen">
+  <img src="thumbs/tx-b-lake-austin-canyon.png" width="480" height="426" alt="Colorado River, Balcones Escarpment">
+  <figcaption>
+    <div class="id">tx-b-lake-austin-canyon <span class="pick">SELECTED → colorado-river-01</span></div>
+    <div class="t">Colorado River, Balcones Escarpment</div>
+    <div class="k">W -97.910 · S 30.311 · E -97.799 · N 30.391 (full grid)</div>
+    <div class="k">centre 30.350°N 97.860°W · view 9.0×8.0 km · cell 28 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 10 m · 19 levels · z 147–337 m · marker 328 m</div>
+    <div class="k">contours.json 42 KB gz · static.svg 101 KB</div>
+    <p>Sinuous Lake Austin reach of the Colorado River incised into the Balcones Escarpment.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/tx-c-pedernales.png" width="480" height="426" alt="Pedernales River">
+  <figcaption>
+    <div class="id">tx-c-pedernales </div>
+    <div class="t">Pedernales River</div>
+    <div class="k">W -98.193 · S 30.293 · E -98.075 · N 30.379 (full grid)</div>
+    <div class="k">centre 30.335°N 98.140°W · view 9.6×8.5 km · cell 30 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 10 m · 21 levels · z 208–433 m · marker 354 m</div>
+    <div class="k">contours.json 27 KB gz · static.svg 70 KB</div>
+    <p>Pedernales River meanders above its confluence with Lake Travis.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/tx-d-upper-travis.png" width="480" height="426" alt="Upper Lake Travis">
+  <figcaption>
+    <div class="id">tx-d-upper-travis </div>
+    <div class="t">Upper Lake Travis</div>
+    <div class="k">W -98.184 · S 30.430 · E -98.042 · N 30.533 (full grid)</div>
+    <div class="k">centre 30.480°N 98.120°W · view 11.5×10.2 km · cell 36 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 10 m · 16 levels · z 204–363 m · marker 316 m</div>
+    <div class="k">contours.json 33 KB gz · static.svg 93 KB</div>
+    <p>Upper lake arms and branching drainage.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/tx-e-balcones-canyonlands.png" width="480" height="426" alt="Balcones Canyonlands">
+  <figcaption>
+    <div class="id">tx-e-balcones-canyonlands </div>
+    <div class="t">Balcones Canyonlands</div>
+    <div class="k">W -98.061 · S 30.513 · E -97.926 · N 30.610 (full grid)</div>
+    <div class="k">centre 30.560°N 98.000°W · view 10.9×9.7 km · cell 34 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 10 m · 18 levels · z 222–410 m · marker 403 m</div>
+    <div class="k">contours.json 40 KB gz · static.svg 117 KB</div>
+    <p>Dissected plateau north of Lake Travis; branching drainage.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/tx-f-hill-country-west.png" width="480" height="426" alt="Hill Country divides">
+  <figcaption>
+    <div class="id">tx-f-hill-country-west </div>
+    <div class="t">Hill Country divides</div>
+    <div class="k">W -98.471 · S 30.145 · E -98.314 · N 30.259 (full grid)</div>
+    <div class="k">centre 30.200°N 98.400°W · view 12.8×11.4 km · cell 40 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 15 m · 17 levels · z 323–581 m · marker 533 m</div>
+    <div class="k">contours.json 28 KB gz · static.svg 81 KB</div>
+    <p>Higher, rounder Hill Country divides to the west.</p>
+  </figcaption>
+</figure></div></section><section><h2>Santa Barbara</h2><div class="grid">
+<figure class="">
+  <img src="thumbs/sb-a-front-range.png" width="480" height="426" alt="Santa Ynez Mountains">
+  <figcaption>
+    <div class="id">sb-a-front-range </div>
+    <div class="t">Santa Ynez Mountains</div>
+    <div class="k">W -119.795 · S 34.396 · E -119.619 · N 34.518 (full grid)</div>
+    <div class="k">centre 34.455°N 119.715°W · view 13.4×11.9 km · cell 42 m · σ 2.0 · rot 0°</div>
+    <div class="k">interval 40 m · 29 levels · z 0–1213 m · marker 1213 m</div>
+    <div class="k">contours.json 26 KB gz · static.svg 64 KB</div>
+    <p>Front range above Santa Barbara from the crest (La Cumbre Peak) down to the coastal plain; strong south-draining canyons.</p>
+  </figcaption>
+</figure>
+<figure class="chosen">
+  <img src="thumbs/sb-b-crest-both-flanks.png" width="480" height="426" alt="Santa Ynez Mountains">
+  <figcaption>
+    <div class="id">sb-b-crest-both-flanks <span class="pick">SELECTED → santa-ynez-crest-01</span></div>
+    <div class="t">Santa Ynez Mountains</div>
+    <div class="k">W -119.788 · S 34.454 · E -119.638 · N 34.559 (full grid)</div>
+    <div class="k">centre 34.505°N 119.720°W · view 11.5×10.2 km · cell 36 m · σ 2.0 · rot 0°</div>
+    <div class="k">interval 40 m · 28 levels · z 66–1213 m · marker 1213 m</div>
+    <div class="k">contours.json 36 KB gz · static.svg 93 KB</div>
+    <p>Crest centred, front-range canyons south and the Santa Ynez River side north.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/sb-c-gaviota-canyons.png" width="480" height="426" alt="Santa Ynez Mountains, western range">
+  <figcaption>
+    <div class="id">sb-c-gaviota-canyons </div>
+    <div class="t">Santa Ynez Mountains, western range</div>
+    <div class="k">W -120.002 · S 34.421 · E -119.843 · N 34.532 (full grid)</div>
+    <div class="k">centre 34.475°N 119.930°W · view 12.2×10.8 km · cell 38 m · σ 2.0 · rot 0°</div>
+    <div class="k">interval 40 m · 32 levels · z 1–1307 m · marker 909 m</div>
+    <div class="k">contours.json 24 KB gz · static.svg 60 KB</div>
+    <p>West of Goleta; long parallel canyons cutting the coastal slope, coastline at the bottom edge.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/sb-d-montecito-crest.png" width="480" height="426" alt="Santa Ynez Mountains, eastern front">
+  <figcaption>
+    <div class="id">sb-d-montecito-crest </div>
+    <div class="t">Santa Ynez Mountains, eastern front</div>
+    <div class="k">W -119.688 · S 34.424 · E -119.538 · N 34.529 (full grid)</div>
+    <div class="k">centre 34.475°N 119.620°W · view 11.5×10.2 km · cell 36 m · σ 2.0 · rot 0°</div>
+    <div class="k">interval 40 m · 29 levels · z 5–1197 m · marker 1148 m</div>
+    <div class="k">contours.json 33 KB gz · static.svg 84 KB</div>
+    <p>Eastern front range above Montecito; crest and deep canyons.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/sb-e-crest-rotated.png" width="480" height="426" alt="Santa Ynez crest">
+  <figcaption>
+    <div class="id">sb-e-crest-rotated </div>
+    <div class="t">Santa Ynez crest</div>
+    <div class="k">W -119.803 · S 34.445 · E -119.677 · N 34.538 (full grid)</div>
+    <div class="k">centre 34.490°N 119.745°W · view 8.3×7.4 km · cell 26 m · σ 2.2 · rot 14°</div>
+    <div class="k">interval 30 m · 38 levels · z 29–1214 m · marker 1214 m</div>
+    <div class="k">contours.json 44 KB gz · static.svg 115 KB</div>
+    <p>Tighter crop on the crest, rotated 14° to run the ridge diagonally; 30 m interval.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/sb-f-backcountry.png" width="480" height="426" alt="Santa Ynez backcountry">
+  <figcaption>
+    <div class="id">sb-f-backcountry </div>
+    <div class="t">Santa Ynez backcountry</div>
+    <div class="k">W -119.596 · S 34.489 · E -119.429 · N 34.605 (full grid)</div>
+    <div class="k">centre 34.545°N 119.520°W · view 12.8×11.4 km · cell 40 m · σ 2.0 · rot 0°</div>
+    <div class="k">interval 50 m · 27 levels · z 467–1831 m · marker 1786 m</div>
+    <div class="k">contours.json 32 KB gz · static.svg 82 KB</div>
+    <p>High backcountry around Divide Peak; dense dissection, no coast.</p>
+  </figcaption>
+</figure>
+<figure class="chosen">
+  <img src="thumbs/sb-g-gaviota-el-capitan.png" width="480" height="426" alt="Santa Ynez Mountains, Gaviota Coast">
+  <figcaption>
+    <div class="id">sb-g-gaviota-el-capitan <span class="pick">SELECTED → gaviota-coast-01</span></div>
+    <div class="t">Santa Ynez Mountains, Gaviota Coast</div>
+    <div class="k">W -120.067 · S 34.436 · E -119.908 · N 34.547 (full grid)</div>
+    <div class="k">centre 34.490°N 119.995°W · view 12.2×10.8 km · cell 38 m · σ 2.0 · rot 0°</div>
+    <div class="k">interval 40 m · 32 levels · z 0–1307 m · marker 1222 m</div>
+    <div class="k">contours.json 28 KB gz · static.svg 70 KB</div>
+    <p>Shifted west onto the Gaviota Coast proper (El Capitan / Refugio canyons), crossing into tile n35w121.</p>
+  </figcaption>
+</figure></div></section><section><h2>Coastal Maine</h2><div class="grid">
+<figure class="">
+  <img src="thumbs/me-a-harpswell.png" width="480" height="426" alt="Casco Bay, Harpswell">
+  <figcaption>
+    <div class="id">me-a-harpswell </div>
+    <div class="t">Casco Bay, Harpswell</div>
+    <div class="k">W -70.031 · S 43.744 · E -69.908 · N 43.818 (full grid)</div>
+    <div class="k">centre 43.780°N 69.975°W · view 8.3×7.4 km · cell 26 m · σ 1.5 · rot 0°</div>
+    <div class="k">interval 3 m · 19 levels · z 0–60 m · marker 47 m</div>
+    <div class="k">contours.json 35 KB gz · static.svg 100 KB</div>
+    <p>Parallel glaciated fingers and islands of eastern Casco Bay.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/me-b-casco-islands.png" width="480" height="426" alt="Casco Bay islands">
+  <figcaption>
+    <div class="id">me-b-casco-islands </div>
+    <div class="t">Casco Bay islands</div>
+    <div class="k">W -70.164 · S 43.683 · E -70.023 · N 43.769 (full grid)</div>
+    <div class="k">centre 43.725°N 70.100°W · view 9.6×8.5 km · cell 30 m · σ 1.5 · rot 0°</div>
+    <div class="k">interval 3 m · 17 levels · z 0–53 m · marker 53 m</div>
+    <div class="k">contours.json 21 KB gz · static.svg 58 KB</div>
+    <p>Island chains of outer Casco Bay; mostly water.</p>
+  </figcaption>
+</figure>
+<figure class="chosen">
+  <img src="thumbs/me-c-mdi-whole.png" width="480" height="426" alt="Mount Desert Island">
+  <figcaption>
+    <div class="id">me-c-mdi-whole <span class="pick">SELECTED → mount-desert-island-01</span></div>
+    <div class="t">Mount Desert Island</div>
+    <div class="k">W -68.472 · S 44.214 · E -68.092 · N 44.443 (full grid)</div>
+    <div class="k">centre 44.325°N 68.300°W · view 25.6×22.7 km · cell 80 m · σ 1.6 · rot 0°</div>
+    <div class="k">interval 20 m · 22 levels · z 0–461 m · marker 461 m</div>
+    <div class="k">contours.json 22 KB gz · static.svg 75 KB</div>
+    <p>Whole island; Somes Sound fjord dividing granite domes, surrounded by islands.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/me-d-mdi-cadillac.png" width="480" height="426" alt="Mount Desert Island, Cadillac Mountain">
+  <figcaption>
+    <div class="id">me-d-mdi-cadillac </div>
+    <div class="t">Mount Desert Island, Cadillac Mountain</div>
+    <div class="k">W -68.338 · S 44.288 · E -68.176 · N 44.385 (full grid)</div>
+    <div class="k">centre 44.335°N 68.265°W · view 10.9×9.7 km · cell 34 m · σ 1.6 · rot 0°</div>
+    <div class="k">interval 15 m · 30 levels · z 0–465 m · marker 465 m</div>
+    <div class="k">contours.json 32 KB gz · static.svg 91 KB</div>
+    <p>Eastern MDI; north-south glacial ridges, Somes Sound, ponds.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/me-e-camden-hills.png" width="480" height="426" alt="Camden Hills">
+  <figcaption>
+    <div class="id">me-e-camden-hills </div>
+    <div class="t">Camden Hills</div>
+    <div class="k">W -69.139 · S 44.194 · E -68.998 · N 44.279 (full grid)</div>
+    <div class="k">centre 44.235°N 69.075°W · view 9.6×8.5 km · cell 30 m · σ 1.6 · rot 0°</div>
+    <div class="k">interval 15 m · 27 levels · z 0–419 m · marker 419 m</div>
+    <div class="k">contours.json 20 KB gz · static.svg 62 KB</div>
+    <p>Camden Hills rising straight from west Penobscot Bay.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/me-f-muscongus.png" width="480" height="426" alt="Muscongus Bay">
+  <figcaption>
+    <div class="id">me-f-muscongus </div>
+    <div class="t">Muscongus Bay</div>
+    <div class="k">W -69.505 · S 43.885 · E -69.317 · N 43.999 (full grid)</div>
+    <div class="k">centre 43.940°N 69.420°W · view 12.8×11.4 km · cell 40 m · σ 1.5 · rot 0°</div>
+    <div class="k">interval 5 m · 15 levels · z 0–80 m · marker 48 m</div>
+    <div class="k">contours.json 29 KB gz · static.svg 79 KB</div>
+    <p>Fragmented peninsulas and islands of Muscongus Bay / Pemaquid.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/me-g-cadillac-frenchman.png" width="480" height="426" alt="Mount Desert Island, Cadillac Mountain">
+  <figcaption>
+    <div class="id">me-g-cadillac-frenchman </div>
+    <div class="t">Mount Desert Island, Cadillac Mountain</div>
+    <div class="k">W -68.335 · S 44.287 · E -68.136 · N 44.407 (full grid)</div>
+    <div class="k">centre 44.345°N 68.245°W · view 13.4×11.9 km · cell 42 m · σ 1.6 · rot 0°</div>
+    <div class="k">interval 15 m · 30 levels · z 0–465 m · marker 465 m</div>
+    <div class="k">contours.json 30 KB gz · static.svg 93 KB</div>
+    <p>Cadillac and the eastern domes between Somes Sound and Frenchman Bay, with the Porcupine Islands.</p>
+  </figcaption>
+</figure>
+<figure class="">
+  <img src="thumbs/me-h-harpswell-rotated.png" width="480" height="426" alt="Casco Bay, Harpswell">
+  <figcaption>
+    <div class="id">me-h-harpswell-rotated </div>
+    <div class="t">Casco Bay, Harpswell</div>
+    <div class="k">W -70.068 · S 43.707 · E -69.889 · N 43.826 (full grid)</div>
+    <div class="k">centre 43.765°N 69.985°W · view 9.6×8.5 km · cell 30 m · σ 1.6 · rot -30°</div>
+    <div class="k">interval 3 m · 18 levels · z 0–60 m · marker 44 m</div>
+    <div class="k">contours.json 52 KB gz · static.svg 151 KB</div>
+    <p>Harpswell fingers rotated so the glacial grain runs nearly vertical; more water as negative space.</p>
+  </figcaption>
+</figure>
+<figure class="chosen">
+  <img src="thumbs/me-i-casco-islands-2m.png" width="480" height="426" alt="Casco Bay islands">
+  <figcaption>
+    <div class="id">me-i-casco-islands-2m <span class="pick">SELECTED → casco-bay-01</span></div>
+    <div class="t">Casco Bay islands</div>
+    <div class="k">W -70.163 · S 43.684 · E -70.012 · N 43.775 (full grid)</div>
+    <div class="k">centre 43.728°N 70.095°W · view 10.2×9.1 km · cell 32 m · σ 1.8 · rot 0°</div>
+    <div class="k">interval 2 m · 25 levels · z 0–53 m · marker 53 m</div>
+    <div class="k">contours.json 31 KB gz · static.svg 87 KB</div>
+    <p>Outer Casco Bay island chains at a 2 m interval (index 10 m); heavier smoothing to calm ledges.</p>
+  </figcaption>
+</figure></div></section>
+</body></html>

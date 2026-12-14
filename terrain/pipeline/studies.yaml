@@ -1,0 +1,125 @@
+# Living Terrain — production studies.
+#
+#   python build.py            # regenerates every study below + src/data/terrain/index.json
+#   python build.py --verify   # ... and checks them against the source rasters
+#
+# Order here is the order of src/data/terrain/index.json (Study 01, 02, …, daily rotation).
+# Field reference: README.md. Curation history: candidates.yaml and terrain/candidates/.
+
+defaults:
+  dataset: "13"            # USGS 3DEP 1/3 arc-second ("1" = 1 arc-second fallback)
+  viewport: [320, 284]     # default visible window, grid units (≈ 9:8, the hero artwork aspect)
+  drift: [36, -10]         # ambient translation over one cycle, grid units
+  cycle_seconds: 120
+  rotation: 0              # degrees clockwise, about the viewport centre
+  sigma: 1.0               # gaussian smoothing, cells
+  simplify: 0.3            # Douglas-Peucker tolerance, grid units
+  min_ring_area: 3         # drop closed rings smaller than this (cells²)
+  index_every: 5           # every 5th contour is an index contour
+  flat_lakes: true         # detect hydro-flattened lake / river surfaces as water
+  lake_min_area_m2: 150000
+  bands: auto              # or a list of [from, to] metres (to: null = open top), at most 4
+
+studies:
+  - id: lake-travis-01
+    region: texas-hill-country
+    title: Lake Travis
+    caption: Lake Travis, Texas Hill Country
+    description: >-
+      Contour study of Lake Travis on the Colorado River west of Austin, Texas: rolling limestone
+      hills of the Edwards Plateau cut by drowned tributary valleys. Drawn from USGS lidar-derived
+      elevation data; the lake appears as the flat water surface recorded at survey time.
+    center: [-97.955, 30.43]
+    cell: 36
+    interval: 10
+    sigma: 1.8
+    drift: [30, 16]
+    style: {shoreOpacity: 0.35}
+    expect: [250, 420]
+    notes: candidate tx-a. Broad lower basin; the lake's arms read as calm negative space against dense dissected hills.
+
+  - id: santa-ynez-crest-01
+    region: santa-barbara
+    title: Santa Ynez Mountains
+    caption: Santa Ynez Mountains, California
+    description: >-
+      Contour study of the crest of the Santa Ynez Mountains above Santa Barbara, California,
+      around La Cumbre Peak: steep south-facing canyons and the long east–west ridge. Drawn from
+      USGS lidar-derived elevation data.
+    center: [-119.72, 34.505]
+    cell: 36
+    interval: 40
+    sigma: 2.0
+    drift: [36, -8]
+    marker: {lonlat: [-119.713, 34.494], snap: max, radius_m: 600, label: La Cumbre Peak}
+    expect: [1150, 1250]
+    notes: candidate sb-b. Crest centred on a strong diagonal; both flanks.
+
+  - id: mount-desert-island-01
+    region: coastal-maine
+    title: Mount Desert Island
+    caption: Mount Desert Island, Maine
+    description: >-
+      Contour study of Mount Desert Island, Maine: glacially sculpted granite domes divided by the
+      Somes Sound fjord, with ponds, coves and surrounding islands. Drawn from USGS lidar-derived
+      elevation data; the sea is left as quiet negative space with no invented bathymetry.
+    center: [-68.3, 44.325]
+    cell: 80
+    interval: 20
+    sigma: 1.6
+    drift: [30, -10]
+    cycle_seconds: 150
+    marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 500, label: Cadillac Mountain}
+    expect: [455, 475]
+    notes: candidate me-c. The whole island as a figure on open water; Somes Sound and the Great Ponds read clearly.
+
+  - id: colorado-river-01
+    region: texas-hill-country
+    title: Colorado River, Balcones Escarpment
+    caption: Colorado River, Texas Hill Country
+    description: >-
+      Contour study of the Colorado River winding through the Balcones Escarpment west of Austin,
+      Texas, where the river (here Lake Austin) is incised into limestone hills and side canyons.
+      Drawn from USGS lidar-derived elevation data.
+    center: [-97.86, 30.35]
+    cell: 28
+    interval: 10
+    sigma: 1.8
+    drift: [36, -6]
+    style: {shoreOpacity: 0.4}
+    expect: [250, 400]
+    notes: candidate tx-b. One sinuous river line across a dense escarpment; strong single gesture.
+
+  - id: gaviota-coast-01
+    region: santa-barbara
+    title: Santa Ynez Mountains, Gaviota Coast
+    caption: Gaviota Coast, California
+    description: >-
+      Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota
+      Coast, California: Santa Ynez Peak, the crest, and parallel canyons running to the sea.
+      Drawn from USGS lidar-derived elevation data.
+    center: [-119.995, 34.49]
+    cell: 38
+    interval: 40
+    sigma: 2.0
+    drift: [40, -4]
+    marker: {lonlat: [-119.9786, 34.5275], snap: max, radius_m: 600, label: Santa Ynez Peak}
+    expect: [1250, 1330]
+    notes: candidate sb-g. Crest-to-coast transect; the ocean edge gives the composition a floor.
+
+  - id: casco-bay-01
+    region: coastal-maine
+    title: Casco Bay Islands
+    caption: Casco Bay, Maine
+    description: >-
+      Contour study of the island chains of outer Casco Bay, Maine: low, glacially streamlined
+      ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS
+      lidar-derived elevation data; open water is left blank, with no invented bathymetry.
+    center: [-70.095, 43.728]
+    cell: 32
+    interval: 2
+    sigma: 1.8
+    min_ring_area: 6
+    drift: [36, -22]
+    expect: [30, 70]
+    notes: candidate me-i. Sparse islands on open water; 2 m interval (index 10 m) gives low-relief islands real character.

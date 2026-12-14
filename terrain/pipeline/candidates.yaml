@@ -1,0 +1,212 @@
+# Curation candidates (Phase 2). Same schema as studies.yaml; see README.md.
+# Build: python build.py --candidates ; then python contact_sheet.py
+defaults:
+  dataset: "13"
+  viewport: [320, 284]
+  drift: [36, -10]
+  cycle_seconds: 120
+  sigma: 1.0
+  simplify: 0.3
+  min_ring_area: 3
+  index_every: 5
+  flat_lakes: true
+  lake_min_area_m2: 150000
+  bands: auto
+
+studies:
+  # ---------------------------------------------------------------- Santa Barbara
+  - id: sb-a-front-range
+    region: santa-barbara
+    title: Santa Ynez Mountains
+    center: [-119.715, 34.455]
+    cell: 42
+    interval: 40
+    sigma: 2.0
+    marker: {lonlat: [-119.713, 34.494], snap: max, radius_m: 600, label: La Cumbre Peak}
+    expect: [1100, 1250]
+    notes: Front range above Santa Barbara from the crest (La Cumbre Peak) down to the coastal plain; strong south-draining canyons.
+  - id: sb-b-crest-both-flanks
+    region: santa-barbara
+    title: Santa Ynez Mountains
+    center: [-119.72, 34.505]
+    cell: 36
+    interval: 40
+    sigma: 2.0
+    marker: {lonlat: [-119.713, 34.494], snap: max, radius_m: 600, label: La Cumbre Peak}
+    notes: Crest centred, front-range canyons south and the Santa Ynez River side north.
+  - id: sb-c-gaviota-canyons
+    region: santa-barbara
+    title: Santa Ynez Mountains, western range
+    center: [-119.93, 34.475]
+    cell: 38
+    interval: 40
+    sigma: 2.0
+    notes: West of Goleta; long parallel canyons cutting the coastal slope, coastline at the bottom edge.
+  - id: sb-d-montecito-crest
+    region: santa-barbara
+    title: Santa Ynez Mountains, eastern front
+    center: [-119.62, 34.475]
+    cell: 36
+    interval: 40
+    sigma: 2.0
+    notes: Eastern front range above Montecito; crest and deep canyons.
+  - id: sb-e-crest-rotated
+    region: santa-barbara
+    title: Santa Ynez crest
+    center: [-119.745, 34.49]
+    cell: 26
+    interval: 30
+    sigma: 2.2
+    rotation: 14
+    marker: {lonlat: [-119.713, 34.494], snap: max, radius_m: 600, label: La Cumbre Peak}
+    notes: Tighter crop on the crest, rotated 14° to run the ridge diagonally; 30 m interval.
+  - id: sb-f-backcountry
+    region: santa-barbara
+    title: Santa Ynez backcountry
+    center: [-119.52, 34.545]
+    cell: 40
+    interval: 50
+    sigma: 2.0
+    notes: High backcountry around Divide Peak; dense dissection, no coast.
+  - id: sb-g-gaviota-el-capitan
+    region: santa-barbara
+    title: Santa Ynez Mountains, Gaviota Coast
+    center: [-119.995, 34.49]
+    cell: 38
+    interval: 40
+    sigma: 2.0
+    notes: Shifted west onto the Gaviota Coast proper (El Capitan / Refugio canyons), crossing into tile n35w121.
+  # ---------------------------------------------------------------- Texas Hill Country
+  - id: tx-a-lake-travis
+    region: texas-hill-country
+    title: Lake Travis
+    center: [-97.955, 30.43]
+    cell: 36
+    interval: 10
+    sigma: 1.8
+    notes: The broad lower basin of Lake Travis; drowned tributary valleys as negative space.
+  - id: tx-b-lake-austin-canyon
+    region: texas-hill-country
+    title: Colorado River, Balcones Escarpment
+    center: [-97.86, 30.35]
+    cell: 28
+    interval: 10
+    sigma: 1.8
+    notes: Sinuous Lake Austin reach of the Colorado River incised into the Balcones Escarpment.
+  - id: tx-c-pedernales
+    region: texas-hill-country
+    title: Pedernales River
+    center: [-98.14, 30.335]
+    cell: 30
+    interval: 10
+    sigma: 1.8
+    notes: Pedernales River meanders above its confluence with Lake Travis.
+  - id: tx-d-upper-travis
+    region: texas-hill-country
+    title: Upper Lake Travis
+    center: [-98.12, 30.48]
+    cell: 36
+    interval: 10
+    sigma: 1.8
+    notes: Upper lake arms and branching drainage.
+  - id: tx-e-balcones-canyonlands
+    region: texas-hill-country
+    title: Balcones Canyonlands
+    center: [-98.0, 30.56]
+    cell: 34
+    interval: 10
+    sigma: 1.8
+    notes: Dissected plateau north of Lake Travis; branching drainage.
+  - id: tx-f-hill-country-west
+    region: texas-hill-country
+    title: Hill Country divides
+    center: [-98.4, 30.2]
+    cell: 40
+    interval: 15
+    sigma: 1.8
+    notes: Higher, rounder Hill Country divides to the west.
+  # ---------------------------------------------------------------- Coastal Maine
+  - id: me-a-harpswell
+    region: coastal-maine
+    title: Casco Bay, Harpswell
+    center: [-69.975, 43.78]
+    cell: 26
+    interval: 3
+    sigma: 1.5
+    min_ring_area: 6
+    notes: Parallel glaciated fingers and islands of eastern Casco Bay.
+  - id: me-b-casco-islands
+    region: coastal-maine
+    title: Casco Bay islands
+    center: [-70.1, 43.725]
+    cell: 30
+    interval: 3
+    sigma: 1.5
+    min_ring_area: 6
+    notes: Island chains of outer Casco Bay; mostly water.
+  - id: me-c-mdi-whole
+    region: coastal-maine
+    title: Mount Desert Island
+    center: [-68.3, 44.325]
+    cell: 80
+    interval: 20
+    sigma: 1.6
+    marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 500, label: Cadillac Mountain}
+    expect: [455, 475]
+    notes: Whole island; Somes Sound fjord dividing granite domes, surrounded by islands.
+  - id: me-d-mdi-cadillac
+    region: coastal-maine
+    title: Mount Desert Island, Cadillac Mountain
+    center: [-68.265, 44.335]
+    cell: 34
+    interval: 15
+    sigma: 1.6
+    marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 500, label: Cadillac Mountain}
+    expect: [455, 475]
+    notes: Eastern MDI; north-south glacial ridges, Somes Sound, ponds.
+  - id: me-e-camden-hills
+    region: coastal-maine
+    title: Camden Hills
+    center: [-69.075, 44.235]
+    cell: 30
+    interval: 15
+    sigma: 1.6
+    notes: Camden Hills rising straight from west Penobscot Bay.
+  - id: me-f-muscongus
+    region: coastal-maine
+    title: Muscongus Bay
+    center: [-69.42, 43.94]
+    cell: 40
+    interval: 5
+    sigma: 1.5
+    min_ring_area: 6
+    notes: Fragmented peninsulas and islands of Muscongus Bay / Pemaquid.
+  - id: me-g-cadillac-frenchman
+    region: coastal-maine
+    title: Mount Desert Island, Cadillac Mountain
+    center: [-68.245, 44.345]
+    cell: 42
+    interval: 15
+    sigma: 1.6
+    marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 500, label: Cadillac Mountain}
+    expect: [455, 475]
+    notes: Cadillac and the eastern domes between Somes Sound and Frenchman Bay, with the Porcupine Islands.
+  - id: me-h-harpswell-rotated
+    region: coastal-maine
+    title: Casco Bay, Harpswell
+    center: [-69.985, 43.765]
+    cell: 30
+    interval: 3
+    sigma: 1.6
+    min_ring_area: 6
+    rotation: -30
+    notes: Harpswell fingers rotated so the glacial grain runs nearly vertical; more water as negative space.
+  - id: me-i-casco-islands-2m
+    region: coastal-maine
+    title: Casco Bay islands
+    center: [-70.095, 43.728]
+    cell: 32
+    interval: 2
+    sigma: 1.8
+    min_ring_area: 6
+    notes: Outer Casco Bay island chains at a 2 m interval (index 10 m); heavier smoothing to calm ledges.

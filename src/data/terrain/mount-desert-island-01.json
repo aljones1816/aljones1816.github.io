@@ -1,0 +1,145 @@
+{
+  "id": "mount-desert-island-01",
+  "regionId": "coastal-maine",
+  "regionName": "Coastal Maine",
+  "title": "Mount Desert Island",
+  "caption": "Mount Desert Island, Maine",
+  "description": "Contour study of Mount Desert Island, Maine: glacially sculpted granite domes divided by the Somes Sound fjord, with ponds, coves and surrounding islands. Drawn from USGS lidar-derived elevation data; the sea is left as quiet negative space with no invented bathymetry.",
+  "bounds": {
+    "west": -68.47153,
+    "south": 44.21413,
+    "east": -68.09756,
+    "north": 44.44259
+  },
+  "projection": "EPSG:26919",
+  "verticalDatum": "NAVD88",
+  "elevationUnits": "meters",
+  "source": {
+    "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n45w069/USGS_13_n45w069.tif",
+    "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n45w069/USGS_13_n45w069.tif"
+    ],
+    "tiles": [
+      "USGS_13_n45w069"
+    ],
+    "retrievedAt": "2026-12-14",
+    "sourceDate": "2026-05-21",
+    "sourceDates": {
+      "USGS_13_n45w069": "2026-05-21"
+    },
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+    "originalResolutionMeters": 10,
+    "license": "Public domain (USGS)",
+    "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
+  },
+  "processing": {
+    "cellSizeMeters": 80.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.6 cells (128 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (24 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "transformations": [
+      "warped from EPSG:4269 to EPSG:26919 (GDAL warper)",
+      "resampled (average) from ~10 m to 80 m",
+      "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
+      "6 hydro-flattened water surface(s) detected: 0.0 m (12.122 km²), 83.77 m (1.811 km²), 82.82 m (0.659 km²), 18.28 m (3.578 km²), 25.35 m (0.858 km²), 0.0 m (71.565 km²)",
+      "14 cells of isolated water specks (<6 cells) reclassified as land",
+      "30 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.6 cells",
+      "contours by marching squares (scikit-image) on the smoothed surface",
+      "elevation.bin holds the resampled, unsmoothed land elevation"
+    ],
+    "waterBodies": [
+      {
+        "kind": "sea surface",
+        "level": 0.0,
+        "cells": 1894,
+        "areaKm2": 12.122
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 83.77,
+        "cells": 283,
+        "areaKm2": 1.811
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 82.82,
+        "cells": 103,
+        "areaKm2": 0.659
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 18.28,
+        "cells": 559,
+        "areaKm2": 3.578
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 25.35,
+        "cells": 134,
+        "areaKm2": 0.858
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.0,
+        "cells": 11182,
+        "areaKm2": 71.565
+      }
+    ],
+    "pipeline": "terrain/pipeline/build.py"
+  },
+  "grid": {
+    "cols": 370,
+    "rows": 314,
+    "cellSizeMeters": 80.0,
+    "originX": 542215.0,
+    "originY": 4921169.0
+  },
+  "geo": {
+    "a": -68.4691411232,
+    "b": 0.0010033032,
+    "c": -8.7504e-06,
+    "d": 44.4426820498,
+    "e": -6.2812e-06,
+    "f": -0.0007201816,
+    "maxErrorDeg": 0.000358
+  },
+  "elevation": {
+    "min": 0.0,
+    "max": 461.3,
+    "contourInterval": 20,
+    "indexContourInterval": 100,
+    "levelCount": 22,
+    "maxExaggeration": 8
+  },
+  "water": {
+    "present": true,
+    "rule": "elevation <= 0 m or nodata treated as water; hydro-flattened lake/river surfaces detected as water at their surface level; no bathymetry"
+  },
+  "composition": {
+    "viewport": {
+      "x": 10.0,
+      "y": 20.0,
+      "w": 320,
+      "h": 284
+    },
+    "defaultRotation": 0.0,
+    "drift": {
+      "dx": 30,
+      "dy": -10
+    },
+    "cycleSeconds": 150,
+    "marker": {
+      "x": 242.5,
+      "y": 124.5
+    },
+    "markerLabel": "Cadillac Mountain",
+    "markerElevation": 461.3,
+    "palette": null
+  },
+  "assets": {
+    "staticArtwork": "/terrain/mount-desert-island-01/static.svg",
+    "contours": "/terrain/mount-desert-island-01/contours.json",
+    "elevationGrid": "/terrain/mount-desert-island-01/elevation.bin"
+  }
+}

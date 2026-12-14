@@ -1,0 +1,129 @@
+{
+  "id": "lake-travis-01",
+  "regionId": "texas-hill-country",
+  "regionName": "Texas Hill Country",
+  "title": "Lake Travis",
+  "caption": "Lake Travis, Texas Hill Country",
+  "description": "Contour study of Lake Travis on the Colorado River west of Austin, Texas: rolling limestone hills of the Edwards Plateau cut by drowned tributary valleys. Drawn from USGS lidar-derived elevation data; the lake appears as the flat water surface recorded at survey time.",
+  "bounds": {
+    "west": -98.01927,
+    "south": 30.37481,
+    "east": -97.87947,
+    "north": 30.47987
+  },
+  "projection": "EPSG:26914",
+  "verticalDatum": "NAVD88",
+  "elevationUnits": "meters",
+  "source": {
+    "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n31w098/USGS_13_n31w098.tif",
+    "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n31w098/USGS_13_n31w098.tif",
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n31w099/USGS_13_n31w099.tif"
+    ],
+    "tiles": [
+      "USGS_13_n31w098",
+      "USGS_13_n31w099"
+    ],
+    "retrievedAt": "2026-12-14",
+    "sourceDate": "2025-05-12",
+    "sourceDates": {
+      "USGS_13_n31w098": "2025-05-12",
+      "USGS_13_n31w099": "2025-05-12"
+    },
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights (GEOID18)",
+    "originalResolutionMeters": 10,
+    "license": "Public domain (USGS)",
+    "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
+  },
+  "processing": {
+    "cellSizeMeters": 36.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.8 cells (64.8 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (10.8 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "transformations": [
+      "warped from EPSG:4269 to EPSG:26914 (GDAL warper)",
+      "resampled (average) from ~10 m to 36 m",
+      "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
+      "3 hydro-flattened water surface(s) detected: 207.96 m (3.511 km²), 208.23 m (3.182 km²), 207.96 m (34.409 km²)",
+      "6 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.8 cells",
+      "contours by marching squares (scikit-image) on the smoothed surface",
+      "elevation.bin holds the resampled, unsmoothed land elevation"
+    ],
+    "waterBodies": [
+      {
+        "kind": "lake / river surface",
+        "level": 207.96,
+        "cells": 2709,
+        "areaKm2": 3.511
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 208.23,
+        "cells": 2455,
+        "areaKm2": 3.182
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 207.96,
+        "cells": 26550,
+        "areaKm2": 34.409
+      }
+    ],
+    "pipeline": "terrain/pipeline/build.py"
+  },
+  "grid": {
+    "cols": 370,
+    "rows": 320,
+    "cellSizeMeters": 36.0,
+    "originX": 594233.0,
+    "originY": 3372370.0
+  },
+  "geo": {
+    "a": -98.0181911997,
+    "b": 0.0003748127,
+    "c": -3.481e-06,
+    "d": 30.4798778528,
+    "e": -3.0166e-06,
+    "f": -0.0003248099,
+    "maxErrorDeg": 3.69e-05
+  },
+  "elevation": {
+    "min": 147.8,
+    "max": 366.4,
+    "contourInterval": 10,
+    "indexContourInterval": 50,
+    "levelCount": 20,
+    "maxExaggeration": 8
+  },
+  "water": {
+    "present": true,
+    "rule": "elevation <= 0 m or nodata treated as water; hydro-flattened lake/river surfaces detected as water at their surface level; no bathymetry"
+  },
+  "composition": {
+    "viewport": {
+      "x": 10.0,
+      "y": 10.0,
+      "w": 320,
+      "h": 284
+    },
+    "defaultRotation": 0.0,
+    "drift": {
+      "dx": 30,
+      "dy": 16
+    },
+    "cycleSeconds": 120,
+    "marker": {
+      "x": 130.5,
+      "y": 108.5
+    },
+    "markerLabel": null,
+    "markerElevation": 323.6,
+    "palette": null
+  },
+  "assets": {
+    "staticArtwork": "/terrain/lake-travis-01/static.svg",
+    "contours": "/terrain/lake-travis-01/contours.json",
+    "elevationGrid": "/terrain/lake-travis-01/elevation.bin"
+  }
+}

@@ -20,3 +20,7 @@ npm-debug.log*
 .env.*
 .vercel
 *.local
+
+# Terrain curation previews (regenerate with terrain/pipeline/contact_sheet.py)
+terrain/candidates/thumbs/
+terrain/candidates/production/

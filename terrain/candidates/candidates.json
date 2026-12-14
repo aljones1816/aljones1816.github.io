@@ -1,0 +1,1222 @@
+[
+ {
+  "id": "sb-a-front-range",
+  "cols": 376,
+  "rows": 314,
+  "levels": 29,
+  "zmin": 1.0985693519162854e-35,
+  "zmax": 1212.7607421875,
+  "contoursBytes": 82070,
+  "contoursGzip": 26311,
+  "svgBytes": 65847,
+  "svgGzip": 21883,
+  "binBytes": 236128,
+  "binGzip": 173290,
+  "markerElev": 1212.7607421875,
+  "markerLonLat": [
+   -119.7128598353976,
+   34.49461168193202
+  ],
+  "geoErr": 6.149791803977678e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "sea surface",
+    "level": 0.89,
+    "cells": 596,
+    "areaKm2": 1.051
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.56,
+    "cells": 854,
+    "areaKm2": 1.506
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.39,
+    "cells": 823,
+    "areaKm2": 1.452
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.17,
+    "cells": 2201,
+    "areaKm2": 3.883
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.23,
+    "cells": 881,
+    "areaKm2": 1.554
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.17,
+    "cells": 227,
+    "areaKm2": 0.4
+   }
+  ],
+  "tiles": [
+   "n35w120"
+  ],
+  "widthKm": 13.44,
+  "heightKm": 11.928,
+  "notes": "Front range above Santa Barbara from the crest (La Cumbre Peak) down to the coastal plain; strong south-draining canyons.",
+  "title": "Santa Ynez Mountains",
+  "region": "santa-barbara",
+  "interval": 40,
+  "cell": 42,
+  "sigma": 2.0,
+  "rotation": 0,
+  "bounds": {
+   "west": -119.79469,
+   "south": 34.39574,
+   "east": -119.61912,
+   "north": 34.51835
+  },
+  "center": [
+   -119.715,
+   34.455
+  ]
+ },
+ {
+  "id": "sb-b-crest-both-flanks",
+  "cols": 376,
+  "rows": 314,
+  "levels": 28,
+  "zmin": 66.3140869140625,
+  "zmax": 1213.34423828125,
+  "contoursBytes": 113957,
+  "contoursGzip": 36764,
+  "svgBytes": 94891,
+  "svgGzip": 31728,
+  "binBytes": 236128,
+  "binGzip": 201745,
+  "markerElev": 1213.34423828125,
+  "markerLonLat": [
+   -119.71280543581953,
+   34.494612890573976
+  ],
+  "geoErr": 4.528790729807497e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n35w120"
+  ],
+  "widthKm": 11.52,
+  "heightKm": 10.224,
+  "notes": "Crest centred, front-range canyons south and the Santa Ynez River side north.",
+  "title": "Santa Ynez Mountains",
+  "region": "santa-barbara",
+  "interval": 40,
+  "cell": 36,
+  "sigma": 2.0,
+  "rotation": 0,
+  "bounds": {
+   "west": -119.78834,
+   "south": 34.45421,
+   "east": -119.63775,
+   "north": 34.55931
+  },
+  "center": [
+   -119.72,
+   34.505
+  ]
+ },
+ {
+  "id": "sb-c-gaviota-canyons",
+  "cols": 376,
+  "rows": 314,
+  "levels": 32,
+  "zmin": 0.5373997688293457,
+  "zmax": 1307.3258056640625,
+  "contoursBytes": 73924,
+  "contoursGzip": 24148,
+  "svgBytes": 61704,
+  "svgGzip": 21494,
+  "binBytes": 236128,
+  "binGzip": 170684,
+  "markerElev": 908.5551147460938,
+  "markerLonLat": [
+   -119.92227698503423,
+   34.5085822117909
+  ],
+  "geoErr": 5.0401190435422905e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "sea surface",
+    "level": 0.58,
+    "cells": 351,
+    "areaKm2": 0.507
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.07,
+    "cells": 9151,
+    "areaKm2": 13.214
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.33,
+    "cells": 774,
+    "areaKm2": 1.118
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.81,
+    "cells": 1137,
+    "areaKm2": 1.642
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.81,
+    "cells": 279,
+    "areaKm2": 0.403
+   }
+  ],
+  "tiles": [
+   "n35w120",
+   "n35w121"
+  ],
+  "widthKm": 12.16,
+  "heightKm": 10.792,
+  "notes": "West of Goleta; long parallel canyons cutting the coastal slope, coastline at the bottom edge.",
+  "title": "Santa Ynez Mountains, western range",
+  "region": "santa-barbara",
+  "interval": 40,
+  "cell": 38,
+  "sigma": 2.0,
+  "rotation": 0,
+  "bounds": {
+   "west": -120.00224,
+   "south": 34.42128,
+   "east": -119.8431,
+   "north": 34.53246
+  },
+  "center": [
+   -119.93,
+   34.475
+  ]
+ },
+ {
+  "id": "sb-d-montecito-crest",
+  "cols": 376,
+  "rows": 314,
+  "levels": 29,
+  "zmin": 5.332982063293457,
+  "zmax": 1196.60400390625,
+  "contoursBytes": 104778,
+  "contoursGzip": 34032,
+  "svgBytes": 85672,
+  "svgGzip": 28814,
+  "binBytes": 236128,
+  "binGzip": 197272,
+  "markerElev": 1148.340087890625,
+  "markerLonLat": [
+   -119.65003735471831,
+   34.489122095640624
+  ],
+  "geoErr": 4.52145404779003e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n35w120"
+  ],
+  "widthKm": 11.52,
+  "heightKm": 10.224,
+  "notes": "Eastern front range above Montecito; crest and deep canyons.",
+  "title": "Santa Ynez Mountains, eastern front",
+  "region": "santa-barbara",
+  "interval": 40,
+  "cell": 36,
+  "sigma": 2.0,
+  "rotation": 0,
+  "bounds": {
+   "west": -119.68826,
+   "south": 34.42426,
+   "east": -119.53784,
+   "north": 34.52925
+  },
+  "center": [
+   -119.62,
+   34.475
+  ]
+ },
+ {
+  "id": "sb-e-crest-rotated",
+  "cols": 436,
+  "rows": 383,
+  "levels": 38,
+  "zmin": 29.269760131835938,
+  "zmax": 1213.5047607421875,
+  "contoursBytes": 139344,
+  "contoursGzip": 45415,
+  "svgBytes": 118149,
+  "svgGzip": 39787,
+  "binBytes": 333976,
+  "binGzip": 279791,
+  "markerElev": 1213.5047607421875,
+  "markerLonLat": [
+   -119.7129062747326,
+   34.49470079552811
+  ],
+  "geoErr": 3.326395822966788e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n35w120"
+  ],
+  "widthKm": 8.32,
+  "heightKm": 7.384,
+  "notes": "Tighter crop on the crest, rotated 14\u00b0 to run the ridge diagonally; 30 m interval.",
+  "title": "Santa Ynez crest",
+  "region": "santa-barbara",
+  "interval": 30,
+  "cell": 26,
+  "sigma": 2.2,
+  "rotation": 14,
+  "bounds": {
+   "west": -119.80299,
+   "south": 34.44504,
+   "east": -119.67673,
+   "north": 34.53751
+  },
+  "center": [
+   -119.745,
+   34.49
+  ]
+ },
+ {
+  "id": "sb-f-backcountry",
+  "cols": 376,
+  "rows": 314,
+  "levels": 27,
+  "zmin": 466.79473876953125,
+  "zmax": 1831.3072509765625,
+  "contoursBytes": 103038,
+  "contoursGzip": 33017,
+  "svgBytes": 83849,
+  "svgGzip": 28146,
+  "binBytes": 236128,
+  "binGzip": 211428,
+  "markerElev": 1785.53466796875,
+  "markerLonLat": [
+   -119.47673775516154,
+   34.54822987323899
+  ],
+  "geoErr": 5.600829382501615e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n35w120"
+  ],
+  "widthKm": 12.8,
+  "heightKm": 11.36,
+  "notes": "High backcountry around Divide Peak; dense dissection, no coast.",
+  "title": "Santa Ynez backcountry",
+  "region": "santa-barbara",
+  "interval": 50,
+  "cell": 40,
+  "sigma": 2.0,
+  "rotation": 0,
+  "bounds": {
+   "west": -119.59586,
+   "south": 34.48867,
+   "east": -119.42869,
+   "north": 34.6052
+  },
+  "center": [
+   -119.52,
+   34.545
+  ]
+ },
+ {
+  "id": "sb-g-gaviota-el-capitan",
+  "cols": 376,
+  "rows": 314,
+  "levels": 32,
+  "zmin": 0.13728810846805573,
+  "zmax": 1306.8668212890625,
+  "contoursBytes": 87731,
+  "contoursGzip": 28265,
+  "svgBytes": 71882,
+  "svgGzip": 24658,
+  "binBytes": 236128,
+  "binGzip": 175045,
+  "markerElev": 1222.4586181640625,
+  "markerLonLat": [
+   -119.97946298816952,
+   34.52411857947135
+  ],
+  "geoErr": 5.044201459725173e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "sea surface",
+    "level": 0.89,
+    "cells": 1604,
+    "areaKm2": 2.316
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.42,
+    "cells": 478,
+    "areaKm2": 0.69
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.58,
+    "cells": 809,
+    "areaKm2": 1.168
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.58,
+    "cells": 354,
+    "areaKm2": 0.511
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.07,
+    "cells": 10883,
+    "areaKm2": 15.715
+   }
+  ],
+  "tiles": [
+   "n35w120",
+   "n35w121"
+  ],
+  "widthKm": 12.16,
+  "heightKm": 10.792,
+  "notes": "Shifted west onto the Gaviota Coast proper (El Capitan / Refugio canyons), crossing into tile n35w121.",
+  "title": "Santa Ynez Mountains, Gaviota Coast",
+  "region": "santa-barbara",
+  "interval": 40,
+  "cell": 38,
+  "sigma": 2.0,
+  "rotation": 0,
+  "bounds": {
+   "west": -120.06729,
+   "south": 34.43624,
+   "east": -119.90805,
+   "north": 34.5475
+  },
+  "center": [
+   -119.995,
+   34.49
+  ]
+ },
+ {
+  "id": "tx-a-lake-travis",
+  "cols": 376,
+  "rows": 314,
+  "levels": 21,
+  "zmin": 148.04490661621094,
+  "zmax": 374.05096435546875,
+  "contoursBytes": 159966,
+  "contoursGzip": 46270,
+  "svgBytes": 127202,
+  "svgGzip": 42285,
+  "binBytes": 236128,
+  "binGzip": 128766,
+  "markerElev": 326.65728759765625,
+  "markerLonLat": [
+   -97.97697022875342,
+   30.462171144867526
+  ],
+  "geoErr": 3.686436514271918e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 207.96,
+    "cells": 3048,
+    "areaKm2": 3.95
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 208.23,
+    "cells": 2579,
+    "areaKm2": 3.342
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 207.96,
+    "cells": 20214,
+    "areaKm2": 26.197
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 207.96,
+    "cells": 5173,
+    "areaKm2": 6.704
+   }
+  ],
+  "tiles": [
+   "n31w098",
+   "n31w099"
+  ],
+  "widthKm": 11.52,
+  "heightKm": 10.224,
+  "notes": "The broad lower basin of Lake Travis; drowned tributary valleys as negative space.",
+  "title": "Lake Travis",
+  "region": "texas-hill-country",
+  "interval": 10,
+  "cell": 36,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -98.01922,
+   "south": 30.37999,
+   "east": -97.87719,
+   "north": 30.48312
+  },
+  "center": [
+   -97.955,
+   30.43
+  ]
+ },
+ {
+  "id": "tx-b-lake-austin-canyon",
+  "cols": 376,
+  "rows": 314,
+  "levels": 19,
+  "zmin": 146.9199981689453,
+  "zmax": 336.89276123046875,
+  "contoursBytes": 130113,
+  "contoursGzip": 42544,
+  "svgBytes": 103510,
+  "svgGzip": 35038,
+  "binBytes": 236128,
+  "binGzip": 164418,
+  "markerElev": 327.919921875,
+  "markerLonLat": [
+   -97.84762060876177,
+   30.374777243424976
+  ],
+  "geoErr": 2.2215754711396585e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 149.99,
+    "cells": 2568,
+    "areaKm2": 2.013
+   }
+  ],
+  "tiles": [
+   "n31w098"
+  ],
+  "widthKm": 8.96,
+  "heightKm": 7.952,
+  "notes": "Sinuous Lake Austin reach of the Colorado River incised into the Balcones Escarpment.",
+  "title": "Colorado River, Balcones Escarpment",
+  "region": "texas-hill-country",
+  "interval": 10,
+  "cell": 28,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -97.90994,
+   "south": 30.31106,
+   "east": -97.7995,
+   "north": 30.39135
+  },
+  "center": [
+   -97.86,
+   30.35
+  ]
+ },
+ {
+  "id": "tx-c-pedernales",
+  "cols": 376,
+  "rows": 314,
+  "levels": 21,
+  "zmin": 208.16000366210938,
+  "zmax": 432.9900207519531,
+  "contoursBytes": 88998,
+  "contoursGzip": 27802,
+  "svgBytes": 72078,
+  "svgGzip": 24659,
+  "binBytes": 236128,
+  "binGzip": 163446,
+  "markerElev": 353.8100280761719,
+  "markerLonLat": [
+   -98.13439694701532,
+   30.31506255717125
+  ],
+  "geoErr": 2.5457502644599117e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n31w099"
+  ],
+  "widthKm": 9.6,
+  "heightKm": 8.52,
+  "notes": "Pedernales River meanders above its confluence with Lake Travis.",
+  "title": "Pedernales River",
+  "region": "texas-hill-country",
+  "interval": 10,
+  "cell": 30,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -98.19338,
+   "south": 30.29341,
+   "east": -98.0753,
+   "north": 30.37919
+  },
+  "center": [
+   -98.14,
+   30.335
+  ]
+ },
+ {
+  "id": "tx-d-upper-travis",
+  "cols": 376,
+  "rows": 314,
+  "levels": 16,
+  "zmin": 203.8839874267578,
+  "zmax": 363.4134826660156,
+  "contoursBytes": 117114,
+  "contoursGzip": 34115,
+  "svgBytes": 95716,
+  "svgGzip": 31785,
+  "binBytes": 236128,
+  "binGzip": 147477,
+  "markerElev": 316.17266845703125,
+  "markerLonLat": [
+   -98.13544451730846,
+   30.451352576224924
+  ],
+  "geoErr": 3.6933198501287734e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 207.77,
+    "cells": 974,
+    "areaKm2": 1.262
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 207.77,
+    "cells": 4281,
+    "areaKm2": 5.548
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 207.96,
+    "cells": 5089,
+    "areaKm2": 6.595
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 208.02,
+    "cells": 467,
+    "areaKm2": 0.605
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 208.16,
+    "cells": 1285,
+    "areaKm2": 1.665
+   }
+  ],
+  "tiles": [
+   "n31w099"
+  ],
+  "widthKm": 11.52,
+  "heightKm": 10.224,
+  "notes": "Upper lake arms and branching drainage.",
+  "title": "Upper Lake Travis",
+  "region": "texas-hill-country",
+  "interval": 10,
+  "cell": 36,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -98.18417,
+   "south": 30.43008,
+   "east": -98.04223,
+   "north": 30.53303
+  },
+  "center": [
+   -98.12,
+   30.48
+  ]
+ },
+ {
+  "id": "tx-e-balcones-canyonlands",
+  "cols": 376,
+  "rows": 314,
+  "levels": 18,
+  "zmin": 222.34507751464844,
+  "zmax": 409.7669677734375,
+  "contoursBytes": 137126,
+  "contoursGzip": 40850,
+  "svgBytes": 119315,
+  "svgGzip": 38020,
+  "binBytes": 236128,
+  "binGzip": 168161,
+  "markerElev": 402.7992248535156,
+  "markerLonLat": [
+   -98.02371623304711,
+   30.581194161137663
+  ],
+  "geoErr": 3.308954842395906e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n31w098",
+   "n31w099"
+  ],
+  "widthKm": 10.88,
+  "heightKm": 9.656,
+  "notes": "Dissected plateau north of Lake Travis; branching drainage.",
+  "title": "Balcones Canyonlands",
+  "region": "texas-hill-country",
+  "interval": 10,
+  "cell": 34,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -98.06071,
+   "south": 30.51279,
+   "east": -97.92643,
+   "north": 30.61014
+  },
+  "center": [
+   -98.0,
+   30.56
+  ]
+ },
+ {
+  "id": "tx-f-hill-country-west",
+  "cols": 376,
+  "rows": 314,
+  "levels": 17,
+  "zmin": 323.33685302734375,
+  "zmax": 580.5411987304688,
+  "contoursBytes": 94740,
+  "contoursGzip": 29123,
+  "svgBytes": 83019,
+  "svgGzip": 27132,
+  "binBytes": 236128,
+  "binGzip": 172493,
+  "markerElev": 533.227783203125,
+  "markerLonLat": [
+   -98.4103578137472,
+   30.169902610414702
+  ],
+  "geoErr": 4.491327446487503e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n31w099"
+  ],
+  "widthKm": 12.8,
+  "heightKm": 11.36,
+  "notes": "Higher, rounder Hill Country divides to the west.",
+  "title": "Hill Country divides",
+  "region": "texas-hill-country",
+  "interval": 15,
+  "cell": 40,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -98.47093,
+   "south": 30.14471,
+   "east": -98.31399,
+   "north": 30.25878
+  },
+  "center": [
+   -98.4,
+   30.2
+  ]
+ },
+ {
+  "id": "me-a-harpswell",
+  "cols": 376,
+  "rows": 314,
+  "levels": 19,
+  "zmin": 0.0003292054170742631,
+  "zmax": 60.20923614501953,
+  "contoursBytes": 122905,
+  "contoursGzip": 36251,
+  "svgBytes": 102250,
+  "svgGzip": 34690,
+  "binBytes": 236128,
+  "binGzip": 65430,
+  "markerElev": 47.13330841064453,
+  "markerLonLat": [
+   -69.93926797783688,
+   43.7989073972429
+  ],
+  "geoErr": 3.7364016236551834e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n44w070",
+   "n44w071"
+  ],
+  "widthKm": 8.32,
+  "heightKm": 7.384,
+  "notes": "Parallel glaciated fingers and islands of eastern Casco Bay.",
+  "title": "Casco Bay, Harpswell",
+  "region": "coastal-maine",
+  "interval": 3,
+  "cell": 26,
+  "sigma": 1.5,
+  "rotation": 0,
+  "bounds": {
+   "west": -70.03057,
+   "south": 43.74394,
+   "east": -69.90791,
+   "north": 43.81847
+  },
+  "center": [
+   -69.975,
+   43.78
+  ]
+ },
+ {
+  "id": "me-b-casco-islands",
+  "cols": 376,
+  "rows": 314,
+  "levels": 17,
+  "zmin": 0.0009687593556009233,
+  "zmax": 53.21769332885742,
+  "contoursBytes": 73266,
+  "contoursGzip": 21279,
+  "svgBytes": 59293,
+  "svgGzip": 20558,
+  "binBytes": 236128,
+  "binGzip": 33987,
+  "markerElev": 53.21769332885742,
+  "markerLonLat": [
+   -70.1201512199263,
+   43.73709614076267
+  ],
+  "geoErr": 4.9627346285774365e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n44w071"
+  ],
+  "widthKm": 9.6,
+  "heightKm": 8.52,
+  "notes": "Island chains of outer Casco Bay; mostly water.",
+  "title": "Casco Bay islands",
+  "region": "coastal-maine",
+  "interval": 3,
+  "cell": 30,
+  "sigma": 1.5,
+  "rotation": 0,
+  "bounds": {
+   "west": -70.16415,
+   "south": 43.68333,
+   "east": -70.02258,
+   "north": 43.76947
+  },
+  "center": [
+   -70.1,
+   43.725
+  ]
+ },
+ {
+  "id": "me-c-mdi-whole",
+  "cols": 376,
+  "rows": 314,
+  "levels": 22,
+  "zmin": 0.0008796859183348715,
+  "zmax": 461.3456115722656,
+  "contoursBytes": 83022,
+  "contoursGzip": 22684,
+  "svgBytes": 77085,
+  "svgGzip": 26114,
+  "binBytes": 236128,
+  "binGzip": 84324,
+  "markerElev": 461.3456115722656,
+  "markerLonLat": [
+   -68.22690641552012,
+   44.35153623278643
+  ],
+  "geoErr": 0.0003639400302120066,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "sea surface",
+    "level": 0.0,
+    "cells": 1894,
+    "areaKm2": 12.122
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 83.77,
+    "cells": 283,
+    "areaKm2": 1.811
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 82.82,
+    "cells": 103,
+    "areaKm2": 0.659
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 18.28,
+    "cells": 559,
+    "areaKm2": 3.578
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 25.35,
+    "cells": 134,
+    "areaKm2": 0.858
+   },
+   {
+    "kind": "sea surface",
+    "level": 0.0,
+    "cells": 11619,
+    "areaKm2": 74.362
+   }
+  ],
+  "tiles": [
+   "n45w069"
+  ],
+  "widthKm": 25.6,
+  "heightKm": 22.72,
+  "notes": "Whole island; Somes Sound fjord dividing granite domes, surrounded by islands.",
+  "title": "Mount Desert Island",
+  "region": "coastal-maine",
+  "interval": 20,
+  "cell": 80,
+  "sigma": 1.6,
+  "rotation": 0,
+  "bounds": {
+   "west": -68.47153,
+   "south": 44.21408,
+   "east": -68.09153,
+   "north": 44.44259
+  },
+  "center": [
+   -68.3,
+   44.325
+  ]
+ },
+ {
+  "id": "me-d-mdi-cadillac",
+  "cols": 376,
+  "rows": 314,
+  "levels": 30,
+  "zmin": 0.0019843503832817078,
+  "zmax": 464.88250732421875,
+  "contoursBytes": 107660,
+  "contoursGzip": 33239,
+  "svgBytes": 93192,
+  "svgGzip": 31604,
+  "binBytes": 236128,
+  "binGzip": 150413,
+  "markerElev": 464.88250732421875,
+  "markerLonLat": [
+   -68.22619674080363,
+   44.351117292231464
+  ],
+  "geoErr": 6.571527613630224e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 83.77,
+    "cells": 1681,
+    "areaKm2": 1.943
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 82.82,
+    "cells": 652,
+    "areaKm2": 0.754
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 25.35,
+    "cells": 490,
+    "areaKm2": 0.566
+   }
+  ],
+  "tiles": [
+   "n45w069"
+  ],
+  "widthKm": 10.88,
+  "heightKm": 9.656,
+  "notes": "Eastern MDI; north-south glacial ridges, Somes Sound, ponds.",
+  "title": "Mount Desert Island, Cadillac Mountain",
+  "region": "coastal-maine",
+  "interval": 15,
+  "cell": 34,
+  "sigma": 1.6,
+  "rotation": 0,
+  "bounds": {
+   "west": -68.33803,
+   "south": 44.28788,
+   "east": -68.17646,
+   "north": 44.38503
+  },
+  "center": [
+   -68.265,
+   44.335
+  ]
+ },
+ {
+  "id": "me-e-camden-hills",
+  "cols": 376,
+  "rows": 314,
+  "levels": 27,
+  "zmin": 0.002078576711937785,
+  "zmax": 418.5269775390625,
+  "contoursBytes": 67508,
+  "contoursGzip": 20591,
+  "svgBytes": 63079,
+  "svgGzip": 21808,
+  "binBytes": 236128,
+  "binGzip": 126193,
+  "markerElev": 418.5269775390625,
+  "markerLonLat": [
+   -69.06730223574044,
+   44.241081490292075
+  ],
+  "geoErr": 5.0762393129843986e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 42.8,
+    "cells": 5968,
+    "areaKm2": 5.371
+   }
+  ],
+  "tiles": [
+   "n45w069",
+   "n45w070"
+  ],
+  "widthKm": 9.6,
+  "heightKm": 8.52,
+  "notes": "Camden Hills rising straight from west Penobscot Bay.",
+  "title": "Camden Hills",
+  "region": "coastal-maine",
+  "interval": 15,
+  "cell": 30,
+  "sigma": 1.6,
+  "rotation": 0,
+  "bounds": {
+   "west": -69.13896,
+   "south": 44.19389,
+   "east": -68.99761,
+   "north": 44.27878
+  },
+  "center": [
+   -69.075,
+   44.235
+  ]
+ },
+ {
+  "id": "me-f-muscongus",
+  "cols": 376,
+  "rows": 314,
+  "levels": 15,
+  "zmin": 0.00041071223677136004,
+  "zmax": 79.7347640991211,
+  "contoursBytes": 100390,
+  "contoursGzip": 29464,
+  "svgBytes": 81246,
+  "svgGzip": 28334,
+  "binBytes": 236128,
+  "binGzip": 75416,
+  "markerElev": 48.337100982666016,
+  "markerLonLat": [
+   -69.44343858733664,
+   43.975389679097816
+  ],
+  "geoErr": 8.901928408988624e-05,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 18.7,
+    "cells": 553,
+    "areaKm2": 0.885
+   }
+  ],
+  "tiles": [
+   "n44w070"
+  ],
+  "widthKm": 12.8,
+  "heightKm": 11.36,
+  "notes": "Fragmented peninsulas and islands of Muscongus Bay / Pemaquid.",
+  "title": "Muscongus Bay",
+  "region": "coastal-maine",
+  "interval": 5,
+  "cell": 40,
+  "sigma": 1.5,
+  "rotation": 0,
+  "bounds": {
+   "west": -69.50522,
+   "south": 43.88492,
+   "east": -69.31704,
+   "north": 43.99868
+  },
+  "center": [
+   -69.42,
+   43.94
+  ]
+ },
+ {
+  "id": "me-g-cadillac-frenchman",
+  "cols": 376,
+  "rows": 314,
+  "levels": 30,
+  "zmin": 0.00023617842816747725,
+  "zmax": 464.74896240234375,
+  "contoursBytes": 100899,
+  "contoursGzip": 30474,
+  "svgBytes": 94953,
+  "svgGzip": 31694,
+  "binBytes": 236128,
+  "binGzip": 121801,
+  "markerElev": 464.74896240234375,
+  "markerLonLat": [
+   -68.2262092867425,
+   44.35111737722517
+  ],
+  "geoErr": 0.00010035408092790021,
+  "problems": [],
+  "lakes": [
+   {
+    "kind": "lake / river surface",
+    "level": 83.77,
+    "cells": 1081,
+    "areaKm2": 1.907
+   },
+   {
+    "kind": "lake / river surface",
+    "level": 82.82,
+    "cells": 413,
+    "areaKm2": 0.729
+   }
+  ],
+  "tiles": [
+   "n45w069"
+  ],
+  "widthKm": 13.44,
+  "heightKm": 11.928,
+  "notes": "Cadillac and the eastern domes between Somes Sound and Frenchman Bay, with the Porcupine Islands.",
+  "title": "Mount Desert Island, Cadillac Mountain",
+  "region": "coastal-maine",
+  "interval": 15,
+  "cell": 42,
+  "sigma": 1.6,
+  "rotation": 0,
+  "bounds": {
+   "west": -68.33522,
+   "south": 44.28677,
+   "east": -68.13556,
+   "north": 44.40681
+  },
+  "center": [
+   -68.245,
+   44.345
+  ]
+ },
+ {
+  "id": "me-h-harpswell-rotated",
+  "cols": 476,
+  "rows": 436,
+  "levels": 18,
+  "zmin": 0.00033589289523661137,
+  "zmax": 60.05337142944336,
+  "contoursBytes": 182519,
+  "contoursGzip": 53241,
+  "svgBytes": 154539,
+  "svgGzip": 52393,
+  "binBytes": 415072,
+  "binGzip": 80576,
+  "markerElev": 44.24460983276367,
+  "markerLonLat": [
+   -70.01375626668055,
+   43.76596529549453
+  ],
+  "geoErr": 8.721748409357133e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n44w070",
+   "n44w071"
+  ],
+  "widthKm": 9.6,
+  "heightKm": 8.52,
+  "notes": "Harpswell fingers rotated so the glacial grain runs nearly vertical; more water as negative space.",
+  "title": "Casco Bay, Harpswell",
+  "region": "coastal-maine",
+  "interval": 3,
+  "cell": 30,
+  "sigma": 1.6,
+  "rotation": -30,
+  "bounds": {
+   "west": -70.06791,
+   "south": 43.70674,
+   "east": -69.8886,
+   "north": 43.82601
+  },
+  "center": [
+   -69.985,
+   43.765
+  ]
+ },
+ {
+  "id": "me-i-casco-islands-2m",
+  "cols": 376,
+  "rows": 314,
+  "levels": 25,
+  "zmin": 0.0003074196574743837,
+  "zmax": 53.2638053894043,
+  "contoursBytes": 106817,
+  "contoursGzip": 31669,
+  "svgBytes": 88780,
+  "svgGzip": 29772,
+  "binBytes": 236128,
+  "binGzip": 34324,
+  "markerElev": 53.2638053894043,
+  "markerLonLat": [
+   -70.11998662442491,
+   43.736260396073696
+  ],
+  "geoErr": 5.647502230488044e-05,
+  "problems": [],
+  "lakes": [],
+  "tiles": [
+   "n44w071"
+  ],
+  "widthKm": 10.24,
+  "heightKm": 9.088,
+  "notes": "Outer Casco Bay island chains at a 2 m interval (index 10 m); heavier smoothing to calm ledges.",
+  "title": "Casco Bay islands",
+  "region": "coastal-maine",
+  "interval": 2,
+  "cell": 32,
+  "sigma": 1.8,
+  "rotation": 0,
+  "bounds": {
+   "west": -70.16344,
+   "south": 43.68355,
+   "east": -70.01243,
+   "north": 43.77543
+  },
+  "center": [
+   -70.095,
+   43.728
+  ]
+ }
+]
