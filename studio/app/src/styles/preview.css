@@ -1,0 +1,15 @@
+/* ==========================================================================
+   Preview stage: the published page in a frame. Desktop fills; phone is 390.
+   ========================================================================== */
+.pv { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--sunken); }
+.pv__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--rule-soft); background: var(--canvas); }
+.pv__note { font-size: var(--t-mono-sm); }
+.pv__stage { min-height: 0; display: grid; justify-items: center; padding: var(--space-5); overflow: auto; }
+.pv__device { width: 100%; height: 100%; min-height: 0; background: #f1efe6; border: 1px solid var(--rule); box-shadow: 0 1px 0 rgb(38 61 65 / 0.04); transition: width var(--dur-large) var(--ease); }
+.pv__stage[data-width="mobile"] .pv__device { width: 392px; max-width: 100%; height: min(100%, 844px); border: 1px solid var(--text-strong); border-width: 10px 1px 10px; border-color: var(--text-strong); border-radius: 0; }
+.pv__frame { display: block; width: 100%; height: 100%; border: 0; background: #f1efe6; }
+@media (max-width: 719px) {
+  .pv__stage { padding: 0; }
+  .pv__device, .pv__stage[data-width="mobile"] .pv__device { border: 0; width: 100%; height: 100%; }
+  .pv__note { display: none; }
+}

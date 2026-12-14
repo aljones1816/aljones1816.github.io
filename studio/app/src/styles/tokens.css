@@ -1,0 +1,140 @@
+/* ==========================================================================
+   Survey Studio: design tokens
+   The palette, families, spacing and motion values are the public site's
+   (src/styles/global.css :root). test/tokens.test.ts fails if they drift.
+   Studio-only tokens are derived from them and named by role.
+   ========================================================================== */
+
+:root {
+  /* ---- Site palette (verbatim) ---- */
+  --color-paper: #f1efe6;      /* Limestone */
+  --color-ink: #263d41;        /* Deep Ink */
+  --color-lichen: #84998b;     /* Lichen: graphics only */
+  --color-oxide: #b74d34;      /* Oxide: marks */
+  --color-oxide-deep: #a8452f; /* Oxide for text */
+  --color-fog: #d2d9cb;        /* Fog */
+  --color-terrain: #e7e8de;    /* Terrain Paper */
+  --color-body: #46534f;       /* Graphite Green */
+  --color-muted: #56685d;      /* Muted Ink (AA-adjusted) */
+  --color-rule: #a8ada4;       /* Survey Rule: lines only */
+  --color-on-ink-muted: #a9b8ac;
+
+  /* ---- Families (site) ---- */
+  --font-serif: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: "Bricolage Grotesque Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* ---- Spacing (site scale: 4 … 128) ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --space-10: 8rem;
+
+  --tracking-label: 0.12em;
+  --measure: 53ch;
+  --page-max: 1320px;
+
+  /* ---- Motion (site) ---- */
+  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --dur-hover: 150ms;
+  --dur-state: 220ms;
+  --dur-large: 420ms;
+
+  /* ---- Studio type scale ---- */
+  --t-doc-title: clamp(2.5rem, 1.9rem + 2.2vw, 3.5rem);     /* 40 → 56: document title on the canvas */
+  --t-page: clamp(2.125rem, 1.7rem + 1.6vw, 2.875rem);      /* 34 → 46: library / overview headings */
+  --t-deck: clamp(1.1875rem, 1.1rem + 0.35vw, 1.375rem);    /* 19 → 22: deck / description */
+  --t-writing: clamp(1.1875rem, 1.12rem + 0.25vw, 1.25rem); /* 19 → 20: the writing canvas */
+  --t-listing: 1.3125rem;  /* 21: document titles in lists */
+  --t-ui: 0.9375rem;       /* 15 */
+  --t-ui-sm: 0.875rem;     /* 14 */
+  --t-ui-xs: 0.8125rem;    /* 13 */
+  --t-mono: 0.75rem;       /* 12 */
+  --t-mono-sm: 0.6875rem;  /* 11 */
+
+  /* ---- Layout ---- */
+  --sidebar-w: 240px;
+  --inspector-w: 320px;
+  --header-h: 56px;
+  --canvas-measure: 42rem;   /* ≈ 700px prose column at 20px Newsreader */
+  --tap: 44px;               /* minimum touch target */
+  --radius: 2px;             /* functional controls only; surfaces are square */
+
+  /* ---- Lines ---- */
+  --hairline: 1px solid var(--rule);
+  --rule-strong: 1px solid var(--text-strong);
+
+  color-scheme: light;
+}
+
+/* ---- Roles: Limestone (default writing theme) ---- */
+:root,
+[data-theme="limestone"] {
+  --canvas: var(--color-paper);
+  --sidebar: #e8e6db;          /* a step darker than Limestone; muted text 4.7:1 */
+  --raised: #f8f7f2;           /* menus, popovers, dialogs */
+  --sunken: var(--color-terrain);
+  --wash: #e3e5da;             /* hover / selected row fill */
+  --text-strong: var(--color-ink);
+  --text: var(--color-body);
+  --text-muted: var(--color-muted);
+  --rule: var(--color-rule);
+  --rule-soft: #cdd0c5;        /* non-structural separators */
+  --accent: var(--color-oxide-deep);  /* oxide that carries text */
+  --mark: var(--color-oxide);         /* oxide for marks and points */
+  --lichen: var(--color-lichen);
+  --focus: var(--color-oxide-deep);
+  --selection: var(--color-fog);
+  --on-solid: var(--color-paper);
+  --solid: var(--color-ink);
+  --warn: #8a5a12;             /* warnings: umber, 5.6:1 on Limestone */
+  --warn-wash: #efe5cf;
+  --error: var(--color-oxide-deep);
+  --error-wash: #f1dfd6;
+  --ok: #3f6650;               /* the site's Shiki string green, 5.9:1 */
+  --shadow-float: 0 1px 0 rgb(38 61 65 / 0.04), 0 10px 30px -12px rgb(38 61 65 / 0.22);
+}
+
+/* ---- Paper: brighter, cleaner writing surface ---- */
+[data-theme="paper"] {
+  --canvas: #fbfaf6;
+  --sidebar: #f1efe6;
+  --raised: #ffffff;
+  --sunken: #f1f1ea;
+  --wash: #ecece4;
+  --selection: #dfe5d8;
+}
+
+/* ---- Deep Ink: dark, blue-green surfaces, warm cream type ---- */
+[data-theme="deep-ink"] {
+  --canvas: #1d2f32;
+  --sidebar: #182729;
+  --raised: #243a3e;
+  --sunken: #192a2d;
+  --wash: #2a4246;
+  --text-strong: #efe9da;
+  --text: #d6d3c4;
+  --text-muted: #a9b8ac;
+  --rule: #4f6563;
+  --rule-soft: #33494c;
+  --accent: #e39a7f;
+  --mark: #d9805f;
+  --lichen: #84998b;
+  --focus: #e39a7f;
+  --selection: #3c5a5a;
+  --on-solid: #1d2f32;
+  --solid: #efe9da;
+  --warn: #e0bb78;
+  --warn-wash: #3a3a2c;
+  --error: #ef9e86;
+  --error-wash: #4a3330;
+  --ok: #9cc3a6;
+  --shadow-float: 0 1px 0 rgb(0 0 0 / 0.2), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}

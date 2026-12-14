@@ -4,9 +4,11 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "prototypes/*"
+    "prototypes/*",
+    "app"
   ],
   "scripts": {
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build -w @survey-studio/app"
   }
 }
