@@ -1,0 +1,32 @@
+# Survey Studio — decisions log
+
+Decisions taken by Alan and the coordinating agent on top of `docs/STUDIO_SPEC.md`.
+Newest last. Each entry says who decided and why.
+
+## 2026-12-14 — with Alan
+
+1. **Launch together.** The redesigned public site stays on branch
+   `claude/vigilant-lamport-f820gz` until the studio is ready; both launch together.
+2. **All hosting moves to Cloudflare.** Public Astro site as static assets on Cloudflare;
+   studio on its own protected subdomain (e.g. `studio.alanjones.dev`) behind Cloudflare Access.
+3. **Alan has a Cloudflare account; alanjones.dev DNS is currently elsewhere.** Whether DNS
+   must move to Cloudflare (for Access / Workers custom domains) is to be verified against current
+   Cloudflare documentation before anything is provisioned. Nothing paid is enabled without
+   Alan's explicit approval.
+4. **Publishing = commit to GitHub.** Publishing writes the published Markdown (and published,
+   EXIF-stripped image derivatives) into this repository as a single commit, which triggers a
+   static rebuild of the public site. The public site never depends on the studio being up.
+   Drafts, private notes, scratchpad entries, revision history and draft media live only in the
+   studio's private storage (D1 / R2) and are never written to the repository, which is public.
+
+## 2026-12-14 — coordinator
+
+5. **Develop locally first.** The studio is built and tested against Cloudflare's local
+   emulation (wrangler / workerd / miniflare: local D1 and R2) with no account access. Deployment
+   is a separate, approved step.
+6. **Monorepo.** Studio source lives in this repository (`studio/`), sharing design tokens and the
+   content renderer with the public site. Source code is public; content data is not.
+7. **Canonical format: Markdown-first** (spec §6.4 preference), with a documented directive
+   syntax for structured blocks, unless Phase A shows it cannot represent the block set faithfully.
+   One shared renderer turns that Markdown into the HTML used by both the public site and the
+   studio preview, so preview fidelity is structural rather than approximate.
