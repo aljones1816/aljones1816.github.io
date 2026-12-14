@@ -87,3 +87,17 @@ It was verified that the token has no DNS or route access on other zones.
 - **Identity provider:** Cloudflare Access One-time PIN, a code emailed to Alan's address. Add it under Zero Trust → Integrations → Identity providers if it isn't already enabled.
 - **Session duration:** 1 week. Set it on both the self-hosted app for `studio.alanjones.dev` and the Worker-level Access policy.
 - **Policy:** allow exactly one email. The email is never committed; it is entered at deploy time as the Access policy value and the `ALLOWED_EMAIL` secret.
+
+## 13. Studio deployed (2026-12-14)
+
+**Created:**
+- D1 `alanjones-studio`, with migrations 0001 and 0002 applied.
+- R2 bucket `alanjones-studio-media`: private, r2.dev URL disabled, no domains.
+- Worker `alanjones-studio`, deployed by `.github/workflows/studio-deploy.yml` (GitHub Actions, `studio` environment secrets). Deploying from the agent session isn't possible, because the session proxy rewrites the Authorization header that wrangler's asset upload JWT needs, and the dashboard Git connection wasn't available for the existing Worker.
+- Worker secrets `TEAM_DOMAIN`, `POLICY_AUD` and `ALLOWED_EMAIL`. Their values live only in Cloudflare.
+- Access: a reusable policy `alanjones-studio-allow-alan` (one email, 168 h) and a self-hosted app `alanjones-studio` for `studio.alanjones.dev` (168 h, HttpOnly, binding cookie, SameSite Lax, hidden from the launcher). The identity provider is the account's existing Cloudflare IdP.
+- Custom domain `studio.alanjones.dev` on the Worker.
+
+**Not created:** Worker-level Access. `workers_dev` and preview URLs are disabled, so the hostname app is the only way in.
+
+**Logged-out checks run from outside:** the shell and all API paths return a 302 to the Access login, including with a forged JWT, a forged cookie, spoofed identity headers, POST, and the `//api` and `%61pi` path variants. The team JWKS serves 2 keys.
