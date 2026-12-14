@@ -1,0 +1,31 @@
+{
+  "codemirror": {
+    "rawKB": 598.4,
+    "gzKB": 201.8
+  },
+  "milkdown": {
+    "rawKB": 492.2,
+    "gzKB": 147.5
+  },
+  "pm-rich-only": {
+    "rawKB": 323,
+    "gzKB": 103.2
+  },
+  "pm": {
+    "rawKB": 329.2,
+    "gzKB": 105.1
+  },
+  "renderer": {
+    "rawKB": 95.2,
+    "gzKB": 34,
+    "katexLazyGzKB": 74.8
+  },
+  "textarea": {
+    "rawKB": 5.2,
+    "gzKB": 2
+  },
+  "tiptap": {
+    "rawKB": 541,
+    "gzKB": 172.8
+  }
+}

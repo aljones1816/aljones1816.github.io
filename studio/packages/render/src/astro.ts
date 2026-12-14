@@ -1,0 +1,94 @@
+/**
+ * Astro 7 `markdown.processor` adapter. Replaces the Sätteri processor so the public build and
+ * the studio preview run the *same* renderer:
+ *
+ *   // astro.config.mjs
+ *   import { studioMarkdown } from "./studio/packages/render/src/astro.ts";
+ *   markdown: { processor: studioMarkdown({ drafts: { show: SHOW_DRAFTS } }), shikiConfig: {…} }
+ *
+ * Highlighting reuses Astro's own Shiki helper (already installed with Astro), with the site's
+ * `shikiConfig`, so code blocks are byte-identical to what Sätteri produced. No new dependency.
+ */
+import { renderMarkdown, type Resolvers } from "./index.ts";
+
+interface SharedOptions {
+  syntaxHighlight?: false | "shiki" | "prism" | { type?: string; excludeLangs?: string[] };
+  shikiConfig?: {
+    langs?: unknown[];
+    theme?: string;
+    themes?: Record<string, string>;
+    langAlias?: Record<string, string>;
+    wrap?: boolean | null;
+    defaultColor?: string | false;
+    transformers?: unknown[];
+  };
+  smartypants?: boolean | object;
+}
+
+interface ShikiHelper {
+  codeToHtml(code: string, lang: string, options: object): Promise<string>;
+}
+
+export interface StudioMarkdownOptions {
+  drafts?: { show: boolean };
+  resolvers?: Resolvers;
+  /**
+   * Collections whose raw HTML is passed through unsanitized because it is hand-written in the
+   * repository and reviewed in git (e.g. ["pages"] for the colophon's colour swatches).
+   * Everything the studio publishes is sanitized.
+   */
+  trustedCollections?: string[];
+}
+
+export function studioMarkdown(opts: StudioMarkdownOptions = {}) {
+  const processor = {
+    name: "survey-studio",
+    options: { ...opts },
+    async createRenderer(shared: SharedOptions = {}) {
+      const sh = shared.syntaxHighlight;
+      const type = typeof sh === "string" ? sh : sh ? (sh.type ?? "shiki") : sh === false ? undefined : "shiki";
+      const excludeLangs = (typeof sh === "object" && sh && sh.excludeLangs) || ["math"];
+      let highlight: ((code: string, lang: string, meta: string | null) => Promise<string>) | undefined;
+      if (type === "shiki") {
+        // @ts-ignore — resolved from the site's node_modules (a dependency of astro itself)
+        const { createShikiHighlighter } = (await import("@astrojs/internal-helpers/shiki")) as {
+          createShikiHighlighter: (o: object) => Promise<ShikiHelper>;
+        };
+        const cfg = shared.shikiConfig ?? {};
+        const hl = await createShikiHighlighter({ langs: cfg.langs, theme: cfg.theme, themes: cfg.themes, langAlias: cfg.langAlias });
+        highlight = (code, lang, meta) =>
+          hl.codeToHtml(code, lang, { meta: meta ?? undefined, wrap: cfg.wrap, defaultColor: cfg.defaultColor, transformers: cfg.transformers });
+      }
+      return {
+        async render(content: string, renderOpts?: { frontmatter?: Record<string, unknown>; collection?: string | { name?: string }; fileURL?: URL | string }) {
+          // Collection metadata is only populated under an experimental Astro flag, so fall back
+          // to the entry's path (src/content/<collection>/…).
+          const c = renderOpts?.collection;
+          const path = renderOpts?.fileURL ? String(renderOpts.fileURL) : "";
+          const collection = (typeof c === "string" ? c : c?.name) ?? /\/src\/content\/([^/]+)\//.exec(path)?.[1];
+          const result = await renderMarkdown(content, {
+            smart: shared.smartypants !== false,
+            highlight,
+            excludeLangs,
+            drafts: processor.options.drafts,
+            resolvers: processor.options.resolvers,
+            rawHtml: collection && processor.options.trustedCollections?.includes(collection) ? "trusted" : "sanitize",
+          });
+          for (const d of result.diagnostics) {
+            if (d.level === "error") console.warn(`[survey-studio] ${d.message}${d.line ? ` (line ${d.line})` : ""}`);
+          }
+          return {
+            code: result.html,
+            metadata: {
+              headings: result.headings,
+              localImagePaths: [],
+              remoteImagePaths: [],
+              frontmatter: renderOpts?.frontmatter ?? {},
+            },
+          };
+        },
+      };
+    },
+  };
+  return processor;
+}

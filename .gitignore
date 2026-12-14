@@ -24,3 +24,4 @@ npm-debug.log*
 # Terrain curation previews (regenerate with terrain/pipeline/contact_sheet.py)
 terrain/candidates/thumbs/
 terrain/candidates/production/
+studio/prototypes/editors/test/results/*.png

@@ -1,0 +1,23 @@
+{
+  "name": "@survey-studio/render",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Survey Studio canonical Markdown format: parser, canonical serializer, HTML renderer. Zero runtime dependencies except KaTeX (math).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./astro": "./src/astro.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "katex": "^0.19.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "commonmark-spec": "^0.31.2",
+    "github-slugger": "^2.0.0",
+    "character-entities": "^2.0.2"
+  }
+}

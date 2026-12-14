@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Survey Studio: editor prototypes</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <strong>Editor prototypes</strong>
+      <label>Editor <select id="editor">
+        <option value="pm">Direct ProseMirror</option>
+        <option value="tiptap">Tiptap (baseline)</option>
+        <option value="milkdown">Milkdown (baseline)</option>
+        <option value="textarea">Source: textarea + overlay</option>
+        <option value="codemirror">Source: CodeMirror 6</option>
+      </select></label>
+      <label>Document <select id="doc">
+        <option value="specimen">Specimen + directives</option>
+        <option value="long">Long (25k words)</option>
+      </select></label>
+      <button id="mode" type="button">Source mode</button>
+      <span id="status" role="status"></span>
+    </header>
+    <main class="panes">
+      <section id="editor-host" class="pane" aria-label="Editor"></section>
+      <section class="pane pane--out" aria-label="Markdown output"><pre id="out"></pre></section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

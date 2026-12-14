@@ -1,0 +1,90 @@
+<p>Plain figure:</p>
+<figure class="figure">
+<img src="/media/fog-bay.jpg" alt="Fog over Frenchman Bay at dawn">
+<figcaption>Fog over Frenchman Bay, <em>June 2026</em>.</figcaption>
+</figure>
+<figure class="figure figure--wide layout--wide">
+<img src="/media/ledge.jpg" alt="Granite ledge with lichen">
+<figcaption>A wide figure with a credit. <span class="credit">Alan Jones</span></figcaption>
+</figure>
+<figure class="figure figure--full layout--full">
+<img src="/media/sound.jpg" alt="The whole of Somes Sound from the summit">
+</figure>
+<figure class="compare compare--wide layout--wide">
+<div class="compare__pair">
+<figure class="compare__item"><img src="/media/before.png" alt="The pipeline before the rewrite"><figcaption class="compare__label">Before</figcaption></figure>
+<figure class="compare__item"><img src="/media/after.png" alt="The pipeline after the rewrite"><figcaption class="compare__label">After</figcaption></figure>
+</div>
+<figcaption>Retry handling, before and after.</figcaption>
+</figure>
+<figure class="gallery gallery--cols-3 gallery--wide layout--wide">
+<ul class="gallery__grid" role="list">
+<li><img loading="lazy" src="/media/g1.jpg" alt="Cairn"></li>
+<li><img loading="lazy" src="/media/g2.jpg" alt="Trail marker"></li>
+<li><img loading="lazy" src="/media/g3.jpg" alt="Pitch pine"></li>
+</ul>
+<figcaption>Three things on the Beehive trail.</figcaption>
+</figure>
+<div class="inset inset--right inset--half">
+<figure class="inset__media"><img src="/media/sketch.jpg" alt="A hand-drawn contour sketch"><figcaption>Field sketch, 2025</figcaption></figure>
+<div class="inset__body">
+<p>Prose that sits beside the image. On a phone the image stacks above it.</p>
+<p>A second paragraph of the composition.</p>
+</div>
+</div>
+<figure class="pullquote" aria-hidden="true">
+<blockquote>
+<p>If the answer is uncertain, that’s the thing to fix first.</p>
+</blockquote>
+<figcaption>Make Retries Safe</figcaption>
+</figure>
+<aside class="fieldnote fieldnote--update" aria-label="Update">
+<p class="fieldnote__label">Update <time datetime="2026-12-14">2026-12-14</time></p>
+<p>This section was revised after a reader pointed out an error.</p>
+</aside>
+<figure class="code-figure">
+<figcaption class="code-figure__name">retry.ts</figcaption>
+<pre><code class="language-ts">export const maxAttempts = 3;
+</code></pre>
+</figure>
+<p>Inline math <span class="math math-inline"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">e^{i\pi} + 1 = 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.908em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8247em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">iπ</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span></span> and a display equation:</p>
+<div class="math math-display"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><msup><mi>x</mi><mn>2</mn></msup><mtext> </mtext><mi>d</mi><mi>x</mi><mo>=</mo><mfrac><mn>1</mn><mn>3</mn></mfrac></mrow><annotation encoding="application/x-tex">\int_0^1 x^2 \, dx = \frac{1}{3}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.476em;vertical-align:-0.9119em;"></span><span class="mop"><span class="mop op-symbol large-op" style="margin-right:0.4445em;position:relative;top:-0.0011em;">∫</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.564em;"><span style="top:-1.7881em;margin-left:-0.4445em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span><span style="top:-3.8129em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9119em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0074em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">3</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<figure class="chart chart--column">
+<figcaption><span class="chart__title">On-call pages per month</span> Pages dropped once retries became safe.</figcaption>
+<svg class="chart__svg" viewBox="0 0 640 360" role="img" aria-labelledby="chart-1-t chart-1-d" preserveAspectRatio="xMidYMid meet"><title id="chart-1-t">On-call pages per month</title><desc id="chart-1-d">Column chart of pages by month: 4 points, from 6 to 41 pages. The data table follows.</desc><line class="chart__grid" x1="52" x2="624" y1="316" y2="316"/><text class="chart__tick" x="44" y="320" text-anchor="end">0</text><line class="chart__grid" x1="52" x2="624" y1="256" y2="256"/><text class="chart__tick" x="44" y="260" text-anchor="end">10</text><line class="chart__grid" x1="52" x2="624" y1="196" y2="196"/><text class="chart__tick" x="44" y="200" text-anchor="end">20</text><line class="chart__grid" x1="52" x2="624" y1="136" y2="136"/><text class="chart__tick" x="44" y="140" text-anchor="end">30</text><line class="chart__grid" x1="52" x2="624" y1="76" y2="76"/><text class="chart__tick" x="44" y="80" text-anchor="end">40</text><line class="chart__grid" x1="52" x2="624" y1="16" y2="16"/><text class="chart__tick" x="44" y="20" text-anchor="end">50</text><rect class="chart__s1" x="72" y="70" width="103" height="246"><title>Jan, pages: 41 pages</title></rect><text class="chart__label" x="123.5" y="334" text-anchor="middle">Jan</text><rect class="chart__s1" x="215" y="94" width="103" height="222"><title>Feb, pages: 37 pages</title></rect><text class="chart__label" x="266.5" y="334" text-anchor="middle">Feb</text><rect class="chart__s1" x="358" y="244" width="103" height="72"><title>Mar, pages: 12 pages</title></rect><text class="chart__label" x="409.5" y="334" text-anchor="middle">Mar</text><rect class="chart__s1" x="501" y="280" width="103" height="36"><title>Apr, pages: 6 pages</title></rect><text class="chart__label" x="552.5" y="334" text-anchor="middle">Apr</text><line class="chart__axis" x1="52" x2="624" y1="316" y2="316"/></svg>
+<details class="chart__data">
+<summary>Data</summary>
+<table>
+<thead>
+<tr>
+<th>month</th>
+<th>pages</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jan</td>
+<td>41</td>
+</tr>
+<tr>
+<td>Feb</td>
+<td>37</td>
+</tr>
+<tr>
+<td>Mar</td>
+<td>12</td>
+</tr>
+<tr>
+<td>Apr</td>
+<td>6</td>
+</tr>
+</tbody>
+</table>
+</details>
+</figure>
+<figure class="terrain-embed terrain-embed--wide layout--wide" data-study="mount-desert-island-01">
+<img src="/terrain/mount-desert-island-01/static.svg" alt="Contour study mount-desert-island-01" loading="lazy">
+<figcaption>Mount Desert Island from the north</figcaption>
+</figure>
+<aside class="ref-card ref-card--project" aria-label="Project"><a class="ref-card__link" href="/projects/rep-rat"><span class="ref-card__kind">Project</span><span class="ref-card__title">Rep Rat</span><span class="ref-card__desc">d</span></a></aside>
+<aside class="ref-card ref-card--article" aria-label="Note"><a class="ref-card__link" href="/notes/make-retries-safe"><span class="ref-card__kind">Note</span><span class="ref-card__title">Read: Make Retries Safe</span></a></aside>

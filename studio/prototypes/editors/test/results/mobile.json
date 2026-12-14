@@ -1,0 +1,77 @@
+[
+  {
+    "name": "no horizontal overflow (rich)",
+    "ok": true
+  },
+  {
+    "name": "slash menu opens on '/'",
+    "ok": true
+  },
+  {
+    "name": "slash menu fits the viewport width",
+    "ok": true,
+    "detail": "21+256 of 412"
+  },
+  {
+    "name": "slash menu items are >= 44px tall",
+    "ok": true,
+    "detail": "48px"
+  },
+  {
+    "name": "typing filters the menu",
+    "ok": true,
+    "detail": "1 items"
+  },
+  {
+    "name": "tapping an option inserts the block",
+    "ok": true
+  },
+  {
+    "name": "node-view buttons >= 32px tall (WCAG 2.5.8 needs 24px)",
+    "ok": true,
+    "detail": "32px"
+  },
+  {
+    "name": "source mode shows the textarea",
+    "ok": true
+  },
+  {
+    "name": "no horizontal overflow (source)",
+    "ok": true
+  },
+  {
+    "name": "highlight overlay wraps exactly like the textarea",
+    "ok": true
+  },
+  {
+    "name": "source edit appears in rich mode",
+    "ok": true
+  },
+  {
+    "name": "no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rendered components: no horizontal overflow (mobile)",
+    "ok": true,
+    "detail": "412 vs 412"
+  },
+  {
+    "name": "compare stacks on phones",
+    "ok": true
+  },
+  {
+    "name": "inset image stacks above its prose on phones",
+    "ok": true
+  },
+  {
+    "name": "rendered components: no horizontal overflow (desktop)",
+    "ok": true,
+    "detail": "1400 vs 1400"
+  },
+  {
+    "name": "wide figure breaks out of the measure on desktop",
+    "ok": true
+  }
+]

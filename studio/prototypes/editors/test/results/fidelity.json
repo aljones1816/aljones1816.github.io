@@ -1,0 +1,662 @@
+[
+  {
+    "file": "notes/ai-makes-implementation-cheap.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/ai-makes-implementation-cheap.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/ai-makes-implementation-cheap.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/architecture-follows-ownership.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/architecture-follows-ownership.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/architecture-follows-ownership.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/long-running-etl-servers.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/long-running-etl-servers.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/long-running-etl-servers.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/make-retries-safe.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/make-retries-safe.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/make-retries-safe.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/typography-specimen.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "notes/typography-specimen.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": false,
+    "idempotent": true,
+    "changedLines": 4,
+    "sample": [
+      {
+        "a": "This page exists only in `astro dev` and SHOW_DRAFTS builds, to check how each Markdown feature looks in a note. It is a reference, not writing.",
+        "b": "This page exists only in `astro dev` and SHOW\\_DRAFTS builds, to check how each Markdown feature looks in a note. It is a reference, not writing."
+      },
+      {
+        "a": "A sentence with a footnote.[^1] Inline code looks like `retry_policy.max_attempts`.",
+        "b": "A sentence with a footnote.\\[^1\\] Inline code looks like `retry_policy.max_attempts`."
+      },
+      {
+        "a": "[^1]: Footnotes collect at the end of the note.",
+        "b": "\\[^1\\]: Footnotes collect at the end of the note."
+      },
+      {
+        "a": "| Column | Another | Number |\n|---|---|---|\n| Alpha | Text | 12 |\n| Beta | More text | 340 |",
+        "b": "\n| Column | Another   | Number |\n| ------ | --------- | ------ |\n| Alpha  | Text      | 12     |\n| Beta   | More text | 340    |\n"
+      }
+    ]
+  },
+  {
+    "file": "notes/typography-specimen.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 2,
+    "sample": [
+      {
+        "a": "| Column | Another | Number |\n|---|---|---|\n| Alpha | Text | 12 |\n| Beta | More text | 340 |",
+        "b": "| Column | Another   | Number |\n| ------ | --------- | ------ |\n| Alpha  | Text      | 12     |\n| Beta   | More text | 340    |"
+      },
+      {
+        "a": "---",
+        "b": "***"
+      }
+    ]
+  },
+  {
+    "file": "pages/about.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/about.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 2,
+    "sample": [
+      {
+        "a": "[Draft: the story of the move from earth science to data engineering, in your own words.]",
+        "b": "\\[Draft: the story of the move from earth science to data engineering, in your own words.\\]"
+      },
+      {
+        "a": "[Draft: anything else you want people to know, or a favourite place from each region.]",
+        "b": "\\[Draft: anything else you want people to know, or a favourite place from each region.\\]"
+      }
+    ]
+  },
+  {
+    "file": "pages/about.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 3,
+    "sample": [
+      {
+        "a": "[Draft: the story of the move from earth science to data engineering, in your own words.]",
+        "b": "\\[Draft: the story of the move from earth science to data engineering, in your own words.]"
+      },
+      {
+        "a": "[Draft: anything else you want people to know, or a favourite place from each region.]",
+        "b": "\\[Draft: anything else you want people to know, or a favourite place from each region.]"
+      },
+      {
+        "a": "You can reach me by email at [me@alanjones.dev](mailto:me@alanjones.dev). I'm also on [GitHub](https://github.com/aljones1816) and [LinkedIn](https://www.linked",
+        "b": "You can reach me by email at <me@alanjones.dev>. I'm also on [GitHub](https://github.com/aljones1816) and [LinkedIn](https://www.linkedin.com/in/almjones/)."
+      }
+    ]
+  },
+  {
+    "file": "pages/colophon.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/colophon.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": false,
+    "idempotent": true,
+    "changedLines": 2,
+    "sample": [
+      {
+        "a": "| Swatch | Name | Hex | Use |\n|---|---|---|---|\n| <span class=\"swatch\" style=\"background:#F1EFE6\"></span> | Limestone | `#F1EFE6` | Page background |\n| <span cl",
+        "b": "\n| Swatch | Name           | Hex       | Use                          |\n| ------ | -------------- | --------- | ---------------------------- |\n|        | Limest"
+      },
+      {
+        "a": "| Study | Source tiles | Drawn at | Contours |\n|---|---|---|---|\n| 01 Lake Travis, Texas Hill Country | `n31w098`, `n31w099` | 36 m | every 10 m |\n| 02 Santa Yn",
+        "b": "\n| Study                                   | Source tiles         | Drawn at | Contours   |\n| --------------------------------------- | -------------------- | -"
+      }
+    ]
+  },
+  {
+    "file": "pages/colophon.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 2,
+    "sample": [
+      {
+        "a": "| Swatch | Name | Hex | Use |\n|---|---|---|---|\n| <span class=\"swatch\" style=\"background:#F1EFE6\"></span> | Limestone | `#F1EFE6` | Page background |\n| <span cl",
+        "b": "| Swatch                                                  | Name           | Hex       | Use                          |\n| --------------------------------------"
+      },
+      {
+        "a": "| Study | Source tiles | Drawn at | Contours |\n|---|---|---|---|\n| 01 Lake Travis, Texas Hill Country | `n31w098`, `n31w099` | 36 m | every 10 m |\n| 02 Santa Yn",
+        "b": "| Study                                   | Source tiles         | Drawn at | Contours   |\n| --------------------------------------- | -------------------- | --"
+      }
+    ]
+  },
+  {
+    "file": "pages/home.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/home.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/home.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/notes.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/notes.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/notes.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/now.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/now.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 1,
+    "sample": [
+      {
+        "a": "[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]",
+        "b": "\\[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.\\]"
+      }
+    ]
+  },
+  {
+    "file": "pages/now.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 1,
+    "sample": [
+      {
+        "a": "[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]",
+        "b": "\\[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]"
+      }
+    ]
+  },
+  {
+    "file": "pages/projects.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/projects.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/projects.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/workbench.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/workbench.md",
+    "editor": "tiptap",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "pages/workbench.md",
+    "editor": "milkdown",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "corpus/directives.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "corpus/directives.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": false,
+    "idempotent": true,
+    "changedLines": 4,
+    "sample": [
+      {
+        "a": "Inline math $$e^{i\\pi} + 1 = 0$$ and a display equation:",
+        "b": "Inline math $$e^{i\\\\pi} + 1 = 0$$ and a display equation:"
+      },
+      {
+        "a": "\\int_0^1 x^2 \\, dx = \\frac{1}{3}",
+        "b": "\\\\int\\_0^1 x^2 , dx = \\\\frac{1}{3}"
+      },
+      {
+        "a": "",
+        "b": ""
+      },
+      {
+        "a": "| --- | --- |\n| Jan | 41 |\n| Feb | 37 |\n| Mar | 12 |\n| Apr | 6 |",
+        "b": "| ----- | ----- |\n| Jan   | 41    |\n| Feb   | 37    |\n| Mar   | 12    |\n| Apr   | 6     |\n"
+      }
+    ]
+  },
+  {
+    "file": "corpus/directives.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": false,
+    "idempotent": true,
+    "changedLines": 12,
+    "sample": [
+      {
+        "a": ":::figure{layout=wide credit=\"Alan Jones\"}",
+        "b": ":::figure{layout=\"wide\" credit=\"Alan Jones\"}"
+      },
+      {
+        "a": ":::figure{layout=full}",
+        "b": ":::figure{layout=\"full\"}"
+      },
+      {
+        "a": ":::gallery{columns=3}",
+        "b": ":::gallery{columns=\"3\"}"
+      },
+      {
+        "a": ":::inset{side=right size=half}",
+        "b": ":::inset{side=\"right\" size=\"half\"}"
+      },
+      {
+        "a": ":::fieldnote[Update]{kind=update date=2026-12-14}",
+        "b": ":::fieldnote[Update]{kind=\"update\" date=\"2026-12-14\"}"
+      },
+      {
+        "a": "```ts title=\"retry.ts\"",
+        "b": "```ts"
+      }
+    ]
+  },
+  {
+    "file": "corpus/edge-cases.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "corpus/edge-cases.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": false,
+    "idempotent": true,
+    "changedLines": 14,
+    "sample": [
+      {
+        "a": "1) parenthesis delimiter\n2) second",
+        "b": "1. parenthesis delimiter\n2. second"
+      },
+      {
+        "a": "* star bullets\n* stay star bullets",
+        "b": "- star bullets\n- stay star bullets"
+      },
+      {
+        "a": "",
+        "b": ""
+      },
+      {
+        "a": "and with a backslash\\",
+        "b": "and with a backslash  "
+      },
+      {
+        "a": "Escaped characters: \\*not emphasis\\*, \\_not\\_, \\# not a heading, 1\\. not a list,\n\\[not a link\\], a literal backslash \\\\ and a pipe \\| in text. Time 12:30, ratio",
+        "b": "Escaped characters: \\*not emphasis\\*, \\_not\\_, # not a heading, 1. not a list,\n\\[not a link\\], a literal backslash \\\\ and a pipe | in text. Time 12:30, ratio 3:"
+      },
+      {
+        "a": "Entities: &copy; &mdash; &#x2014; &amp; &lt;tag&gt;.",
+        "b": "Entities: &amp;copy; &amp;mdash; — &amp; &lt;tag&gt;."
+      }
+    ]
+  },
+  {
+    "file": "corpus/edge-cases.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 5,
+    "sample": [
+      {
+        "a": "Hard breaks with two spaces  ",
+        "b": "Hard breaks with two spaces\\"
+      },
+      {
+        "a": "Escaped characters: \\*not emphasis\\*, \\_not\\_, \\# not a heading, 1\\. not a list,\n\\[not a link\\], a literal backslash \\\\ and a pipe \\| in text. Time 12:30, ratio",
+        "b": "Escaped characters: \\*not emphasis\\*, \\_not\\_, # not a heading, 1. not a list,\n\\[not a link], a literal backslash \\ and a pipe | in text. Time 12:30, ratio 3:2,"
+      },
+      {
+        "a": "Entities: &copy; &mdash; &#x2014; &amp; &lt;tag&gt;.",
+        "b": "Entities: © — — & \\<tag>."
+      },
+      {
+        "a": ":::unknown-widget{foo=bar}",
+        "b": ":::unknown-widget{foo=\"bar\"}"
+      },
+      {
+        "a": "::mystery-embed[label]{id=42}",
+        "b": "::mystery-embed[label]{#42}"
+      }
+    ]
+  },
+  {
+    "file": "corpus/gfm.md",
+    "editor": "prosemirror",
+    "byteIdentical": true,
+    "semanticEqual": true,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 0,
+    "sample": []
+  },
+  {
+    "file": "corpus/gfm.md",
+    "editor": "tiptap",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": false,
+    "idempotent": true,
+    "changedLines": 9,
+    "sample": [
+      {
+        "a": "Setext heading\n--------------",
+        "b": "## Setext heading"
+      },
+      {
+        "a": "a [link](https://example.com \"Example\"), a [reference link][ref], an autolink\n<https://alanjones.dev>, and a bare URL www.example.com/path plus https://example.",
+        "b": "a [link](https://example.com \"Example\"), a [reference link](https://example.com/ref \"Reference\"), an autolink\n[https://alanjones.dev](https://alanjones.dev), an"
+      },
+      {
+        "a": "[ref]: https://example.com/ref \"Reference\"\n",
+        "b": ""
+      },
+      {
+        "a": "",
+        "b": ""
+      },
+      {
+        "a": "| Left | Centre | Right |\n| :--- | :----: | ----: |\n| a    |   b    |     c |",
+        "b": "\n| Left | Centre | Right   |\n| :---- | :------: | -------: |\n| a    | b      | c       |"
+      },
+      {
+        "a": "",
+        "b": ""
+      }
+    ]
+  },
+  {
+    "file": "corpus/gfm.md",
+    "editor": "milkdown",
+    "byteIdentical": false,
+    "semanticEqual": false,
+    "renderEqual": true,
+    "idempotent": true,
+    "changedLines": 5,
+    "sample": [
+      {
+        "a": "Setext heading\n--------------",
+        "b": "## Setext heading"
+      },
+      {
+        "a": "a [link](https://example.com \"Example\"), a [reference link][ref], an autolink\n<https://alanjones.dev>, and a bare URL www.example.com/path plus https://example.",
+        "b": "a [link](https://example.com \"Example\"), a [reference link](https://example.com/ref \"Reference\"), an autolink\n<https://alanjones.dev>, and a bare URL [www.examp"
+      },
+      {
+        "a": "[ref]: https://example.com/ref \"Reference\"\n",
+        "b": ""
+      },
+      {
+        "a": "| Left | Centre | Right |\n| :--- | :----: | ----: |\n| a    |   b    |     c |\n| `x`  | **y**  | [z](/z) |",
+        "b": "| Left | Centre |   Right |\n| :--- | :----: | ------: |\n| a    |    b   |       c |\n| `x`  |  **y** | [z](/z) |"
+      },
+      {
+        "a": "---",
+        "b": "***"
+      }
+    ]
+  }
+]

@@ -1,0 +1,39 @@
+:root { --ink: #22261f; --paper: #f1efe6; --rule: #c9c4b3; --accent: #9c4a1a; --measure: 53ch; font-family: Georgia, "Iowan Old Style", serif; color: var(--ink); background: var(--paper); }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--rule); font: 14px system-ui, sans-serif; position: sticky; top: 0; background: var(--paper); z-index: 5; }
+.bar button, .bar select { font: inherit; min-height: 44px; }
+.panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32rem); gap: 0; }
+@media (max-width: 900px) { .panes { grid-template-columns: 1fr; } .pane--out { display: none; } }
+.pane { padding: 1rem; min-width: 0; position: relative; }
+.pane--out pre { white-space: pre-wrap; font: 12px/1.45 ui-monospace, monospace; margin: 0; }
+.prose { max-width: var(--measure); margin: 0 auto; font-size: 1.125rem; line-height: 1.6; outline: none; }
+.prose img { max-width: 100%; height: auto; }
+.prose pre { overflow-x: auto; background: #e7e3d6; padding: .75rem; font-size: .85em; }
+.ProseMirror { white-space: pre-wrap; word-wrap: break-word; }
+.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.pm-directive { border: 1px solid var(--rule); border-left: 3px solid var(--accent); margin: 1.5rem 0; padding: .25rem .75rem .5rem; }
+.pm-directive--unknown { border-left-color: #888; background: repeating-linear-gradient(-45deg, transparent 0 8px, #0000000a 8px 16px); }
+.pm-directive__bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font: 13px system-ui, sans-serif; padding: .25rem 0; user-select: none; }
+.pm-directive__bar button { min-height: 32px; min-width: 44px; border: 1px solid var(--rule); background: none; border-radius: 4px; }
+.pm-directive__bar button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.pm-directive__bar input { font: inherit; min-height: 32px; }
+.pm-directive__name { font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.pm-directive--pullquote .pm-directive__content { font-size: 1.4em; font-style: italic; }
+.pm-leaf { border: 1px dashed var(--rule); padding: .5rem .75rem; margin: 1.5rem 0; font: 14px system-ui, sans-serif; display: grid; gap: .25rem; }
+.pm-leaf img { max-height: 8rem; }
+.slash-menu { position: absolute; z-index: 10; background: #fff; border: 1px solid var(--rule); box-shadow: 0 4px 16px #0002; max-height: 18rem; overflow: auto; min-width: 16rem; font: 14px system-ui, sans-serif; }
+.slash-menu__item { display: grid; padding: .5rem .75rem; cursor: pointer; min-height: 44px; }
+.slash-menu__item[aria-selected="true"] { background: #f1efe6; }
+.slash-menu__item span { color: #666; font-size: 12px; }
+/* textarea + overlay source editor: both layers must lay text out identically */
+.src-editor { position: relative; max-width: 80ch; margin: 0 auto; overflow: hidden; height: calc(100vh - 7rem); }
+.src-editor__overlay, .src-editor__input { font: 15px/1.55 ui-monospace, "SF Mono", Menlo, monospace; padding: 1rem; margin: 0; border: 0; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; letter-spacing: 0; }
+.src-editor__overlay { position: absolute; top: 0; left: 0; pointer-events: none; color: var(--ink); }
+.src-editor__input { position: relative; display: block; width: 100%; height: 100%; resize: none; background: transparent; color: transparent; caret-color: var(--ink); outline: none; overflow-y: auto; }
+.src-editor__input::selection { background: #9c4a1a40; color: transparent; }
+.src-line { min-height: 1.55em; }
+.hl-heading { font-weight: 700; } .hl-mark { color: var(--accent); } .hl-directive, .hl-fence { color: #2f5d62; font-weight: 600; }
+.hl-code, .hl-codeline, .hl-math { color: #5a4a8a; } .hl-link, .hl-image { color: #1d5b8a; } .hl-em { font-style: italic; } .hl-strong { font-weight: 700; }
+.hl-strike { text-decoration: line-through; } .hl-html, .hl-def { color: #777; } .hl-quote { color: #555; } .hl-hr, .hl-table, .hl-fnref { color: #2f5d62; }
+.cm-editor { max-width: 80ch; margin: 0 auto; height: calc(100vh - 7rem); font-size: 15px; }

@@ -1,0 +1,143 @@
+/*
+  Survey Studio components: proposed addition to src/styles/global.css (Phase B).
+  Uses only the site's existing tokens. Mobile first: every multi-column component is a single
+  column below 600px; wide and full layouts break out of the 53ch measure only where there is room.
+*/
+
+/* ---- Layout breakouts (figure, compare, gallery, chart, terrain) ---- */
+.prose .layout--wide {
+  width: min(100vw - 2 * var(--page-margin), 52rem);
+  margin-inline: calc(50% - min(50vw - var(--page-margin), 26rem));
+}
+.prose .layout--full {
+  width: calc(100vw - 2 * var(--page-margin));
+  max-width: var(--page-max);
+  margin-inline: calc(50% - min(50vw - var(--page-margin), var(--page-max) / 2));
+}
+.prose figure img,
+.prose figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+.prose .credit {
+  margin-left: 0.5em;
+  color: var(--color-muted);
+}
+.prose .credit::before {
+  content: "Photo: ";
+}
+
+/* ---- Compare: two images side by side, stacked on phones ---- */
+.prose .compare__pair {
+  display: grid;
+  gap: var(--gutter);
+}
+@media (min-width: 600px) {
+  .prose .compare__pair { grid-template-columns: 1fr 1fr; }
+}
+.prose .compare__item { margin: 0; }
+.prose .compare__label {
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+/* ---- Gallery ---- */
+.prose .gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.prose .gallery__grid li { margin: 0; }
+.prose .gallery__grid img { aspect-ratio: 1; object-fit: cover; }
+@media (min-width: 600px) {
+  .prose .gallery--cols-3 .gallery__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .prose .gallery--cols-4 .gallery__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ---- Inset: image beside prose; stacks (image first) on phones ---- */
+.prose .inset { display: flow-root; margin-block: 1.8em; }
+.prose .inset__media { margin: 0 0 var(--space-4); }
+@media (min-width: 600px) {
+  .prose .inset__media { width: 33%; }
+  .prose .inset--half .inset__media { width: 50%; }
+  .prose .inset--left .inset__media { float: left; margin: 0.3em var(--gutter) var(--space-2) 0; }
+  .prose .inset--right .inset__media { float: right; margin: 0.3em 0 var(--space-2) var(--gutter); }
+}
+.prose .inset__body > :first-child { margin-top: 0; }
+
+/* ---- Pull quote: reuses the existing .prose blockquote treatment ---- */
+.prose .pullquote { margin-block: 2em; }
+.prose .pullquote blockquote { margin: 0; }
+.prose .pullquote figcaption { padding-left: 1.4em; }
+.prose .pullquote figcaption::before { content: "— "; }
+
+/* ---- Field note: a ruled aside within the measure ---- */
+.prose .fieldnote {
+  margin-block: 1.8em;
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border-left: 2px solid var(--color-lichen);
+  font-size: 0.9375em;
+}
+.prose .fieldnote--update { border-left-color: var(--color-oxide); }
+.prose .fieldnote__label {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--step-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.prose .fieldnote > :last-child { margin-bottom: 0; }
+
+/* ---- Code with a filename ---- */
+.prose .code-figure pre { margin-top: 0; }
+.prose .code-figure__name { margin: 0 0 0; padding: var(--space-2) var(--space-5); border-top: var(--hairline); background: var(--color-terrain); }
+
+/* ---- Chart: static SVG, data table behind a disclosure ---- */
+.prose .chart__title { display: block; font-family: var(--font-sans); font-size: var(--step-ui); font-weight: 600; color: var(--color-ink); }
+.prose .chart > figcaption { margin: 0 0 var(--space-3); }
+.prose .chart__svg { overflow: visible; font-family: var(--font-mono); font-size: 11px; }
+.prose .chart__grid { stroke: var(--color-fog); }
+.prose .chart__axis { stroke: var(--color-rule); }
+.prose .chart__tick, .prose .chart__label { fill: var(--color-muted); }
+.prose .chart__s1 { fill: var(--color-ink); stroke: var(--color-ink); }
+.prose .chart__s2 { fill: var(--color-oxide); stroke: var(--color-oxide); }
+.prose .chart__s3 { fill: var(--color-lichen); stroke: var(--color-lichen); }
+.prose .chart__s4 { fill: #7a4a1f; stroke: #7a4a1f; }
+.prose .chart__s5 { fill: #2f5560; stroke: #2f5560; }
+.prose .chart__s6 { fill: var(--color-muted); stroke: var(--color-muted); }
+.prose .chart__line { fill: none; stroke-width: 2; }
+.prose .chart__area { fill-opacity: 0.18; stroke: none; }
+.prose .chart__data { margin-top: var(--space-3); font-size: var(--step-small); }
+.prose .chart__data summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--step-mono); text-transform: uppercase; letter-spacing: var(--tracking-label); }
+.prose .chart__data table { margin-block: var(--space-2); }
+
+/* ---- Terrain embed ---- */
+.prose .terrain-embed img { background: var(--color-terrain); }
+
+/* ---- Reference cards (project / article) ---- */
+.prose .ref-card { margin-block: 1.8em; }
+.prose .ref-card__link {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-top: var(--rule-strong);
+  border-bottom: var(--hairline);
+  text-decoration: none;
+  color: var(--color-ink);
+}
+.prose .ref-card__link:hover .ref-card__title { color: var(--color-oxide-deep); }
+.prose .ref-card__kind { font-family: var(--font-mono); font-size: var(--step-mono); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--color-muted); }
+.prose .ref-card__title { font-family: var(--font-sans); font-size: var(--step-listing); font-weight: 600; line-height: 1.2; transition: color var(--dur-hover) var(--ease); }
+.prose .ref-card__desc { color: var(--color-body); font-size: 0.9375em; }
+
+/* ---- Math ---- */
+.prose .math-display { display: block; overflow-x: auto; overflow-y: hidden; margin-block: 1.6em; }
+
+/* ---- Unknown directive (only ever rendered in preview/draft builds: validation blocks publishing) ---- */
+.prose .directive-unsupported { outline: 1px dashed var(--color-oxide); outline-offset: 4px; }

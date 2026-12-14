@@ -1,0 +1,12 @@
+{
+  "name": "survey-studio",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "prototypes/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present"
+  }
+}
