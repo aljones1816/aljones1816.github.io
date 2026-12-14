@@ -1,11 +1,11 @@
 /**
- * The studio's API contract. Phase B ships an in-memory/localStorage fake (fake.ts); Phase C
- * replaces it with the Worker API (D1/R2) behind the same interface.
+ * The studio's API contract. Two implementations: the Worker client (http.ts, Phase C: D1 via
+ * studio/worker) and an in-memory/localStorage fake (fake.ts) for tests and design demos.
  *
  * A document's `source` is the whole Markdown file (frontmatter + body), the canonical artifact
  * described in studio/docs/FORMAT.md. Everything else is derived from it or is server metadata.
  */
-import type { Diagnostic } from "@survey-studio/render";
+import type { Diagnostic, Resolvers } from "@survey-studio/render";
 
 export type Collection = "notes" | "projects" | "workbench" | "pages";
 
@@ -33,16 +33,24 @@ export interface StudioDocument extends DocSummary {
   version: number;
   /** The source of the currently public revision, or null if never published. */
   publishedSource: string | null;
+  /** The client save id that produced `version`, if any (lets crash recovery recognise its own save). */
+  headSaveId?: string | null;
 }
 
 export interface SaveRequest {
   source: string;
   /** Version the client's edits are based on. A mismatch is a conflict, never a silent overwrite. */
   baseVersion: number;
-  /** Ask the server to keep this save as a named revision checkpoint. */
+  /** Ask the server to keep this save as a revision checkpoint (never coalesced or pruned). */
   checkpoint?: RevisionReason;
+  /** Optional checkpoint name ("Save version…"). */
+  name?: string;
   /** Rename the file (and so the public URL). */
   slug?: string;
+  /** Client-generated id for this save: a retry with the same id is answered, never applied twice. */
+  saveId?: string;
+  /** The editor tab writing (autosaves from one tab are coalesced; different tabs never are). */
+  clientId?: string;
 }
 
 export interface SaveResult {
@@ -51,17 +59,21 @@ export interface SaveResult {
   status: DocStatus;
 }
 
-export type RevisionReason = "created" | "autosave" | "published" | "restored" | "mode-switch" | "imported";
+export type RevisionReason = "created" | "autosave" | "checkpoint" | "published" | "restored" | "mode-switch" | "imported";
 
-export interface Revision {
+/** A revision as listed: no source (lists stay small); fetch one with getRevision. */
+export interface RevisionMeta {
   id: string;
   docId: string;
   version: number;
   createdAt: string;
   reason: RevisionReason;
-  /** Optional human note, e.g. "Restored from 14 Dec, 09:12". */
+  /** Checkpoint name or note, e.g. "Restored from version 12". */
   note?: string;
   words: number;
+}
+
+export interface Revision extends RevisionMeta {
   source: string;
 }
 
@@ -112,10 +124,25 @@ export interface PublishResult {
   publishedAt: string;
 }
 
+export interface ServerCopy {
+  version: number;
+  savedAt: string;
+  source: string;
+  /** The save id that produced this version, when the server knows it. */
+  saveId?: string | null;
+}
+
 export class ConflictError extends Error {
-  constructor(public current: { version: number; savedAt: string; source: string }) {
+  constructor(public current: ServerCopy) {
     super("The document changed elsewhere since this copy was loaded.");
     this.name = "ConflictError";
+  }
+}
+/** The session is missing or expired (401). Local edits are kept; sign in again. */
+export class AuthError extends Error {
+  constructor(message = "Your studio session has expired. Sign in again; your changes are kept on this device.") {
+    super(message);
+    this.name = "AuthError";
   }
 }
 export class OfflineError extends Error {
@@ -125,9 +152,13 @@ export class OfflineError extends Error {
   }
 }
 export class SaveError extends Error {
-  constructor(message = "The server did not accept the save.") {
+  /** HTTP status when there was one. 4xx (except 408/429) means the request was definitely not applied. */
+  constructor(message = "The server did not accept the save.", public status?: number) {
     super(message);
     this.name = "SaveError";
+  }
+  get definitive(): boolean {
+    return this.status !== undefined && this.status >= 400 && this.status < 500 && this.status !== 408 && this.status !== 429;
   }
 }
 export class NotFoundError extends Error {
@@ -142,8 +173,17 @@ export interface StudioApi {
   getDocument(id: string): Promise<StudioDocument>;
   createDocument(collection: Collection): Promise<StudioDocument>;
   saveDraft(id: string, req: SaveRequest): Promise<SaveResult>;
-  listRevisions(id: string): Promise<Revision[]>;
+  listRevisions(id: string): Promise<RevisionMeta[]>;
+  getRevision(id: string, revisionId: string): Promise<Revision>;
   restoreRevision(id: string, revisionId: string, baseVersion: number): Promise<StudioDocument>;
   publishPlan(id: string): Promise<PublishPlan>;
   publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult>;
+}
+
+/** What the views use: the API plus synchronous resolvers for previews and validation. */
+export interface StudioClient extends StudioApi {
+  readonly kind: "http" | "fake";
+  resolvers(): Resolvers;
+  /** Where a full backup can be downloaded, if the backend offers one. */
+  exportUrl?(format: "json" | "markdown"): string;
 }

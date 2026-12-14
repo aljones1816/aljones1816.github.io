@@ -82,3 +82,11 @@
 .hist__delta { font-size: var(--t-mono-sm); padding-top: 2px; }
 .hist__delta.is-up { color: var(--ok); }
 .hist__delta.is-down { color: var(--error); }
+.hist__dot--checkpoint { background: var(--canvas); border-color: var(--text-strong); border-width: 2px; }
+.hist__dot--imported { background: var(--text-muted); border-color: var(--text-muted); }
+
+/* Save version (named checkpoint) */
+.savever { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--rule); }
+.savever__row { display: flex; gap: var(--space-2); }
+.savever__row .input { flex: 1 1 auto; min-width: 0; }
+.savever .field__hint:empty { display: none; }

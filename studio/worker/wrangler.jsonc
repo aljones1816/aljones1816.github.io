@@ -1,0 +1,28 @@
+// Survey Studio API Worker. Local development only until Phase F (see docs/INFRA_RESEARCH.md).
+// No account id is stored here; `wrangler dev --local` needs none.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "survey-studio",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Never expose the studio on *.workers.dev or on preview URLs: both would bypass the
+  // Access application on the studio hostname. Set explicitly (omitting keeps old settings).
+  "workers_dev": false,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "studio",
+      // Placeholder. Phase F: `wrangler d1 create studio` and paste the real id (with approval).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Phase F: set to the Access team domain and application AUD tag.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+  // STUDIO_DEV_AUTH_BYPASS is deliberately NOT a var here: it lives only in .dev.vars (gitignored)
+  // and only takes effect for requests to localhost. See src/auth.ts.
+}

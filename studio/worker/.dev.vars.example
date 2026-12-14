@@ -1,0 +1,4 @@
+# Copy to .dev.vars (gitignored) for local development.
+# Lets requests to http://localhost / 127.0.0.1 through without Cloudflare Access.
+# Has no effect on any other hostname, and is never deployed (it is not in wrangler.jsonc).
+STUDIO_DEV_AUTH_BYPASS=1

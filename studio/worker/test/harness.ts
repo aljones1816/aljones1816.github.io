@@ -1,0 +1,57 @@
+/**
+ * Test harness: the Worker's real handler running in Node against a real local D1 (workerd's
+ * SQLite, via wrangler's getPlatformProxy), with migrations applied to a fresh in-memory database.
+ */
+import { getPlatformProxy } from "wrangler";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { handle, type Env, type HandleOptions } from "../src/index.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+export async function migrations(db: D1Database) {
+  const dir = path.join(ROOT, "migrations");
+  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    const sql = fs.readFileSync(path.join(dir, f), "utf8");
+    // Strip comments, split on statement ends (the migrations contain no string literals with ';').
+    const stmts = sql.replace(/--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean);
+    await db.batch(stmts.map((s) => db.prepare(s)));
+  }
+}
+
+export interface Harness {
+  db: D1Database;
+  env: Env;
+  clock: { now: number };
+  call: (method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<{ status: number; body: any; res: Response }>;
+  reset: () => Promise<void>;
+  dispose: () => Promise<void>;
+}
+
+export async function harness(opts: HandleOptions = {}): Promise<Harness> {
+  const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath: path.join(ROOT, "wrangler.jsonc"), persist: false });
+  const db = proxy.env.DB;
+  const env: Env = { DB: db, STUDIO_DEV_AUTH_BYPASS: "1" };
+  const clock = { now: Date.parse("2026-12-14T12:00:00.000Z") };
+  const reset = async () => {
+    const { results } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{ name: string }>();
+    for (const r of results) await db.prepare(`DROP TABLE IF EXISTS "${r.name}"`).run();
+    await migrations(db);
+  };
+  await reset();
+  const call: Harness["call"] = async (method, p, body, headers = {}) => {
+    const init: RequestInit = { method, headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers } };
+    if (body !== undefined) init.body = typeof body === "string" ? body : JSON.stringify(body);
+    const res = await handle(new Request(`http://localhost:8787${p}`, init), env, { now: () => clock.now, ...opts });
+    const text = await res.clone().text();
+    let parsed: unknown = text;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      /* not JSON */
+    }
+    return { status: res.status, body: parsed, res };
+  };
+  return { db, env, clock, call, reset, dispose: () => proxy.dispose() };
+}

@@ -76,7 +76,30 @@ export function settingsView(_m: unknown, ctx: Ctx): View {
       ].map(([v, l]) => h("button", { type: "button", class: "seg__opt", role: "radio", "aria-checked": String(p.textSize === v), on: { click: (e: Event) => (setPrefs({ textSize: v as number }), (e.currentTarget as HTMLElement).parentElement!.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b === e.currentTarget)))) } }, l as string)),
     ),
   );
-  const reset = h("button", { class: "btn btn--danger btn--sm", type: "button", on: { click: () => (ctx.api.reset(), void ctx.router.navigate("/writing")) } }, "Reset sample library");
+  const api = ctx.api;
+  const fake = api.kind === "fake" ? (api as typeof api & { reset(): void }) : null;
+  const data =
+    fake
+      ? h(
+          "fieldset",
+          { class: "set-group" },
+          h("legend", { class: "field__label" }, "Sample data"),
+          h("p", { class: "field__hint" }, "This studio runs on a local stand-in for the server, seeded from the site's content. Resetting discards edits made here."),
+          h("button", { class: "btn btn--danger btn--sm", type: "button", on: { click: () => (fake.reset(), void ctx.router.navigate("/writing")) } }, "Reset sample library"),
+        )
+      : h(
+          "fieldset",
+          { class: "set-group" },
+          h("legend", { class: "field__label" }, "Backups"),
+          h("p", { class: "field__hint" }, "Download everything: every document's working draft and public copy. The JSON file can include the full revision history."),
+          h(
+            "p",
+            { class: "set-actions" },
+            h("a", { class: "btn btn--sm", href: api.exportUrl?.("markdown") ?? "#", download: "" }, "Markdown archive (.tar)"),
+            " ",
+            h("a", { class: "btn btn--sm", href: `${api.exportUrl?.("json") ?? "#"}&revisions=1`, download: "" }, "Everything, with history (.json)"),
+          ),
+        );
   return {
     title: "Settings",
     el: page(
@@ -89,7 +112,7 @@ export function settingsView(_m: unknown, ctx: Ctx): View {
         group,
         size,
         h("fieldset", { class: "set-group" }, h("legend", { class: "field__label" }, "Focus and source"), toggle("focusDim", "Dim surrounding paragraphs in focus mode", "Only the paragraph you are writing stays at full strength."), toggle("lineNumbers", "Line numbers in source mode", "Shown in a quiet gutter.")),
-        h("fieldset", { class: "set-group" }, h("legend", { class: "field__label" }, "Sample data"), h("p", { class: "field__hint" }, "Phase B runs on a local stand-in for the server, seeded from the site's content. Resetting discards edits made here."), reset),
+        data,
       ),
     ),
   };

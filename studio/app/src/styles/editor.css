@@ -210,3 +210,8 @@
   .canvas__kicker { margin-bottom: var(--space-4); }
   .ed:has(.fmt--dock:not([hidden])) .ed-scroll { padding-bottom: 64px; }
 }
+
+/* Read-only: another tab edits this document, or a recovery decision is pending. */
+.ed.is-readonly .canvas { opacity: 0.86; }
+.ed.is-readonly .pm, .ed.is-readonly .src-editor__input, .ed.is-readonly .canvas__title, .ed.is-readonly .canvas__deck { cursor: default; caret-color: transparent; }
+.ed-notice-slot + .ed-banner-slot:not(:empty) { border-top: 1px solid var(--rule); }

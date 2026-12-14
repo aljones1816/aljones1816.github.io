@@ -3,15 +3,14 @@
  * what changes, then an explicit confirmation; progress, success and failure are reported
  * exactly. A failure states that the public site is unchanged.
  */
-import type { FakeApi } from "../api/fake.ts";
-import type { PublishCheck, PublishPlan, PublishStep, StudioDocument } from "../api/types.ts";
+import type { PublishCheck, PublishPlan, PublishStep, StudioClient, StudioDocument } from "../api/types.ts";
 import { COLLECTIONS } from "../lib/collections.ts";
 import { h, clear } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
 import { plural } from "../lib/text.ts";
 
 export interface PublishHost {
-  api: FakeApi;
+  api: StudioClient;
   doc: () => StudioDocument;
   /** Make sure the latest text is saved before planning. Resolves false if it could not be. */
   ensureSaved: () => Promise<boolean>;

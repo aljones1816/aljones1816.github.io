@@ -43,7 +43,8 @@ export default defineConfig({
     },
   },
   plugins: [terrainPlates()],
-  server: { port: 4175, strictPort: true, fs: { allow: [SITE] } },
-  preview: { port: 4176, strictPort: true },
+  // /api goes to the Worker (`npm run dev -w @survey-studio/worker`, wrangler dev on 8787).
+  server: { port: 4175, strictPort: true, fs: { allow: [SITE] }, proxy: { "/api": { target: `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}`, changeOrigin: true } } },
+  preview: { port: 4176, strictPort: true, proxy: { "/api": { target: `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}`, changeOrigin: true } } },
   build: { target: "es2022", sourcemap: false, chunkSizeWarningLimit: 900 },
 });

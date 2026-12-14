@@ -25,3 +25,9 @@ npm-debug.log*
 terrain/candidates/thumbs/
 terrain/candidates/production/
 studio/prototypes/editors/test/results/*.png
+
+# Survey Studio local Worker state: local D1 holds drafts and must never be committed
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

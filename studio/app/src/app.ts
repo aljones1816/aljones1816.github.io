@@ -3,8 +3,8 @@
  * and an optional destroy(); the router's leave guards let the editor flush before navigating.
  */
 import { Router, type Match, type RouteDef } from "./router.ts";
-import type { FakeApi } from "./api/fake.ts";
-import type { DocSummary } from "./api/types.ts";
+import type { DocSummary, StudioClient } from "./api/types.ts";
+import type { LocalStore } from "./lib/journal.ts";
 import { h, clear } from "./lib/dom.ts";
 import { icon, monogram } from "./lib/icons.ts";
 import { prefs, setPrefs } from "./lib/prefs.ts";
@@ -35,9 +35,13 @@ export interface View {
 }
 
 export interface Ctx {
-  api: FakeApi;
+  api: StudioClient;
   router: Router<RouteName>;
   app: App;
+  /** The local journal and document cache (IndexedDB). */
+  store: LocalStore;
+  /** This tab's id: multi-tab ownership and per-tab autosave coalescing. */
+  tabId: string;
 }
 
 type ViewFactory = (m: Match<RouteName>, ctx: Ctx) => View | Promise<View>;
@@ -53,7 +57,12 @@ export class App {
   private backdrop: HTMLElement;
   private seq = 0;
 
-  constructor(mount: HTMLElement, public api: FakeApi) {
+  constructor(
+    mount: HTMLElement,
+    public api: StudioClient,
+    public store: LocalStore,
+    public tabId: string,
+  ) {
     this.recent = h("ol", { class: "side__recent", role: "list" });
     this.sidebar = this.buildSidebar();
     this.main = h("main", { id: "main", class: "main", tabindex: "-1" });
@@ -130,7 +139,12 @@ export class App {
   }
 
   async refreshSidebar() {
-    const all = await this.api.listDocuments();
+    let all: DocSummary[];
+    try {
+      all = await this.api.listDocuments();
+    } catch {
+      return; // offline or server down: keep the last counts
+    }
     const counts: Record<string, number> = { all: all.length, draft: 0, published: 0 };
     for (const d of all) {
       counts[d.collection] = (counts[d.collection] ?? 0) + 1;
@@ -201,7 +215,7 @@ export class App {
     const old = this.view;
     let next: View;
     try {
-      next = f ? await f(m!, { api: this.api, router: this.router, app: this }) : notFound();
+      next = f ? await f(m!, { api: this.api, router: this.router, app: this, store: this.store, tabId: this.tabId }) : notFound();
     } catch (e) {
       next = notFound((e as Error).message);
     }

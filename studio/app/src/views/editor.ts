@@ -6,13 +6,15 @@
 import { TextSelection } from "prosemirror-state";
 import type { Match } from "../router.ts";
 import type { Ctx, RouteName, View } from "../app.ts";
-import type { PublishCheck, Revision, StudioDocument } from "../api/types.ts";
+import { AuthError, OfflineError, SaveError, type PublishCheck, type RevisionMeta, type StudioDocument } from "../api/types.ts";
 import { DocumentEditor, type Mode } from "../editor/modes.ts";
 import { COLLECTIONS, validateFields, type YamlValue } from "../lib/collections.ts";
 import { h, clear } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
 import { onPrefs, prefs, setPrefs } from "../lib/prefs.ts";
 import { SaveController, type SaveState } from "../lib/save.ts";
+import { decideRecovery, type RecoveryDecision } from "../lib/recovery.ts";
+import { TabLock } from "../lib/tabs.ts";
 import { formatDate, formatTime, plural, readingMinutes, relative, wordCount } from "../lib/text.ts";
 import { diffLines } from "../lib/diff.ts";
 import { splitFrontmatter } from "@survey-studio/render";
@@ -51,18 +53,51 @@ export function saveIndicator(s: SaveState, onClick?: () => void) {
   return h("button", { class: `save save--${l.tone}`, type: "button", title: l.detail, "data-state": s.kind, on: { click: () => onClick?.() } }, mark, h("span", { class: "save__text" }, l.text), h("span", { class: "visually-hidden" }, `. ${l.detail}`));
 }
 
+/** Errors after which the document can still be opened from this device's cached copy. */
+const transient = (e: unknown) => e instanceof OfflineError || e instanceof AuthError || (e instanceof SaveError && !e.definitive);
+
+type Notice =
+  | { kind: "recovery"; decision: Extract<RecoveryDecision, { kind: "restore" | "conflict" }> }
+  | { kind: "tab-readonly" }
+  | { kind: "tab-lost" }
+  | { kind: "tab-released" }
+  | { kind: "taking-over" };
+
 export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
-  const { api, router, app } = ctx;
-  let doc: StudioDocument = await api.getDocument(m.params.id);
+  const { api, router, app, store, tabId } = ctx;
+  // Ask other tabs while the document loads (one editing tab per document; see lib/tabs.ts).
+  const lock = new TabLock(m.params.id, tabId, {
+    onTakeRequested: () => stepDown(),
+    onLost: () => setNotice({ kind: "tab-lost" }),
+    onReleased: () => setNotice({ kind: "tab-released" }),
+  });
+  const role = lock.acquire();
+  let doc: StudioDocument;
+  let openedFromCache: number | null = null;
+  try {
+    doc = await api.getDocument(m.params.id);
+    void store.putDoc(doc).catch(() => undefined);
+  } catch (e) {
+    const cached = transient(e) ? await store.getDoc(m.params.id).catch(() => undefined) : undefined;
+    if (!cached) {
+      lock.destroy();
+      if (e instanceof OfflineError) throw new Error("The studio is offline, and this document has not been opened on this device before.");
+      throw e;
+    }
+    doc = cached.doc;
+    openedFromCache = cached.cachedAt;
+  }
   const def = COLLECTIONS[doc.collection];
   let mode: ViewMode = m.params.mode === "source" ? "source" : m.params.mode === "preview" ? "preview" : "rich";
   if (m.params.mode && !["source", "preview"].includes(m.params.mode)) throw new Error(`Unknown mode “${m.params.mode}”.`);
   let slug = doc.slug;
   let focus = false;
+  const listOrNothing = (c: "projects" | "notes") => (openedFromCache ? Promise.resolve([]) : api.listDocuments({ collection: c }).catch(() => []));
+  const [projects, notes] = await Promise.all([listOrNothing("projects"), listOrNothing("notes")]);
   const catalog = {
     terrain: TERRAIN.map((t) => ({ id: t.id, title: t.caption })),
-    projects: (await api.listDocuments({ collection: "projects" })).map((d) => ({ id: d.slug, title: d.title })),
-    articles: (await api.listDocuments({ collection: "notes" })).filter((d) => d.status !== "draft").map((d) => ({ id: d.slug, title: d.title })),
+    projects: projects.map((d) => ({ id: d.slug, title: d.title })),
+    articles: notes.filter((d) => d.status !== "draft").map((d) => ({ id: d.slug, title: d.title })),
   };
 
   // ---------------- canvas ----------------
@@ -96,7 +131,9 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     onEdit: () => edited(),
   });
 
-  const autosize = (t: HTMLTextAreaElement) => {
+  const autosize = (t: HTMLTextAreaElement, tries = 0): void => {
+    // Not in the document yet (the view is still loading): measure once it is attached.
+    if (!t.isConnected) return void (tries < 120 && requestAnimationFrame(() => autosize(t, tries + 1)));
     t.style.height = "auto";
     t.style.height = `${t.scrollHeight}px`;
   };
@@ -108,11 +145,13 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     requestAnimationFrame(() => (autosize(title), autosize(deck)));
   };
   title.addEventListener("input", () => {
+    if (readOnly) return;
     title.value = title.value.replace(/\n/g, " ");
     autosize(title);
     editor.setField("title", title.value);
   });
   deck.addEventListener("input", () => {
+    if (readOnly) return;
     deck.value = deck.value.replace(/\n/g, " ");
     autosize(deck);
     editor.setField("description", deck.value);
@@ -133,8 +172,11 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   // ---------------- save ----------------
   const saveSlot = h("div", { class: "save-slot", role: "status", "aria-live": "polite", "aria-atomic": "true" });
   const banner = h("div", { class: "ed-banner-slot" });
+  const noticeSlot = h("div", { class: "ed-banner-slot ed-notice-slot" });
   const save = new SaveController({
     api,
+    store,
+    clientId: tabId,
     docId: doc.id,
     version: doc.version,
     savedAt: doc.updatedAt,
@@ -142,16 +184,135 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     extra: () => (slug !== doc.slug ? { slug } : {}),
     onState: (s) => renderSave(s),
     onSaved: (r) => {
-      doc = { ...doc, version: r.version, updatedAt: r.savedAt, status: r.status as StudioDocument["status"], slug, source: editor.value };
+      doc = { ...doc, version: r.version, updatedAt: r.savedAt, status: r.status as StudioDocument["status"], slug, source: r.source };
+      void store.putDoc(doc).catch(() => undefined);
+      if (openedFromCache) {
+        openedFromCache = null; // the studio answered: this is the server's copy again
+        renderNotice();
+      }
       renderKicker();
       renderPublishBtn();
     },
   });
   (window as unknown as { __save?: SaveController }).__save = save;
 
+  // ---------------- read-only, recovery and other tabs ----------------
+  let readOnly = false;
+  let notice: Notice | null = null;
+  let loading = false;
+  /** Put text in the editor without it counting as an edit. */
+  function loadText(src: string) {
+    loading = true;
+    try {
+      editor.load(src);
+    } finally {
+      loading = false;
+    }
+    syncHead();
+    renderCounts();
+  }
+  function setReadOnly(on: boolean) {
+    readOnly = on;
+    editor.setEditable(!on);
+    title.readOnly = deck.readOnly = on;
+    root.classList.toggle("is-readonly", on);
+    if (on) save.pause();
+    else save.resume();
+    renderPublishBtn();
+  }
+  function setNotice(n: Notice | null) {
+    notice = n;
+    if (n) setReadOnly(true);
+    renderNotice();
+  }
+  async function checkRecovery() {
+    const entry = await store.get(doc.id).catch(() => undefined);
+    const d = decideRecovery(entry, { version: doc.version, source: doc.source, headSaveId: doc.headSaveId });
+    if (d.kind === "discard") void store.clearIfSaved(doc.id, d.entry.source).catch(() => undefined);
+    if (d.kind === "restore" || d.kind === "conflict") setNotice({ kind: "recovery", decision: d });
+  }
+  function applyRecovery(d: Extract<RecoveryDecision, { kind: "restore" | "conflict" }>) {
+    closeRevision();
+    loadText(d.entry.source);
+    setNotice(null);
+    setReadOnly(false);
+    // On top of the server's current version; a conflict copy is kept as a named revision so the
+    // server's text, saved in between, stays in history right below it.
+    if (d.kind === "restore") save.recovered(doc.version);
+    else save.recovered(doc.version, "checkpoint", "Recovered from this device");
+  }
+  async function discardRecovery(d: Extract<RecoveryDecision, { kind: "restore" | "conflict" }>) {
+    if (!confirm("Discard the unsaved changes found on this device? They cannot be recovered afterwards.")) return;
+    await store.clearIfSaved(doc.id, d.entry.source).catch(() => undefined);
+    closeRevision();
+    setNotice(null);
+    setReadOnly(false);
+  }
+  /** Another tab is taking over: save what we have, then become read-only. */
+  async function stepDown() {
+    await Promise.race([save.save(), new Promise((r) => setTimeout(r, 3000))]);
+    await save.settled();
+    setReadOnly(true);
+  }
+  async function takeOver() {
+    setNotice({ kind: "taking-over" });
+    await lock.takeOver();
+    try {
+      doc = await api.getDocument(doc.id);
+      void store.putDoc(doc).catch(() => undefined);
+    } catch (e) {
+      if (!transient(e)) throw e;
+      doc = (await store.getDoc(doc.id).catch(() => undefined))?.doc ?? doc;
+    }
+    slug = doc.slug;
+    loadText(doc.source);
+    save.adopt(doc.version, editor.value, doc.updatedAt);
+    setNotice(null);
+    setReadOnly(false);
+    renderKicker();
+    renderPublishBtn();
+    await checkRecovery();
+  }
+  function renderNotice() {
+    clear(noticeSlot);
+    const n = notice;
+    if (n?.kind === "recovery") {
+      const e = n.decision.entry;
+      const when = `${formatDate(new Date(e.updatedAt).toISOString())}, ${formatTime(new Date(e.updatedAt).toISOString())}`;
+      const compare = h("button", { class: "btn btn--sm", type: "button", on: { click: () => showCompare(doc.source, e.source, "recovery") } }, "Compare");
+      const discard = h("button", { class: "btn btn--sm", type: "button", on: { click: () => void discardRecovery(n.decision) } }, "Discard");
+      noticeSlot.append(
+        n.decision.kind === "restore"
+          ? bannerEl("warn", "restore", "Unsaved changes were found on this device.", `They are from ${when} and never reached the studio. Restore them to keep writing where you left off.`, [compare, discard, h("button", { class: "btn btn--sm btn--primary", type: "button", "data-recovery": "restore", on: { click: () => applyRecovery(n.decision) } }, "Restore")], "recovery")
+          : bannerEl(
+              "error",
+              "conflict",
+              "This device has changes to an older version.",
+              `They are from ${when}, written on version ${e.baseVersion}; the studio has version ${doc.version}, saved ${relative(doc.updatedAt)}. Keeping them saves them on top, and the studio's version stays in history.`,
+              [compare, discard, h("button", { class: "btn btn--sm btn--primary", type: "button", "data-recovery": "keep", on: { click: () => applyRecovery(n.decision) } }, "Keep this device's copy")],
+              "recovery",
+            ),
+      );
+    } else if (n?.kind === "tab-readonly" || n?.kind === "tab-lost" || n?.kind === "tab-released") {
+      const text =
+        n.kind === "tab-readonly"
+          ? ["This document is open in another tab.", "To keep both copies from overwriting each other, this tab is read-only. Take over to edit here; the other tab saves and steps aside."]
+          : n.kind === "tab-lost"
+            ? ["Editing moved to another tab.", "Your changes here were saved first. This tab is now read-only."]
+            : ["The other tab closed this document.", "You can edit it here now."];
+      noticeSlot.append(bannerEl("warn", "inspector", text[0], text[1], [h("button", { class: "btn btn--sm btn--primary", type: "button", "data-takeover": "", on: { click: () => void takeOver() } }, n.kind === "tab-released" ? "Edit here" : "Take over")], "tabs"));
+    } else if (n?.kind === "taking-over") {
+      noticeSlot.append(bannerEl("warn", "inspector", "Taking over…", "Waiting for the other tab to save.", [], "tabs"));
+    }
+    if (openedFromCache !== null && n?.kind !== "tab-readonly") {
+      noticeSlot.prepend(bannerEl("warn", "cloudOff", "The studio cannot be reached.", `This is the copy kept on this device, from ${relative(new Date(openedFromCache).toISOString())}. You can keep writing: changes stay here and are saved as soon as the studio is back.`, [], "cached"));
+    }
+    scroller.classList.toggle("has-banner", !!banner.firstChild || !!noticeSlot.firstChild);
+  }
+
   function renderSave(s: SaveState) {
     clear(saveSlot);
-    saveSlot.append(saveIndicator(s, () => (s.kind === "failed" ? void save.save() : undefined)));
+    saveSlot.append(saveIndicator(s, () => (s.kind === "failed" || s.kind === "offline" ? void save.save() : undefined)));
     clear(banner);
     if (s.kind === "offline")
       banner.append(
@@ -168,26 +329,24 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
           "This document changed somewhere else.",
           `Another tab or device saved version ${s.theirs.version} at ${formatTime(s.theirs.savedAt)}, after this copy was opened. Your edits here are not saved yet.`,
           [
-            h("button", { class: "btn btn--sm", type: "button", on: { click: () => showCompare(s.theirs.source) } }, "Compare"),
+            h("button", { class: "btn btn--sm", type: "button", on: { click: () => showCompare(s.theirs.source, editor.value, "conflict") } }, "Compare"),
             h("button", { class: "btn btn--sm", type: "button", on: { click: () => resolveConflict("theirs") } }, "Use the other version"),
             h("button", { class: "btn btn--sm btn--primary", type: "button", on: { click: () => resolveConflict("mine") } }, "Keep mine"),
           ],
         ),
       );
-    scroller.classList.toggle("has-banner", !!banner.firstChild);
+    scroller.classList.toggle("has-banner", !!banner.firstChild || !!noticeSlot.firstChild);
   }
 
   function resolveConflict(choice: "mine" | "theirs") {
-    const theirs = save.resolve(choice);
-    if (theirs !== null) {
-      editor.load(theirs);
-      syncHead();
-    }
+    if (choice === "theirs" && !confirm("Use the other version? Your edits in this tab will be discarded; the other version is already saved.")) return;
+    save.resolve(choice, (theirs) => loadText(theirs));
     closeRevision();
   }
 
   let pendingRefresh: ReturnType<typeof setTimeout> | undefined;
   function edited() {
+    if (loading) return;
     save.edited();
     clearTimeout(pendingRefresh);
     pendingRefresh = setTimeout(() => {
@@ -225,7 +384,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   function renderPublishBtn() {
     clear(btnPublish);
     btnPublish.append(h("span", { html: icon("publish") }), doc.publishedSource === null ? "Publish" : "Update");
-    btnPublish.disabled = doc.status === "published" && slug === doc.slug;
+    btnPublish.disabled = readOnly || (doc.status === "published" && slug === doc.slug);
     btnPublish.title = btnPublish.disabled ? "The public copy is up to date" : doc.publishedSource === null ? "Review and publish" : "Review and publish your changes";
   }
   function renderKicker() {
@@ -273,12 +432,14 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     fmErrors: () => editor.frontmatterErrors,
     slug: () => slug,
     setSlug: (s) => {
+      if (readOnly) return;
       slug = s;
       renderKicker();
       renderPublishBtn();
       edited();
     },
     setField: (k: string, v: YamlValue | undefined) => {
+      if (readOnly) return;
       editor.setField(k, v);
       if (k === "date") renderKicker();
     },
@@ -297,10 +458,15 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       v.focus();
     },
     loadRevisions: async () => {
-      await save.save();
+      if (!readOnly) await save.save();
       return api.listRevisions(doc.id);
     },
-    viewRevision: (r, all) => (r ? showRevision(r, all) : closeRevision()),
+    viewRevision: (r, all) => (r ? void showRevision(r, all) : closeRevision()),
+    saveVersion: async (name) => {
+      if (readOnly) return false;
+      return save.save("checkpoint", name || undefined);
+    },
+    canSaveVersion: () => !readOnly,
     openSource: () => void router.navigate(`/doc/${doc.id}/source${location.search}`),
     close: () => togglePanel(null),
     onTab: (t) => {
@@ -347,7 +513,18 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     sourceHost.hidden = true;
     canvas.classList.add("is-reviewing");
   }
-  function showRevision(r: Revision, all: Revision[]) {
+  let revSeq = 0;
+  async function showRevision(meta: RevisionMeta, all: RevisionMeta[]) {
+    const seq = ++revSeq;
+    let r;
+    try {
+      r = await api.getRevision(doc.id, meta.id);
+    } catch (e) {
+      clear(revHost);
+      revHost.append(h("p", { class: "revview__same mono" }, `This version could not be loaded: ${(e as Error).message}`));
+      return;
+    }
+    if (seq !== revSeq) return;
     const isCurrent = all[0]?.id === r.id;
     const bar = h(
       "div",
@@ -357,35 +534,42 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
         "div",
         { class: "revview__actions" },
         h("button", { class: "btn btn--quiet btn--sm", type: "button", on: { click: () => (inspector.clearRevision(), closeRevision()) } }, "Back to writing"),
-        isCurrent ? null : h("button", { class: "btn btn--sm btn--primary", type: "button", on: { click: () => void restore(r) } }, h("span", { html: icon("restore", "icon icon--sm") }), "Restore this version"),
+        isCurrent || readOnly ? null : h("button", { class: "btn btn--sm btn--primary", type: "button", "data-restore": r.id, on: { click: () => void restore(r) } }, h("span", { html: icon("restore", "icon icon--sm") }), "Restore this version"),
       ),
     );
     diffView(r.source, editor.value, bar);
   }
-  function showCompare(theirs: string) {
+  function showCompare(theirs: string, mine: string, why: "conflict" | "recovery") {
+    const words = why === "conflict" ? ["Conflict", "The other version compared with yours", "only in the other version", "only in yours"] : ["Recovery", "The studio's copy compared with this device's", "only in the studio's copy", "only on this device"];
     const bar = h(
       "div",
       { class: "revview__bar" },
-      h("div", null, h("p", { class: "mono-label" }, "Conflict"), h("p", { class: "revview__title" }, "The other version compared with yours"), h("p", { class: "revview__key mono" }, h("span", { class: "revview__swatch revview__swatch--del" }), "only in the other version  ", h("span", { class: "revview__swatch revview__swatch--add" }), "only in yours")),
-      h("div", { class: "revview__actions" }, h("button", { class: "btn btn--quiet btn--sm", type: "button", on: { click: () => closeRevision() } }, "Back to writing")),
+      h("div", null, h("p", { class: "mono-label" }, words[0]), h("p", { class: "revview__title" }, words[1]), h("p", { class: "revview__key mono" }, h("span", { class: "revview__swatch revview__swatch--del" }), `${words[2]}  `, h("span", { class: "revview__swatch revview__swatch--add" }), words[3])),
+      h("div", { class: "revview__actions" }, h("button", { class: "btn btn--quiet btn--sm", type: "button", on: { click: () => closeRevision() } }, why === "conflict" ? "Back to writing" : "Close")),
     );
-    diffView(theirs, editor.value, bar);
+    diffView(theirs, mine, bar);
   }
   function closeRevision() {
     revHost.hidden = true;
     canvas.classList.remove("is-reviewing");
     applyMode();
   }
-  async function restore(r: Revision) {
-    if (!(await save.save())) return;
-    const next = await api.restoreRevision(doc.id, r.id, save.version);
+  async function restore(r: RevisionMeta) {
+    if (readOnly || !(await save.save())) return;
+    let next: StudioDocument;
+    try {
+      next = await api.restoreRevision(doc.id, r.id, save.version);
+    } catch (e) {
+      renderSave({ kind: "failed", message: `Restoring failed: ${(e as Error).message}`, retryAt: null });
+      return;
+    }
     doc = next;
-    editor.load(next.source);
-    save.version = next.version;
-    syncHead();
+    slug = next.slug;
+    void store.putDoc(next).catch(() => undefined);
+    loadText(next.source);
+    save.adopt(next.version, editor.value, next.updatedAt);
     renderKicker();
     renderPublishBtn();
-    renderSave({ kind: "saved", at: next.updatedAt });
     inspector.clearRevision();
     closeRevision();
     void inspector.renderHistory();
@@ -436,7 +620,8 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       fix: (c) => fix(c),
       onPublished: async () => {
         doc = await api.getDocument(doc.id);
-        save.version = doc.version;
+        void store.putDoc(doc).catch(() => undefined);
+        if (doc.source === save.lastSaved) save.version = doc.version;
         renderKicker();
         renderPublishBtn();
         void app.refreshSidebar();
@@ -499,11 +684,12 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     if (to && to.params.id === doc.id) return true;
     if (!save.hasUnsaved) return true;
     if (await save.save()) return true;
-    return confirm("Your latest changes are not saved yet. Leave this document anyway?");
+    await save.settled();
+    return confirm("Your latest changes have not reached the studio yet. They are kept on this device and will be offered when you open this document again. Leave anyway?");
   });
 
   // ---------------- assemble ----------------
-  const root = h("div", { class: "ed", "data-collection": doc.collection }, pageHeading, head, banner, h("div", { class: "ed-body" }, h("div", { class: "ed-main" }, scroller, previewHost), inspector.el), foot);
+  const root = h("div", { class: "ed", "data-collection": doc.collection }, pageHeading, head, noticeSlot, banner, h("div", { class: "ed-body" }, h("div", { class: "ed-main" }, scroller, previewHost), inspector.el), foot);
   inspector.el.hidden = true;
   syncHead();
   renderKicker();
@@ -511,11 +697,22 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   renderCounts();
   renderSave(save.state);
   applyMode();
+  // Who edits this document, and is there unsaved text from an earlier session on this device?
+  if ((await role) === "readonly") setNotice({ kind: "tab-readonly" });
+  else {
+    renderNotice();
+    // Honest status: a cached copy is not known to match the studio.
+    if (openedFromCache) {
+      clear(saveSlot);
+      saveSlot.append(saveIndicator({ kind: "offline" }, () => void save.save()));
+    }
+    await checkRecovery();
+  }
   const panel = m.query.get("panel") as InspectorTab | null;
   if (panel && ["details", "outline", "history"].includes(panel)) togglePanel(panel);
   requestAnimationFrame(() => {
     validateHead();
-    if (mode === "rich" && !panel && !doc.title) title.focus();
+    if (mode === "rich" && !panel && !doc.title && !readOnly) title.focus();
   });
 
   return {
@@ -534,8 +731,9 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       return true;
     },
     destroy() {
-      void save.save();
+      if (!readOnly) void save.save();
       save.destroy();
+      lock.destroy();
       offGuard();
       offPrefs();
       clearTimeout(pendingRefresh);
@@ -547,8 +745,8 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   };
 }
 
-function bannerEl(tone: string, ic: string, strong: string, text: string, actions: HTMLElement[]) {
-  return h("div", { class: `banner banner--${tone}`, role: tone === "error" ? "alert" : "status" }, h("span", { class: "banner__icon", html: icon(ic) }), h("p", { class: "banner__text" }, h("strong", null, strong), " ", text), actions.length ? h("div", { class: "banner__actions" }, ...actions) : null);
+function bannerEl(tone: string, ic: string, strong: string, text: string, actions: HTMLElement[], kind?: string) {
+  return h("div", { class: `banner banner--${tone}`, role: tone === "error" ? "alert" : "status", "data-banner": kind ?? null }, h("span", { class: "banner__icon", html: icon(ic) }), h("p", { class: "banner__text" }, h("strong", null, strong), " ", text), actions.length ? h("div", { class: "banner__actions" }, ...actions) : null);
 }
 
 export { relative };

@@ -4,11 +4,10 @@
  * versions, conflict detection on stale base versions, offline and failure modes, revision
  * checkpoints (not one per keystroke) and a staged publish. Phase C swaps in the Worker client.
  */
-import { parseDocument, splitFrontmatter, validate, type MdNode, type Resolvers } from "@survey-studio/render";
+import { parseDocument, splitFrontmatter, type Resolvers } from "@survey-studio/render";
 import { buildSeed, TERRAIN } from "./seed.ts";
-import { COLLECTIONS, validateFields } from "../lib/collections.ts";
-import { blockDelta, diffLines, hunks } from "../lib/diff.ts";
 import { wordCount } from "../lib/text.ts";
+import { publicUrl, publishChecks, publishPlan, statusOf } from "./plan.ts";
 import {
   ConflictError,
   NotFoundError,
@@ -20,14 +19,17 @@ import {
   type ListQuery,
   type PublishCheck,
   type PublishPlan,
+  type RevisionMeta,
   type PublishResult,
   type PublishStep,
   type Revision,
   type SaveRequest,
   type SaveResult,
-  type StudioApi,
+  type StudioClient,
   type StudioDocument,
 } from "./types.ts";
+
+export { publicUrl, statusOf };
 
 export interface FakeOptions {
   /** Persist here (default: localStorage when available). Pass null for memory only. */
@@ -56,7 +58,8 @@ interface State {
 /** Minimum gap between automatic revision checkpoints for one document. */
 export const CHECKPOINT_MS = 10 * 60_000;
 
-export class FakeApi implements StudioApi {
+export class FakeApi implements StudioClient {
+  readonly kind = "fake" as const;
   sim: Simulation = { offline: false, failNext: 0, conflictNext: false, publishFailAt: null };
   private state: State;
   private storage: FakeOptions["storage"];
@@ -105,10 +108,20 @@ export class FakeApi implements StudioApi {
     return { ...this.find(id) };
   }
 
-  async listRevisions(id: string): Promise<Revision[]> {
+  async listRevisions(id: string): Promise<RevisionMeta[]> {
     await this.wait(0.5);
     this.find(id);
-    return this.state.revisions.filter((r) => r.docId === id).sort((a, b) => b.version - a.version || b.createdAt.localeCompare(a.createdAt));
+    return this.state.revisions
+      .filter((r) => r.docId === id)
+      .sort((a, b) => b.version - a.version || b.createdAt.localeCompare(a.createdAt))
+      .map(({ source: _s, ...meta }) => meta);
+  }
+
+  async getRevision(id: string, revisionId: string): Promise<Revision> {
+    await this.wait(0.3);
+    const r = this.state.revisions.find((x) => x.docId === id && x.id === revisionId);
+    if (!r) throw new NotFoundError(revisionId);
+    return { ...r };
   }
 
   // ---------------- writes ----------------
@@ -144,17 +157,19 @@ export class FakeApi implements StudioApi {
       doc.updatedAt = new Date(this.now() - 20_000).toISOString();
       this.persist();
     }
-    if (req.baseVersion !== doc.version) throw new ConflictError({ version: doc.version, savedAt: doc.updatedAt, source: doc.source });
+    if (req.saveId && doc.headSaveId === req.saveId && req.source === doc.source) return { version: doc.version, savedAt: doc.updatedAt, status: doc.status };
+    if (req.baseVersion !== doc.version) throw new ConflictError({ version: doc.version, savedAt: doc.updatedAt, source: doc.source, saveId: doc.headSaveId });
     if (req.slug !== undefined && req.slug !== doc.slug) {
       if (this.state.docs.some((d) => d !== doc && d.collection === doc.collection && d.slug === req.slug)) throw new SaveError(`Slug "${req.slug}" is already used.`);
       doc.slug = req.slug;
     }
     doc.source = req.source;
     doc.version++;
+    doc.headSaveId = req.saveId ?? null;
     doc.updatedAt = new Date(this.now()).toISOString();
     derive(doc);
     const last = this.state.revisions.filter((r) => r.docId === id).sort((a, b) => b.version - a.version)[0];
-    if (req.checkpoint || !last || this.now() - new Date(last.createdAt).getTime() >= CHECKPOINT_MS) this.addRevision(doc, req.checkpoint ?? "autosave");
+    if (req.checkpoint || !last || this.now() - new Date(last.createdAt).getTime() >= CHECKPOINT_MS) this.addRevision(doc, req.checkpoint ?? "autosave", req.name);
     this.persist();
     return { version: doc.version, savedAt: doc.updatedAt, status: doc.status };
   }
@@ -192,54 +207,13 @@ export class FakeApi implements StudioApi {
   }
 
   checks(doc: Pick<StudioDocument, "source" | "collection" | "slug" | "id" | "publishedSource">): PublishCheck[] {
-    const parsed = parseDocument(doc.source);
-    const out: PublishCheck[] = [];
-    const taken = this.state.docs.some((d) => d.id !== doc.id && d.collection === doc.collection && d.slug === doc.slug);
-    for (const i of validateFields(doc.collection, parsed.data, { slug: doc.slug, slugTaken: taken })) out.push({ level: i.level, message: i.message, where: "frontmatter", field: i.field });
-    for (const d of validate(doc.source, this.resolvers())) {
-      const isFm = d.message.startsWith("Frontmatter");
-      out.push({ ...d, where: isFm ? "frontmatter" : "body" });
-    }
-    // Alt text everywhere, including bare images outside components.
-    const seen = new Set(out.map((c) => c.line));
-    walk(parsed.tree, (n) => {
-      if ((n.type === "image" || n.type === "imageReference") && !(n.alt ?? "").trim()) {
-        const line = n.pos ? n.pos[0] + 1 + parsed.bodyLineOffset : undefined;
-        if (!out.some((c) => /alt/i.test(c.message) && c.line === line) && !seen.has(line)) out.push({ level: "warning", message: `Image ${n.url ?? ""} has no alt text.`, where: "body", line });
-      }
-    });
-    if (!splitFrontmatter(doc.source).body.trim()) out.push({ level: "warning", message: "The body is empty.", where: "body" });
-    return out;
+    return publishChecks(doc, this.state.docs, this.resolvers());
   }
 
   async publishPlan(id: string): Promise<PublishPlan> {
     await this.wait(0.6);
     const doc = this.find(id);
-    const checks = this.checks(doc);
-    const before = doc.publishedSource ?? "";
-    const a = parseDocument(before);
-    const b = parseDocument(doc.source);
-    const keys = [...new Set([...Object.keys(a.data), ...Object.keys(b.data)])];
-    const fmt = (v: unknown) => (v === undefined ? null : typeof v === "string" ? v : JSON.stringify(v));
-    const fields = keys.filter((k) => fmt(a.data[k]) !== fmt(b.data[k])).map((k) => ({ key: k, before: fmt(a.data[k]), after: fmt(b.data[k]) }));
-    const delta = blockDelta(a.body, b.body);
-    const def = COLLECTIONS[doc.collection];
-    return {
-      checks,
-      blocking: checks.some((c) => c.level === "error"),
-      path: `${def.dir}/${doc.slug}.md`,
-      url: publicUrl(doc),
-      diff: {
-        firstPublish: doc.publishedSource === null,
-        blocksAdded: delta.added,
-        blocksRemoved: delta.removed,
-        blocksChanged: delta.changed,
-        wordsBefore: doc.publishedSource ? wordCount(before) : 0,
-        wordsAfter: wordCount(doc.source),
-        fields: doc.publishedSource ? fields : [],
-        hunks: hunks(diffLines(a.body.split("\n"), b.body.split("\n")), 1),
-      },
-    };
+    return publishPlan(doc, this.checks(doc));
   }
 
   async publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
@@ -272,9 +246,9 @@ export class FakeApi implements StudioApi {
     return d;
   }
 
-  private addRevision(doc: StudioDocument, reason: Revision["reason"]) {
+  private addRevision(doc: StudioDocument, reason: Revision["reason"], note?: string) {
     const n = this.state.revisions.length + 1;
-    this.state.revisions.push({ id: `rev_${n.toString(36)}_${this.now().toString(36)}`, docId: doc.id, version: doc.version, createdAt: new Date(this.now()).toISOString(), reason, words: doc.words, source: doc.source });
+    this.state.revisions.push({ id: `rev_${n.toString(36)}_${this.now().toString(36)}`, docId: doc.id, version: doc.version, createdAt: new Date(this.now()).toISOString(), reason, words: doc.words, source: doc.source, ...(note ? { note } : {}) });
   }
 
   private online() {
@@ -315,24 +289,9 @@ function derive(doc: StudioDocument) {
   doc.status = statusOf(doc);
 }
 
-/** Where a document appears on the public site. Workbench entries are anchors on one page. */
-export function publicUrl(d: Pick<StudioDocument, "collection" | "slug">): string {
-  const prefix = COLLECTIONS[d.collection].urlPrefix;
-  return `https://alanjones.dev${prefix}${d.slug}${prefix.endsWith("#") ? "" : "/"}`;
-}
-
-export function statusOf(d: Pick<StudioDocument, "source" | "publishedSource">): DocStatus {
-  return d.publishedSource === null ? "draft" : d.source === d.publishedSource ? "published" : "changed";
-}
-
 function summary(d: StudioDocument): DocSummary {
-  const { source: _s, version: _v, publishedSource: _p, ...rest } = d;
+  const { source: _s, version: _v, publishedSource: _p, headSaveId: _h, ...rest } = d;
   return rest;
-}
-
-function walk(n: MdNode, f: (n: MdNode) => void) {
-  f(n);
-  for (const c of n.children ?? []) walk(c, f);
 }
 
 function hash(s: string) {

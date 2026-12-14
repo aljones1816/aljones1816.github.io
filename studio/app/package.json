@@ -2,13 +2,15 @@
   "name": "@survey-studio/app",
   "private": true,
   "type": "module",
-  "description": "Survey Studio front end: vanilla TypeScript + ProseMirror core. Phase B visual foundation.",
+  "description": "Survey Studio front end: vanilla TypeScript + ProseMirror core, on the Worker API (studio/worker) or a local fake.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview --port 4176 --strictPort",
     "test": "vitest run",
-    "shots": "node scripts/shots.cjs"
+    "shots": "node scripts/shots.cjs",
+    "dev:http": "VITE_STUDIO_API=http vite",
+    "e2e:persistence": "node scripts/e2e-persistence.cjs"
   },
   "dependencies": {
     "@survey-studio/render": "*",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "axe-core": "^4.14.1",
+    "fake-indexeddb": "^6.2.9",
     "happy-dom": "^20.0.0",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

@@ -3,7 +3,7 @@
  * validation messages), Outline, and History. Closed by default while writing.
  */
 import type { Node as PMNode } from "prosemirror-model";
-import type { Collection, Revision, StudioDocument } from "../api/types.ts";
+import type { Collection, RevisionMeta, StudioDocument } from "../api/types.ts";
 import { COLLECTIONS, validateFields, type FieldDef, type FieldIssue, type YamlValue } from "../lib/collections.ts";
 import { h, clear, nextId } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
@@ -22,16 +22,20 @@ export interface InspectorHost {
   slugTaken: (s: string) => boolean;
   richDoc: () => PMNode | null;
   gotoHeading: (index: number) => void;
-  loadRevisions: () => Promise<Revision[]>;
-  viewRevision: (r: Revision | null, all: Revision[]) => void;
+  loadRevisions: () => Promise<RevisionMeta[]>;
+  viewRevision: (r: RevisionMeta | null, all: RevisionMeta[]) => void;
+  /** Keep the current text as a named revision ("Save version"). Resolves true once saved. */
+  saveVersion?: (name: string) => Promise<boolean>;
+  canSaveVersion?: () => boolean;
   openSource: () => void;
   close: () => void;
   onTab: (t: InspectorTab) => void;
 }
 
-const REASON: Record<Revision["reason"], string> = {
+const REASON: Record<RevisionMeta["reason"], string> = {
   created: "Created",
-  autosave: "Checkpoint",
+  autosave: "Autosave",
+  checkpoint: "Saved version",
   published: "Published",
   restored: "Restored",
   "mode-switch": "Before source edit",
@@ -284,10 +288,18 @@ export class Inspector {
     const p = this.panels.history;
     clear(p);
     p.append(h("p", { class: "insp__none mono" }, "Loading history…"));
-    const revs = await this.host.loadRevisions();
+    let revs: RevisionMeta[];
+    try {
+      revs = await this.host.loadRevisions();
+    } catch (e) {
+      clear(p);
+      p.append(h("p", { class: "insp__none" }, `History is not available right now: ${(e as Error).message}`), h("button", { class: "btn btn--sm", type: "button", on: { click: () => void this.renderHistory() } }, "Try again"));
+      return;
+    }
     clear(p);
-    p.append(h("p", { class: "insp__lede" }, "Checkpoints are kept every ten minutes of writing, before source edits, and at each publish. Restoring never deletes later history."));
-    const byDay = new Map<string, Revision[]>();
+    if (this.host.saveVersion) p.append(this.saveVersionForm());
+    p.append(h("p", { class: "insp__lede" }, "The studio keeps the last text of every ten minutes of writing, every saved version and every publish. Restoring adds a new version; it never deletes later history."));
+    const byDay = new Map<string, RevisionMeta[]>();
     for (const r of revs) {
       const k = new Date(r.createdAt).toDateString();
       byDay.set(k, [...(byDay.get(k) ?? []), r]);
@@ -317,7 +329,35 @@ export class Inspector {
     p.append(list);
   }
 
-  private select(r: Revision, all: Revision[]) {
+  private saveVersionForm() {
+    const id = nextId("savever");
+    const input = h("input", { class: "input input--sm", id, type: "text", maxlength: 120, placeholder: "Name (optional)", autocomplete: "off" });
+    const btn = h("button", { class: "btn btn--sm", type: "submit" }, "Save version");
+    const msg = h("p", { class: "field__hint", "aria-live": "polite" });
+    const form = h(
+      "form",
+      { class: "savever", on: { submit: (e: Event) => void submit(e) } },
+      h("label", { class: "field__label", for: id }, "Keep this version"),
+      h("div", { class: "savever__row" }, input, btn),
+      msg,
+    );
+    const submit = async (e: Event) => {
+      e.preventDefault();
+      if (this.host.canSaveVersion && !this.host.canSaveVersion()) return;
+      btn.disabled = true;
+      msg.textContent = "Saving…";
+      const ok = await this.host.saveVersion!(input.value.trim());
+      btn.disabled = false;
+      msg.textContent = ok ? "" : "Not saved yet. Your text is safe on this device; try again when the studio is reachable.";
+      if (ok) {
+        input.value = "";
+        void this.renderHistory();
+      }
+    };
+    return form;
+  }
+
+  private select(r: RevisionMeta, all: RevisionMeta[]) {
     this.selectedRev = this.selectedRev === r.id ? null : r.id;
     this.panels.history.querySelectorAll<HTMLButtonElement>("[data-rev]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rev === this.selectedRev)));
     this.host.viewRevision(this.selectedRev ? r : null, all);

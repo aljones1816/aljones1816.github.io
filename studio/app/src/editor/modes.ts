@@ -89,6 +89,12 @@ export class DocumentEditor {
     if (this.mode === "source") this.source.value = file;
   }
 
+  /** Read-only while another tab edits this document or a recovery decision is pending. */
+  setEditable(on: boolean) {
+    this.rich.view.setProps({ editable: () => on });
+    this.source.textarea.readOnly = !on;
+  }
+
   undo() {
     return this.mode === "rich" ? this.rich.undo() : this.source.undo();
   }

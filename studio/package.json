@@ -5,7 +5,8 @@
   "workspaces": [
     "packages/*",
     "prototypes/*",
-    "app"
+    "app",
+    "worker"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",

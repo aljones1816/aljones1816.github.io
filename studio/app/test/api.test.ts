@@ -101,7 +101,8 @@ describe("FakeApi", () => {
     const d = await api.getDocument(id);
     await api.saveDraft(id, { source: d.source + "\nchanged\n", baseVersion: d.version, checkpoint: "autosave" });
     const revs = await api.listRevisions(id);
-    const oldest = revs.at(-1)!;
+    const oldest = await api.getRevision(id, revs.at(-1)!.id);
+    expect("source" in revs[0]).toBe(false); // lists stay small; sources come one at a time
     const cur = await api.getDocument(id);
     const restored = await api.restoreRevision(id, oldest.id, cur.version);
     expect(restored.source).toBe(oldest.source);
