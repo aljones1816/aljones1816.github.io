@@ -27,6 +27,10 @@ const APP_PORT = 4175;
 const BASE = `http://localhost:${APP_PORT}`;
 const API = `http://127.0.0.1:${API_PORT}`;
 const ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
+// The dev auth bypass needs a per-run token (studio/worker/src/auth.ts). Vite's proxy adds it for
+// loopback clients; this script's own direct API calls send it themselves.
+const TOKEN = require("node:crypto").randomBytes(24).toString("hex");
+const TOKEN_HEADERS = { "X-Studio-Dev-Token": TOKEN };
 fs.mkdirSync(OUT, { recursive: true });
 
 const state = fs.mkdtempSync(path.join(os.tmpdir(), "studio-e2e-d1-"));
@@ -56,7 +60,7 @@ async function waitFor(url, ms = 60000) {
   const t = Date.now();
   while (Date.now() - t < ms) {
     try {
-      const r = await fetch(url);
+      const r = await fetch(url, { headers: TOKEN_HEADERS });
       if (r.status < 500) return;
     } catch {}
     await sleep(250);
@@ -64,11 +68,11 @@ async function waitFor(url, ms = 60000) {
   throw new Error(`timeout waiting for ${url}`);
 }
 async function startWorker() {
-  worker = start("wrangler", process.execPath, [path.join(NM, "wrangler/bin/wrangler.js"), "dev", "--local", "--ip", "127.0.0.1", "--port", String(API_PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--show-interactive-dev-session=false"], { cwd: WORKER, env: ENV });
+  worker = start("wrangler", process.execPath, [path.join(NM, "wrangler/bin/wrangler.js"), "dev", "--local", "--ip", "127.0.0.1", "--port", String(API_PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--var", `STUDIO_DEV_TOKEN:${TOKEN}`, "--show-interactive-dev-session=false"], { cwd: WORKER, env: ENV });
   await waitFor(`${API}/api/health`);
 }
 async function api(method, p, body) {
-  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json", ...TOKEN_HEADERS } : TOKEN_HEADERS, body: body ? JSON.stringify(body) : undefined });
   return r.json();
 }
 
@@ -118,8 +122,15 @@ async function typeAtEnd(page, text, delay = 25) {
 }
 const saveState = (page) => page.getAttribute(".save[data-state]", "data-state");
 async function waitState(page, s, ms = 20000) {
-  await page.waitForSelector(`.save[data-state="${s}"]`, { timeout: ms });
+  try {
+    await page.waitForSelector(`.save[data-state="${s}"]`, { timeout: ms });
+  } catch (e) {
+    const now = await page.getAttribute(".save[data-state]", "data-state").catch(() => "?");
+    const banners = await page.$$eval(".banner", (els) => els.map((el) => el.textContent.trim())).catch(() => []);
+    throw new Error(`waiting for "${s}": state is "${now}"; banners: ${JSON.stringify(banners)}`);
+  }
 }
+const isApi = (u) => new URL(u).pathname.startsWith("/api/");
 const bodyText = (page) => page.$eval(".ed .pm", (el) => el.textContent);
 async function shot(page, name) {
   await page.screenshot({ path: path.join(OUT, `${name}.png`) });
@@ -133,7 +144,7 @@ async function shot(page, name) {
   try {
     execFileSync(process.execPath, [path.join(WORKER, "scripts/seed.ts"), "--persist", state], { cwd: WORKER, env: ENV, stdio: "pipe" });
     await startWorker();
-    vite = start("vite", process.execPath, [path.join(NM, "vite/bin/vite.js"), "--port", String(APP_PORT), "--strictPort"], { cwd: APP, env: { ...ENV, VITE_STUDIO_API: "http", STUDIO_API_PORT: String(API_PORT) } });
+    vite = start("vite", process.execPath, [path.join(NM, "vite/bin/vite.js"), "--port", String(APP_PORT), "--strictPort"], { cwd: APP, env: { ...ENV, VITE_STUDIO_API: "http", STUDIO_API_PORT: String(API_PORT), STUDIO_DEV_TOKEN: TOKEN } });
     await waitFor(BASE);
     browser = await playwright.chromium.launch();
 
@@ -162,7 +173,6 @@ async function shot(page, name) {
       await typeAtEnd(page, " Before the outage.");
       await waitState(page, "saved");
       // Only the API: Vite serves modules from /src/api/*.ts, which must keep loading.
-      const isApi = (u) => new URL(u).pathname.startsWith("/api/");
       await ctx.route(isApi, (r) => r.abort("internetdisconnected"));
       await typeAtEnd(page, " Written during the outage, part one.");
       await page.waitForTimeout(2500);
@@ -332,6 +342,112 @@ async function shot(page, name) {
       const revs = await api("GET", `/api/documents/${id}/revisions`);
       assert(revs[0].kind === "checkpoint" && revs[0].note === "Before the big edit", "checkpoint recorded");
       await shot(page, "history-named-version");
+      await ctx.close();
+    });
+
+    // 8 ------------------------------------------------------------------------------------------
+    await scenario("no local storage: a persistent warning, and nothing claims a copy on this device (I1)", async () => {
+      const ctx = await newContext(browser);
+      await ctx.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined, configurable: true }));
+      await ctx.route((u) => isApi(u) && /\/draft$/.test(new URL(u).pathname), (r) => r.abort("internetdisconnected"));
+      const page = await ctx.newPage();
+      let dialog = "";
+      page.on("dialog", (d) => ((dialog = d.message()), d.dismiss()));
+      const id = "notes-" + (await firstSlug("notes"));
+      await openDoc(page, id);
+      await page.waitForSelector('[data-banner="local"]');
+      await typeAtEnd(page, " Written with no local storage.");
+      await waitState(page, "offline");
+      const text = (await page.$$eval(".banner", (els) => els.map((el) => el.textContent))).join(" | ");
+      assert(!/kept on this device/i.test(text), `banner: ${text}`);
+      assert(/not keeping a local copy/i.test(text) && /only in this tab/i.test(text), `banner: ${text}`);
+      await shot(page, "no-local-copy-warning");
+      await page.click('a[href^="/collection/"]');
+      await page.waitForTimeout(500);
+      assert(/not keeping a copy on this device/i.test(dialog) && !/kept on this device/i.test(dialog), `leave dialog: ${dialog}`);
+      await ctx.close();
+    });
+
+    // 9 ------------------------------------------------------------------------------------------
+    await scenario("take over while the owner's saves fail: the owner is told the truth, the taker recovers the text (I7)", async () => {
+      const ctx = await newContext(browser);
+      const failing = (u) => isApi(u) && /\/draft$/.test(new URL(u).pathname);
+      await ctx.route(failing, (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"unavailable","message":"Service unavailable."}' }));
+      const a = await ctx.newPage();
+      const id = "workbench-" + (await firstSlug("workbench"));
+      await openDoc(a, id);
+      await typeAtEnd(a, " Owner's paragraph that never got saved.");
+      await waitState(a, "failed");
+      const b = await ctx.newPage();
+      await openDoc(b, id);
+      await b.waitForSelector('[data-banner="tabs"]');
+      await b.click("[data-takeover]");
+      await a.waitForSelector('[data-banner="tabs"]', { timeout: 15000 });
+      const aText = await a.textContent('[data-banner="tabs"]');
+      assert(!/saved first/i.test(aText) && /not saved/i.test(aText), `owner banner: ${aText}`);
+      await shot(a, "takeover-owner-unsaved");
+      await b.waitForSelector('[data-banner="recovery"]', { timeout: 15000 });
+      await shot(b, "takeover-recovery-offer");
+      await ctx.unroute(failing);
+      await b.click('[data-recovery]');
+      await waitState(b, "saved");
+      const server = await api("GET", `/api/documents/${id}`);
+      assert(server.source.includes("Owner's paragraph that never got saved."), "the owner's text reached the server through the taker");
+      await ctx.close();
+    });
+
+    // 10 -----------------------------------------------------------------------------------------
+    await scenario("'Use the other version' keeps this tab's text as a named version (I5)", async () => {
+      const c1 = await newContext(browser);
+      const c2 = await newContext(browser);
+      const a = await c1.newPage();
+      const b = await c2.newPage();
+      b.on("dialog", (d) => d.accept());
+      const id = "pages-" + (await firstSlug("pages"));
+      await openDoc(a, id);
+      await openDoc(b, id);
+      await typeAtEnd(a, " The other device's sentence.");
+      await waitState(a, "saved");
+      await typeAtEnd(b, " This tab's sentence, set aside.");
+      await b.waitForSelector(".save[data-state='conflict']", { timeout: 20000 });
+      await b.click('[data-resolve="theirs"]');
+      await waitState(b, "saved");
+      assert((await bodyText(b)).includes("The other device's sentence.") && !(await bodyText(b)).includes("set aside."), "editor shows the other version");
+      const revs = await api("GET", `/api/documents/${id}/revisions`);
+      const kept = revs.find((r) => r.note === "Set aside in a conflict");
+      assert(kept, "a named version holds this tab's text");
+      const src = (await api("GET", `/api/documents/${id}/revisions/${kept.id}`)).source;
+      assert(src.includes("This tab's sentence, set aside."), "with the text that was set aside");
+      await b.click('button[aria-label="Revision history"]');
+      await b.waitForSelector('.hist__note:has-text("Set aside in a conflict")');
+      await b.waitForTimeout(300);
+      await shot(b, "history-set-aside-in-conflict");
+      await c1.close();
+      await c2.close();
+    });
+
+    // 11 -----------------------------------------------------------------------------------------
+    await scenario("a half-typed slug is shown as invalid and never blocks saving the text (I9)", async () => {
+      const ctx = await newContext(browser);
+      const page = await ctx.newPage();
+      const id = "notes-" + (await firstSlug("notes"));
+      const before = await api("GET", `/api/documents/${id}`);
+      await openDoc(page, id, "?panel=details");
+      const slug = page.locator('[data-field="slug"] input');
+      await slug.fill("half-typed-");
+      await typeAtEnd(page, " Body text saved while the slug is unfinished.");
+      await waitState(page, "saved");
+      let server = await api("GET", `/api/documents/${id}`);
+      assert(server.source.includes("Body text saved while the slug is unfinished."), "the body was saved");
+      assert(server.slug === before.slug, "the invalid slug was not sent");
+      assert(/lowercase letters/i.test(await page.textContent('[data-field="slug"] .field__msgs')), "the field says why");
+      await shot(page, "slug-invalid-not-sent");
+      await slug.fill("half-typed-done");
+      await page.waitForTimeout(200);
+      await waitState(page, "saved");
+      await page.waitForTimeout(2500);
+      server = await api("GET", `/api/documents/${id}`);
+      assert(server.slug === "half-typed-done" && (await saveState(page)) === "saved", `slug saved once valid (${server.slug})`);
       await ctx.close();
     });
   } catch (e) {

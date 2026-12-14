@@ -59,6 +59,10 @@ export interface SaveResult {
   status: DocStatus;
 }
 
+/** List caps of the Worker (studio/worker/src/store.ts). A list this long may be cut: say so. */
+export const MAX_LISTED_DOCUMENTS = 2000;
+export const MAX_LISTED_REVISIONS = 1000;
+
 export type RevisionReason = "created" | "autosave" | "checkpoint" | "published" | "restored" | "mode-switch" | "imported";
 
 /** A revision as listed: no source (lists stay small); fetch one with getRevision. */
@@ -138,9 +142,12 @@ export class ConflictError extends Error {
     this.name = "ConflictError";
   }
 }
-/** The session is missing or expired (401). Local edits are kept; sign in again. */
+/**
+ * The session is missing or expired (401). Says nothing about where the edits are: whether they are
+ * kept on this device depends on the local journal, which the editor reports separately.
+ */
 export class AuthError extends Error {
-  constructor(message = "Your studio session has expired. Sign in again; your changes are kept on this device.") {
+  constructor(message = "Your studio session has expired. Sign in again to keep saving.") {
     super(message);
     this.name = "AuthError";
   }
@@ -153,7 +160,12 @@ export class OfflineError extends Error {
 }
 export class SaveError extends Error {
   /** HTTP status when there was one. 4xx (except 408/429) means the request was definitely not applied. */
-  constructor(message = "The server did not accept the save.", public status?: number) {
+  constructor(
+    message = "The server did not accept the save.",
+    public status?: number,
+    /** The request field the server rejected, when it said (e.g. "slug"). */
+    public field?: string,
+  ) {
     super(message);
     this.name = "SaveError";
   }
@@ -172,7 +184,8 @@ export interface StudioApi {
   listDocuments(q?: ListQuery): Promise<DocSummary[]>;
   getDocument(id: string): Promise<StudioDocument>;
   createDocument(collection: Collection): Promise<StudioDocument>;
-  saveDraft(id: string, req: SaveRequest): Promise<SaveResult>;
+  /** `urgent`: the page is going away; send with fetch keepalive when the body is small enough. */
+  saveDraft(id: string, req: SaveRequest, opts?: { urgent?: boolean }): Promise<SaveResult>;
   listRevisions(id: string): Promise<RevisionMeta[]>;
   getRevision(id: string, revisionId: string): Promise<Revision>;
   restoreRevision(id: string, revisionId: string, baseVersion: number): Promise<StudioDocument>;

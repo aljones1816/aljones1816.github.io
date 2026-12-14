@@ -9,6 +9,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTENT = path.resolve(ROOT, "../../src/content");
@@ -16,6 +17,9 @@ const WRANGLER = path.join(ROOT, "../node_modules/wrangler/bin/wrangler.js");
 const PORT = 18787 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PORT}`;
 const ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
+/** A per-run dev token, as the dev launcher makes one (the Vite proxy would add it for loopback clients). */
+const TOKEN = randomBytes(24).toString("hex");
+const TOKEN_HEADER = "X-Studio-Dev-Token";
 
 let state: string;
 let proc: ChildProcess;
@@ -24,12 +28,12 @@ let log = "";
 beforeAll(async () => {
   state = fs.mkdtempSync(path.join(os.tmpdir(), "studio-live-"));
   execFileSync(process.execPath, [path.join(ROOT, "scripts/seed.ts"), "--persist", state], { cwd: ROOT, env: ENV, stdio: "pipe" });
-  proc = spawn(process.execPath, [WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", String(PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--show-interactive-dev-session=false"], { cwd: ROOT, env: ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  proc = spawn(process.execPath, [WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", String(PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--var", `STUDIO_DEV_TOKEN:${TOKEN}`, "--show-interactive-dev-session=false"], { cwd: ROOT, env: ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
   proc.stdout!.on("data", (d) => (log += d));
   proc.stderr!.on("data", (d) => (log += d));
   for (let i = 0; i < 120; i++) {
     try {
-      if ((await fetch(`${BASE}/api/health`)).ok) return;
+      if ((await fetch(`${BASE}/api/health`, { headers: { [TOKEN_HEADER]: TOKEN } })).ok) return;
     } catch {
       /* not up yet */
     }
@@ -59,7 +63,7 @@ afterAll(async () => {
 });
 
 const api = async (method: string, p: string, body?: unknown, headers: Record<string, string> = {}) => {
-  const res = await fetch(`${BASE}${p}`, { method, headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(`${BASE}${p}`, { method, headers: { [TOKEN_HEADER]: TOKEN, ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await res.text();
   let json: any = null;
   try {
@@ -106,13 +110,17 @@ describe("wrangler dev", () => {
 
   it("is fail-closed for any hostname but localhost, even with the dev flag", async () => {
     // fetch() cannot set Host; node:http can.
-    const withHost = (host: string) =>
+    const withHost = (host: string, headers: Record<string, string> = { [TOKEN_HEADER]: TOKEN }) =>
       new Promise<number>((resolve, reject) => {
-        http.get({ host: "127.0.0.1", port: PORT, path: "/api/documents", headers: { Host: host } }, (res) => (res.resume(), resolve(res.statusCode ?? 0))).on("error", reject);
+        http.get({ host: "127.0.0.1", port: PORT, path: "/api/documents", headers: { Host: host, ...headers } }, (res) => (res.resume(), resolve(res.statusCode ?? 0))).on("error", reject);
       });
     expect(await withHost(`127.0.0.1:${PORT}`)).toBe(200);
     expect(await withHost("studio.alanjones.dev")).toBe(401);
     expect(await withHost("localhost.example.com")).toBe(401);
+    // I8: what a LAN client can forge (wrangler dev trusts a client-sent CF-Connecting-IP) is not enough.
+    expect(await withHost("localhost", { "CF-Connecting-IP": "127.0.0.1" })).toBe(401);
+    expect(await withHost("localhost", {})).toBe(401);
+    expect(await withHost("localhost", { [TOKEN_HEADER]: TOKEN, "X-Forwarded-For": "192.0.2.10" })).toBe(401);
   });
 
   it("enforces size limits in the real runtime", async () => {

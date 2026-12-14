@@ -12,7 +12,12 @@
  *     snapshot per ten-minute window, holding the last text of that window;
  *   - autosaves older than THIN_AFTER_MS are thinned to the last one per UTC day;
  *   - checkpoints, publishes, restores, imports, creates, the head and the published revision are
- *     never deleted.
+ *     never deleted;
+ *   - an autosave that matters beyond its window gets a label, and labelled revisions are never
+ *     coalesced or thinned: the server's copy shown as "the other version" in a 409, the version
+ *     a different tab or device wrote just before a checkpoint is saved on top of it (conflict
+ *     "keep mine", recovery), the version a restore replaced, and the version before a large
+ *     deletion.
  */
 import { HttpError } from "./http.ts";
 import { derive, newId, sha256 } from "./derive.ts";
@@ -20,6 +25,20 @@ import type { Collection } from "./validate.ts";
 
 export const COALESCE_MS = 10 * 60_000;
 export const THIN_AFTER_MS = 7 * 24 * 60 * 60_000;
+/** List caps. A response that hits one says so in `X-Studio-Total` (the full count). */
+export const MAX_LISTED_DOCUMENTS = 2000;
+export const MAX_LISTED_REVISIONS = 1000;
+/** A save that removes more than this many characters AND this share of the text starts a new window. */
+export const SHRINK_CHARS = 300;
+export const SHRINK_RATIO = 0.3;
+
+/** Labels given to autosaves that must outlive thinning (see the header comment). */
+export const KEEP = {
+  conflict: "Other version in a conflict",
+  otherClient: "Other tab or device, before a saved version",
+  restore: "Before a restore",
+  shrink: "Before a large deletion",
+} as const;
 
 export type Kind = "create" | "autosave" | "checkpoint" | "restore" | "publish" | "import";
 export type Status = "draft" | "published" | "changed";
@@ -118,7 +137,7 @@ export interface ListQuery {
   sort?: "updated" | "created" | "published" | "title";
 }
 
-export async function listDocuments(db: D1Database, q: ListQuery) {
+export async function listDocuments(db: D1Database, q: ListQuery): Promise<{ items: ReturnType<typeof summary>[]; total: number }> {
   const where: string[] = [];
   const args: unknown[] = [];
   if (q.collection) {
@@ -135,9 +154,11 @@ export async function listDocuments(db: D1Database, q: ListQuery) {
     args.push(term);
   }
   const order = q.sort === "title" ? "title COLLATE NOCASE ASC" : q.sort === "created" ? "created_at DESC" : q.sort === "published" ? "published_at IS NULL, published_at DESC" : "updated_at DESC";
-  const sql = `SELECT ${DOC_META} FROM documents${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY ${order}, id LIMIT 2000`;
-  const { results } = await db.prepare(sql).bind(...args).all<DocRow>();
-  return results.map(summary);
+  const filter = where.length ? ` WHERE ${where.join(" AND ")}` : "";
+  const { results } = await db.prepare(`SELECT ${DOC_META} FROM documents${filter} ORDER BY ${order}, id LIMIT ${MAX_LISTED_DOCUMENTS}`).bind(...args).all<DocRow>();
+  // Never cut a list silently: at the cap, report the real count.
+  const total = results.length < MAX_LISTED_DOCUMENTS ? results.length : (await db.prepare(`SELECT count(*) AS n FROM documents${filter}`).bind(...args).first<{ n: number }>())!.n;
+  return { items: results.map(summary), total };
 }
 
 async function docRow(db: D1Database, id: string, withSource = false): Promise<DocRow> {
@@ -164,10 +185,11 @@ export async function getDocument(db: D1Database, id: string) {
   };
 }
 
-export async function listRevisions(db: D1Database, id: string) {
+export async function listRevisions(db: D1Database, id: string): Promise<{ items: ReturnType<typeof revisionOut>[]; total: number }> {
   await docRow(db, id);
-  const { results } = await db.prepare(`SELECT ${REV_META} FROM revisions WHERE doc_id = ? ORDER BY version DESC, created_at DESC LIMIT 1000`).bind(id).all<RevRow>();
-  return results.map(revisionOut);
+  const { results } = await db.prepare(`SELECT ${REV_META} FROM revisions WHERE doc_id = ? ORDER BY version DESC, created_at DESC LIMIT ${MAX_LISTED_REVISIONS}`).bind(id).all<RevRow>();
+  const total = results.length < MAX_LISTED_REVISIONS ? results.length : (await db.prepare("SELECT count(*) AS n FROM revisions WHERE doc_id = ?").bind(id).first<{ n: number }>())!.n;
+  return { items: results.map(revisionOut), total };
 }
 
 export async function getRevision(db: D1Database, id: string, rid: string) {
@@ -274,11 +296,13 @@ interface HeadRow extends DocRow {
   h_client: string | null;
   h_window: string;
   h_parent: string | null;
+  /** Length of the current source in UTF-16 code units (SQLite length() of TEXT counts characters; close enough for the shrink rule). */
+  h_len: number;
 }
 
 async function headRow(db: D1Database, id: string): Promise<HeadRow> {
   const row = await db
-    .prepare(`SELECT ${DOC_META.split(", ").map((c) => "d." + c).join(", ")}, r.kind AS h_kind, r.label AS h_label, r.client_id AS h_client, r.window_start AS h_window, r.parent_id AS h_parent FROM documents d LEFT JOIN revisions r ON r.id = d.head_revision_id WHERE d.id = ?`)
+    .prepare(`SELECT ${DOC_META.split(", ").map((c) => "d." + c).join(", ")}, r.kind AS h_kind, r.label AS h_label, r.client_id AS h_client, r.window_start AS h_window, r.parent_id AS h_parent, length(d.source) AS h_len FROM documents d LEFT JOIN revisions r ON r.id = d.head_revision_id WHERE d.id = ?`)
     .bind(id)
     .first<HeadRow>();
   if (!row) throw new HttpError(404, "not_found", `No document "${id}".`);
@@ -286,6 +310,12 @@ async function headRow(db: D1Database, id: string): Promise<HeadRow> {
 }
 
 async function conflict(db: D1Database, id: string): Promise<HttpError> {
+  // The head is about to be shown to the author as "the other version": keep it for good, whatever
+  // they choose (an unlabelled autosave could otherwise be coalesced away or thinned after 7 days).
+  await db
+    .prepare(`UPDATE revisions SET label = ? WHERE id = (SELECT head_revision_id FROM documents WHERE id = ?) AND kind = 'autosave' AND label IS NULL`)
+    .bind(KEEP.conflict, id)
+    .run();
   const cur = await docRow(db, id, true);
   return new HttpError(409, "conflict", "The document changed since this copy was loaded.", {
     current: { version: cur.version, savedAt: cur.updated_at, source: cur.source, saveId: cur.last_save_id, hash: cur.content_hash },
@@ -295,6 +325,9 @@ async function conflict(db: D1Database, id: string): Promise<HttpError> {
 /**
  * Optimistic-concurrency save. Order of checks:
  *   1. replay: the same save id already produced the current version → answer as if new;
+ *   1b. stale base, but the server already holds exactly this text (a retry whose first answer was
+ *      lost, after a publish cleared the save id; or another tab saved the same words): nothing
+ *      to write, answer with the current version;
  *   2. stale base → 409 with the server's current copy (never an overwrite);
  *   3. identical content, no checkpoint or rename → nothing to write;
  *   4. otherwise one atomic batch: guarded UPDATE, snapshot INSERT, optional coalesce/thin DELETEs.
@@ -306,8 +339,13 @@ export async function saveDraft(db: D1Database, id: string, input: SaveInput, no
     if (doc.content_hash !== hash) throw new HttpError(422, "save_id_reused", "This save id was already used for different content.");
     return { version: doc.version, savedAt: doc.updated_at, status: statusOf(doc), revisionId: doc.head_revision_id, hash, replayed: true };
   }
-  if (doc.version !== input.baseVersion) throw await conflict(db, id);
   const slug = input.slug ?? doc.slug;
+  if (doc.version !== input.baseVersion) {
+    if (kind === "autosave" && hash === doc.content_hash && slug === doc.slug && input.baseVersion < doc.version) {
+      return { version: doc.version, savedAt: doc.updated_at, status: statusOf(doc), revisionId: doc.head_revision_id, hash, unchanged: true };
+    }
+    throw await conflict(db, id);
+  }
   if (kind === "autosave" && hash === doc.content_hash && slug === doc.slug) {
     return { version: doc.version, savedAt: doc.updated_at, status: statusOf(doc), revisionId: doc.head_revision_id, hash, unchanged: true };
   }
@@ -320,7 +358,21 @@ export async function saveDraft(db: D1Database, id: string, input: SaveInput, no
   const version = doc.version + 1;
   const rid = newId("rev", now);
   const d = derive(input.source);
+  // A large deletion (select all, type) must not erase the earlier text from history.
+  const shrink = doc.h_len - input.source.length > SHRINK_CHARS && input.source.length < doc.h_len * (1 - SHRINK_RATIO);
+  // Why the previous head, if it is an unlabelled autosave, must be kept for good (null: it need not).
+  const keepPrev =
+    doc.h_kind !== "autosave" || doc.h_label !== null
+      ? null
+      : kind === "restore"
+        ? KEEP.restore
+        : kind === "checkpoint" && doc.h_client !== input.clientId
+          ? KEEP.otherClient
+          : shrink
+            ? KEEP.shrink
+            : null;
   const coalesce =
+    !shrink &&
     kind === "autosave" &&
     doc.h_kind === "autosave" &&
     doc.h_label === null &&
@@ -343,6 +395,9 @@ export async function saveDraft(db: D1Database, id: string, input: SaveInput, no
       )
       .bind(id, rid, version, kind, input.label, input.source, hash, d.words, parent, restoredFrom, input.clientId, windowStart, at),
   ];
+  if (keepPrev) {
+    stmts.push(db.prepare(`UPDATE revisions SET label = ?3 WHERE id = ?4 AND doc_id = ?1 AND kind = 'autosave' AND label IS NULL AND ${applied}`).bind(id, rid, keepPrev, doc.head_revision_id));
+  }
   if (coalesce) {
     // Replace the previous autosave of this window. Guards repeat every invariant in SQL.
     stmts.push(
@@ -430,7 +485,17 @@ export async function exportAll(db: D1Database, withRevisions: boolean) {
   return {
     format: "survey-studio-export",
     formatVersion: 1,
-    documents: docs.results.map((d) => ({ ...summary(d), version: d.version, hash: d.content_hash, source: d.source!, publishedSource: pubBy.get(d.id) ?? null })),
+    documents: docs.results.map((d) => ({
+      ...summary(d),
+      version: d.version,
+      hash: d.content_hash,
+      // Which revision is the working draft and which is the public copy, so an import does not guess.
+      headRevisionId: d.head_revision_id,
+      publishedRevisionId: d.published_revision_id,
+      publishedHash: d.published_hash,
+      source: d.source!,
+      publishedSource: pubBy.get(d.id) ?? null,
+    })),
     ...(revisions ? { revisions } : {}),
   };
 }

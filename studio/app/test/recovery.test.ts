@@ -4,13 +4,13 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
-import { IdbStore, MemoryStore, type JournalEntry } from "../src/lib/journal.ts";
-import { decideRecovery } from "../src/lib/recovery.ts";
+import { IdbStore, LEGACY_TAB, MemoryStore, type JournalEntry } from "../src/lib/journal.ts";
+import { decideRecovery, planRecovery } from "../src/lib/recovery.ts";
 import { TabLock, type ChannelLike } from "../src/lib/tabs.ts";
 import { HttpApi } from "../src/api/http.ts";
 import { AuthError, ConflictError, NotFoundError, OfflineError, SaveError, type StudioDocument } from "../src/api/types.ts";
 
-const entry = (o: Partial<JournalEntry> = {}): JournalEntry => ({ docId: "d", baseVersion: 3, source: "local text", updatedAt: 1, pendingSaveId: null, ...o });
+const entry = (o: Partial<JournalEntry> = {}): JournalEntry => ({ docId: "d", tabId: "t1", baseVersion: 3, source: "local text", updatedAt: 1, pendingSaveId: null, ...o });
 
 describe("IndexedDB journal", () => {
   const stores = () => [new IdbStore(new IDBFactory(), "t"), new MemoryStore()] as const;
@@ -32,22 +32,38 @@ describe("IndexedDB journal", () => {
     it(`${name}: clears only an entry that still holds the confirmed text`, async () => {
       const s = stores()[idx];
       await s.put(entry({ source: "newer" }));
-      expect(await s.clearIfSaved("d", "older")).toBe(false);
+      expect(await s.clearIfSaved("d", "t1", "older")).toBe(false);
       expect((await s.get("d"))?.source).toBe("newer");
-      expect(await s.clearIfSaved("d", "newer")).toBe(true);
+      expect(await s.clearIfSaved("d", "t2", "newer")).toBe(false); // another tab's ack never clears it
+      expect(await s.clearIfSaved("d", "t1", "newer")).toBe(true);
       expect(await s.get("d")).toBeUndefined();
-      expect(await s.clearIfSaved("d", "newer")).toBe(false);
+      expect(await s.clearIfSaved("d", "t1", "newer")).toBe(false);
     });
 
     it(`${name}: rebases newer text onto a confirmed version, deletes equal text, ignores older versions`, async () => {
       const s = stores()[idx];
       await s.put(entry({ source: "typed after the save", baseVersion: 3, pendingSaveId: "p1" }));
-      await s.rebase("d", "what was saved", 4);
+      await s.rebase("d", "t2", "another tab's save", 4); // I3: never moves another tab's entry
+      expect(await s.get("d", "t1")).toMatchObject({ baseVersion: 3, pendingSaveId: "p1" });
+      await s.rebase("d", "t1", "what was saved", 4);
       expect(await s.get("d")).toMatchObject({ source: "typed after the save", baseVersion: 4, pendingSaveId: null });
-      await s.rebase("d", "stale ack", 2);
+      await s.rebase("d", "t1", "stale ack", 2);
       expect((await s.get("d"))?.baseVersion).toBe(4);
-      await s.rebase("d", "typed after the save", 5);
+      await s.rebase("d", "t1", "typed after the save", 5);
       expect(await s.get("d")).toBeUndefined();
+    });
+
+    it(`${name}: keeps one entry per tab; get() without a tab is the newest; listForDoc is newest first`, async () => {
+      const s = stores()[idx];
+      await s.put(entry({ tabId: "a", source: "tab a", updatedAt: 10 }));
+      await s.put(entry({ tabId: "b", source: "tab b", updatedAt: 20 }));
+      await s.put(entry({ docId: "other", tabId: "a", source: "x", updatedAt: 30 }));
+      expect((await s.get("d", "a"))?.source).toBe("tab a");
+      expect((await s.get("d"))?.source).toBe("tab b");
+      expect((await s.listForDoc("d")).map((e) => e.tabId)).toEqual(["b", "a"]);
+      await s.remove("d", "b");
+      expect((await s.listForDoc("d")).map((e) => e.tabId)).toEqual(["a"]);
+      expect(await s.list()).toHaveLength(2);
     });
 
     it(`${name}: caches documents for offline opening`, async () => {
@@ -57,6 +73,21 @@ describe("IndexedDB journal", () => {
       expect((await s.getDoc("d"))?.doc).toMatchObject({ id: "d", version: 2 });
     });
   }
+
+  it("upgrades a v1 journal (one entry per document) without losing entries", async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const req = factory.open("upgrade", 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore("journal", { keyPath: "docId" }).put({ docId: "d", baseVersion: 2, source: "written before the upgrade", updatedAt: 5, pendingSaveId: null });
+        req.result.createObjectStore("docs", { keyPath: "id" });
+      };
+      req.onsuccess = () => (req.result.close(), resolve());
+      req.onerror = () => reject(req.error);
+    });
+    const s = new IdbStore(factory, "upgrade");
+    expect(await s.listForDoc("d")).toEqual([{ docId: "d", tabId: LEGACY_TAB, baseVersion: 2, source: "written before the upgrade", updatedAt: 5, pendingSaveId: null }]);
+  });
 
   it("serializes concurrent writes: the last put wins", async () => {
     const s = new IdbStore(new IDBFactory(), "order");
@@ -80,6 +111,29 @@ describe("decideRecovery", () => {
     expect(d).toMatchObject({ kind: "restore", entry: { baseVersion: 3 } });
   });
   it("does not trust a pending id that is not the server's head", () => expect(decideRecovery(entry({ baseVersion: 2, pendingSaveId: "s-mine" }), server).kind).toBe("conflict"));
+});
+
+describe("planRecovery (one entry per tab)", () => {
+  const server = { version: 3, source: "server text", headSaveId: null };
+  it("discards what the server has, offers the newest of the rest, and skips this tab's own entry", () => {
+    const plan = planRecovery(
+      [
+        entry({ tabId: "old-load", baseVersion: 3, source: "server text", updatedAt: 1 }),
+        entry({ tabId: "crashed", baseVersion: 2, source: "written on v2", updatedAt: 5 }),
+        entry({ tabId: "reloaded", baseVersion: 3, source: "written on v3", updatedAt: 9 }),
+        entry({ tabId: "me", baseVersion: 3, source: "what I am typing", updatedAt: 99 }),
+      ],
+      server,
+      "me",
+    );
+    expect(plan.discard.map((e) => e.tabId)).toEqual(["old-load"]);
+    expect(plan.offer).toMatchObject({ kind: "restore", entry: { tabId: "reloaded" } });
+    expect(plan.more).toBe(1);
+  });
+  it("judges another tab's entry on its own base: written before the server moved on, it is a conflict", () => {
+    const plan = planRecovery([entry({ tabId: "b", baseVersion: 1, source: "B's text" })], { version: 2, source: "A's text", headSaveId: "a1" });
+    expect(plan.offer?.kind).toBe("conflict");
+  });
 });
 
 /** An in-memory BroadcastChannel: every lock gets its own end; messages are async like the real one. */

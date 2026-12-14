@@ -9,6 +9,7 @@
     "worker"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @survey-studio/app"
   }

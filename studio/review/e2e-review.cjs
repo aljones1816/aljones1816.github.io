@@ -30,6 +30,11 @@ const APP_PORT = 14175;
 const BASE = `http://localhost:${APP_PORT}`;
 const API = `http://127.0.0.1:${API_PORT}`;
 const ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
+// Post-review contract (I8): the dev bypass needs a per-run token that only the Vite proxy adds
+// for loopback clients. This harness plays both roles: it gives wrangler and Vite the token, and
+// sends it itself on its direct API calls.
+const TOKEN = require("node:crypto").randomBytes(24).toString("hex");
+const TOKEN_HEADERS = { "X-Studio-Dev-Token": TOKEN };
 fs.mkdirSync(OUT, { recursive: true });
 const state = fs.mkdtempSync(path.join(os.tmpdir(), "studio-review-d1-"));
 const procs = new Set();
@@ -56,14 +61,14 @@ async function waitFor(url, ms = 60000) {
   const t = Date.now();
   while (Date.now() - t < ms) {
     try {
-      if ((await fetch(url)).status < 500) return;
+      if ((await fetch(url, { headers: TOKEN_HEADERS })).status < 500) return;
     } catch {}
     await sleep(250);
   }
   throw new Error(`timeout waiting for ${url}`);
 }
 async function api(method, p, body) {
-  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(API + p, { method, headers: body ? { "Content-Type": "application/json", ...TOKEN_HEADERS } : TOKEN_HEADERS, body: body ? JSON.stringify(body) : undefined });
   return r.json();
 }
 let n = 0;
@@ -107,9 +112,9 @@ const bodyText = (page) => page.$eval(".ed .pm", (el) => el.textContent);
   let browser;
   try {
     execFileSync(process.execPath, [path.join(WORKER, "scripts/seed.ts"), "--persist", state], { cwd: WORKER, env: ENV, stdio: "pipe" });
-    start("wrangler", process.execPath, [path.join(NM, "wrangler/bin/wrangler.js"), "dev", "--local", "--ip", "127.0.0.1", "--port", String(API_PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--show-interactive-dev-session=false"], { cwd: WORKER, env: ENV });
+    start("wrangler", process.execPath, [path.join(NM, "wrangler/bin/wrangler.js"), "dev", "--local", "--ip", "127.0.0.1", "--port", String(API_PORT), "--persist-to", state, "--var", "STUDIO_DEV_AUTH_BYPASS:1", "--var", `STUDIO_DEV_TOKEN:${TOKEN}`, "--show-interactive-dev-session=false"], { cwd: WORKER, env: ENV });
     await waitFor(`${API}/api/health`);
-    start("vite", process.execPath, [path.join(NM, "vite/bin/vite.js"), "--port", String(APP_PORT), "--strictPort"], { cwd: APP, env: { ...ENV, VITE_STUDIO_API: "http", STUDIO_API_PORT: String(API_PORT) } });
+    start("vite", process.execPath, [path.join(NM, "vite/bin/vite.js"), "--port", String(APP_PORT), "--strictPort"], { cwd: APP, env: { ...ENV, VITE_STUDIO_API: "http", STUDIO_API_PORT: String(API_PORT), STUDIO_DEV_TOKEN: TOKEN } });
     await waitFor(BASE);
     browser = await playwright.chromium.launch();
     const context = () => browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -240,8 +245,13 @@ const bodyText = (page) => page.$eval(".ed .pm", (el) => el.textContent);
         await openDoc(b, id);
         await b.waitForTimeout(1000);
         const offered = !!(await b.$('[data-banner="recovery"]'));
+        // Post-fix: pagehide also sends the text with fetch keepalive (M2). A keepalive request sent
+        // while the page unloads can escape Playwright's route() and reach the server; then the
+        // server holds the text and the journal entry is rightly cleared instead of offered.
+        const saved = (await api("GET", `/api/documents/${id}`)).source.includes("Typed right before closing.");
         await ctx.close();
-        assert(offered, "the keystrokes before closing the tab were neither journaled nor saved");
+        assert(offered || saved, "the keystrokes before closing the tab were neither journaled nor saved");
+        return offered ? "recovery offered" : "saved by the keepalive request";
       });
     }
 

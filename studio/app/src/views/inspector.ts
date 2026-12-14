@@ -3,7 +3,7 @@
  * validation messages), Outline, and History. Closed by default while writing.
  */
 import type { Node as PMNode } from "prosemirror-model";
-import type { Collection, RevisionMeta, StudioDocument } from "../api/types.ts";
+import { MAX_LISTED_REVISIONS, type Collection, type RevisionMeta, type StudioDocument } from "../api/types.ts";
 import { COLLECTIONS, validateFields, type FieldDef, type FieldIssue, type YamlValue } from "../lib/collections.ts";
 import { h, clear, nextId } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
@@ -327,6 +327,8 @@ export class Inspector {
       first = false;
     }
     p.append(list);
+    // The server lists at most MAX_LISTED_REVISIONS; never let a cut list look complete (M7).
+    if (revs.length >= MAX_LISTED_REVISIONS) p.append(h("p", { class: "insp__none", "data-truncated": "" }, `Showing the newest ${revs.length.toLocaleString("en-GB")} versions. Older ones are kept, and are in the full backup (Backups, JSON with history).`));
   }
 
   private saveVersionForm() {

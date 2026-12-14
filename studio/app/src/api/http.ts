@@ -49,6 +49,9 @@ export function randomId(prefix = ""): string {
   return prefix + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+/** Keepalive request bodies are capped by browsers at 64 KiB; stay under it (UTF-8 worst case). */
+const KEEPALIVE_LIMIT = 60_000;
+
 export class HttpApi implements StudioClient {
   readonly kind = "http" as const;
   readonly clientId: string;
@@ -71,8 +74,9 @@ export class HttpApi implements StudioClient {
 
   // ---------------- transport ----------------
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown, opts: { keepalive?: boolean } = {}): Promise<T> {
     if (!this.online()) throw new OfflineError();
+    const json = body === undefined ? undefined : JSON.stringify(body);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
     let res: Response;
@@ -80,7 +84,10 @@ export class HttpApi implements StudioClient {
       res = await this.f(this.base + path, {
         method,
         headers: body === undefined ? { Accept: "application/json" } : { Accept: "application/json", "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: json,
+        // A save sent while the page is going away (pagehide) survives the page if it is small:
+        // browsers cap keepalive bodies at 64 KiB in total.
+        ...(opts.keepalive && json !== undefined && json.length * 3 < KEEPALIVE_LIMIT ? { keepalive: true } : {}),
         credentials: "same-origin",
         cache: "no-store",
         // Cloudflare Access answers an expired session with a redirect to its login page.
@@ -107,7 +114,7 @@ export class HttpApi implements StudioClient {
     if (res.status === 409 && data?.current) throw new ConflictError(data.current);
     if (res.status === 404 && data?.error === "not_found") throw new NotFoundError(path.split("/")[3] ?? path);
     const msg = typeof data?.message === "string" ? data.message : `The server returned ${res.status}${res.statusText ? ` ${res.statusText}` : ""}.`;
-    throw new SaveError(msg, res.status);
+    throw new SaveError(msg, res.status, typeof data?.field === "string" ? data.field : undefined);
   }
 
   private remember(list: DocSummary[], complete: boolean) {
@@ -160,13 +167,16 @@ export class HttpApi implements StudioClient {
     return d;
   }
 
-  saveDraft(id: string, req: SaveRequest): Promise<SaveResult> {
+  async saveDraft(id: string, req: SaveRequest, opts: { urgent?: boolean } = {}): Promise<SaveResult> {
     const body: Record<string, unknown> = { source: req.source, baseVersion: req.baseVersion, clientId: req.clientId ?? this.clientId };
     if (req.saveId) body.saveId = req.saveId;
     if (req.checkpoint) body.checkpoint = req.checkpoint;
     if (req.name) body.name = req.name;
     if (req.slug) body.slug = req.slug;
-    return this.request("PUT", `/api/documents/${encodeURIComponent(id)}/draft`, body);
+    const r = await this.request<SaveResult>("PUT", `/api/documents/${encodeURIComponent(id)}/draft`, body, { keepalive: opts.urgent });
+    // Never let a malformed 2xx (a misbehaving proxy) be taken as an acknowledgement.
+    if (!r || !Number.isSafeInteger(r.version) || typeof r.savedAt !== "string") throw new SaveError("The studio sent an answer that could not be read.", 502);
+    return r;
   }
 
   restoreRevision(id: string, revisionId: string, baseVersion: number): Promise<StudioDocument> {

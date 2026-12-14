@@ -1,8 +1,8 @@
-/** Auth fail-closed default, the localhost-only dev bypass, CSRF rules, size limits and bad input. */
+/** Auth fail-closed default, the token-gated local dev bypass, CSRF rules, size limits and bad input. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { harness, type Harness } from "./harness.ts";
+import { harness, TEST_DEV_TOKEN, type Harness } from "./harness.ts";
 import { handle } from "../src/index.ts";
-import { isDevBypass, type AccessVerifier } from "../src/auth.ts";
+import { DEV_TOKEN_HEADER, isDevBypass, type AccessVerifier } from "../src/auth.ts";
 import { MAX_SOURCE_BYTES } from "../src/validate.ts";
 
 let h: Harness;
@@ -41,17 +41,32 @@ describe("authentication", () => {
     expect(r.status).toBe(401);
   });
 
-  it("only bypasses with the exact flag value and a loopback request", () => {
-    const env = { STUDIO_DEV_AUTH_BYPASS: "1" };
-    expect(isDevBypass(req("http://localhost:8787/api/x"), env)).toBe(true);
-    expect(isDevBypass(req("http://127.0.0.1:8787/api/x"), env)).toBe(true);
-    expect(isDevBypass(req("http://[::1]:8787/api/x"), env)).toBe(true);
-    expect(isDevBypass(req("http://localhost:8787/api/x"), { STUDIO_DEV_AUTH_BYPASS: "true" })).toBe(false);
-    expect(isDevBypass(req("http://localhost:8787/api/x"), {})).toBe(false);
-    expect(isDevBypass(req("https://studio.alanjones.dev/api/x"), env)).toBe(false);
-    expect(isDevBypass(req("https://localhost.evil.example/api/x"), env)).toBe(false);
-    expect(isDevBypass(req("http://localhost:8787/api/x", { headers: { "CF-Connecting-IP": "203.0.113.9" } }), env)).toBe(false);
-    expect(isDevBypass(req("http://localhost:8787/api/x", { headers: { "CF-Connecting-IP": "127.0.0.1" } }), env)).toBe(true);
+  it("only bypasses with the exact flag value, the dev token and a loopback request", () => {
+    const env = { STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: TEST_DEV_TOKEN };
+    const tok = (extra: Record<string, string> = {}) => ({ headers: { [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN, ...extra } });
+    expect(isDevBypass(req("http://localhost:8787/api/x", tok()), env)).toBe(true);
+    expect(isDevBypass(req("http://127.0.0.1:8787/api/x", tok()), env)).toBe(true);
+    expect(isDevBypass(req("http://[::1]:8787/api/x", tok()), env)).toBe(true);
+    expect(isDevBypass(req("http://localhost:8787/api/x", tok()), { ...env, STUDIO_DEV_AUTH_BYPASS: "true" })).toBe(false);
+    expect(isDevBypass(req("http://localhost:8787/api/x", tok()), {})).toBe(false);
+    expect(isDevBypass(req("https://studio.alanjones.dev/api/x", tok()), env)).toBe(false);
+    expect(isDevBypass(req("https://localhost.evil.example/api/x", tok()), env)).toBe(false);
+    expect(isDevBypass(req("http://localhost:8787/api/x", tok({ "CF-Connecting-IP": "203.0.113.9" })), env)).toBe(false);
+    expect(isDevBypass(req("http://localhost:8787/api/x", tok({ "CF-Connecting-IP": "127.0.0.1" })), env)).toBe(true);
+  });
+
+  it("I8: without the dev token, spoofed loopback Host and CF-Connecting-IP do not bypass (what a LAN client can send)", () => {
+    const env = { STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: TEST_DEV_TOKEN };
+    expect(isDevBypass(req("http://localhost/api/x", { headers: { "CF-Connecting-IP": "127.0.0.1" } }), env)).toBe(false);
+    expect(isDevBypass(req("http://localhost/api/x", { headers: { [DEV_TOKEN_HEADER]: "wrong-token-wrong-token-wrong" } }), env)).toBe(false);
+    expect(isDevBypass(req("http://localhost/api/x", { headers: { [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN.slice(0, -1) } }), env)).toBe(false);
+    // A flag with no token configured, or a token too short to be a secret, never bypasses.
+    expect(isDevBypass(req("http://localhost/api/x", { headers: { [DEV_TOKEN_HEADER]: "" } }), { STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: "" })).toBe(false);
+    expect(isDevBypass(req("http://localhost/api/x", { headers: { [DEV_TOKEN_HEADER]: "short" } }), { STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: "short" })).toBe(false);
+    // Forwarding headers mean a proxy is in between: refused even with the token.
+    for (const h of ["X-Forwarded-For", "Forwarded", "X-Real-IP", "X-Forwarded-Host"]) {
+      expect(isDevBypass(req("http://localhost/api/x", { headers: { [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN, [h]: "192.0.2.10" } }), env), h).toBe(false);
+    }
   });
 
   it("401s a deployed hostname even with the dev flag set", async () => {

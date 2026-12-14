@@ -7,6 +7,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handle, type Env, type HandleOptions } from "../src/index.ts";
+import { DEV_TOKEN_HEADER } from "../src/auth.ts";
+
+/** The dev token the harness configures and sends (what the Vite proxy does for loopback clients). */
+export const TEST_DEV_TOKEN = "test-dev-token-0123456789abcdef";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -32,7 +36,7 @@ export interface Harness {
 export async function harness(opts: HandleOptions = {}): Promise<Harness> {
   const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath: path.join(ROOT, "wrangler.jsonc"), persist: false });
   const db = proxy.env.DB;
-  const env: Env = { DB: db, STUDIO_DEV_AUTH_BYPASS: "1" };
+  const env: Env = { DB: db, STUDIO_DEV_AUTH_BYPASS: "1", STUDIO_DEV_TOKEN: TEST_DEV_TOKEN };
   const clock = { now: Date.parse("2026-12-14T12:00:00.000Z") };
   const reset = async () => {
     const { results } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{ name: string }>();
@@ -41,7 +45,7 @@ export async function harness(opts: HandleOptions = {}): Promise<Harness> {
   };
   await reset();
   const call: Harness["call"] = async (method, p, body, headers = {}) => {
-    const init: RequestInit = { method, headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers } };
+    const init: RequestInit = { method, headers: { [DEV_TOKEN_HEADER]: TEST_DEV_TOKEN, ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers } };
     if (body !== undefined) init.body = typeof body === "string" ? body : JSON.stringify(body);
     const res = await handle(new Request(`http://localhost:8787${p}`, init), env, { now: () => clock.now, ...opts });
     const text = await res.clone().text();

@@ -44,14 +44,13 @@ const router = new Router<Ctx>()
     if (sort && !["updated", "created", "published", "title"].includes(sort)) throw new HttpError(400, "invalid", `Unknown sort "${sort}".`, { field: "sort" });
     const search = q.get("search") ?? undefined;
     if (search && search.length > 200) throw new HttpError(400, "invalid", "Search text is too long.", { field: "search" });
-    return json(
-      await store.listDocuments(env.DB, {
-        collection: q.get("collection") ? v.collection(q.get("collection")) : undefined,
-        status: (status ?? undefined) as store.Status | undefined,
-        sort: (sort ?? undefined) as store.ListQuery["sort"],
-        search,
-      }),
-    );
+    const list = await store.listDocuments(env.DB, {
+      collection: q.get("collection") ? v.collection(q.get("collection")) : undefined,
+      status: (status ?? undefined) as store.Status | undefined,
+      sort: (sort ?? undefined) as store.ListQuery["sort"],
+      search,
+    });
+    return json(list.items, 200, { "X-Studio-Total": String(list.total) });
   })
   .on("POST", "/api/documents", async (req, _p, { env, now }) => {
     const b = await readJson(req);
@@ -83,7 +82,11 @@ const router = new Router<Ctx>()
     }, now);
     return json(r);
   })
-  .on("GET", "/api/documents/:id/revisions", async (_req, p, { env }) => json(await store.listRevisions(env.DB, v.id(p.id, "id"))))
+  .on("GET", "/api/documents/:id/revisions", async (_req, p, { env }) => {
+    // Newest first, capped; X-Studio-Total says how many exist, so a client can say what is not shown.
+    const list = await store.listRevisions(env.DB, v.id(p.id, "id"));
+    return json(list.items, 200, { "X-Studio-Total": String(list.total) });
+  })
   .on("GET", "/api/documents/:id/revisions/:rid", async (_req, p, { env }) => json(await store.getRevision(env.DB, v.id(p.id, "id"), v.id(p.rid, "rid"))))
   .on("POST", "/api/documents/:id/revisions/:rid/restore", async (req, p, { env, now }) => {
     const b = await readJson(req);

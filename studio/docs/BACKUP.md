@@ -9,7 +9,7 @@ them needs Alan's approval and a Cloudflare API token (see `docs/INFRA_RESEARCH.
 | Source | What you get | Restore path |
 |---|---|---|
 | `wrangler d1 export studio --remote --output=db.sql` | The whole database: documents, every revision, migration state. | `wrangler d1 execute studio --remote --file=db.sql` into an empty database. |
-| `GET /api/export?format=json&revisions=1` | Every document (draft and published source, metadata) and every revision, as JSON. | Re-import through the API (a future import script), or read it directly. |
+| `GET /api/export?format=json&revisions=1` | Every document (draft and published source, metadata, `headRevisionId`, `publishedRevisionId`, `publishedHash`) and every revision, as JSON. | Re-import through the API (a future import script), or read it directly. |
 | `GET /api/export?format=markdown` | A `.tar` file with `drafts/<collection>/<slug>.md`, `published/<collection>/<slug>.md` and `manifest.json`. | Readable without the studio. It is plain Markdown in the documented format (`FORMAT.md`). |
 
 The schema is designed so the SQL dump round-trips. It has no FTS5 or other virtual tables
@@ -39,7 +39,7 @@ A scheduled GitHub Actions workflow in a **separate private repository** (for ex
    permission first.
 2. Build the Markdown archive from the dump. Start from an empty local D1 and run
    `wrangler d1 execute --local --file backup/db.sql`. Then use the Worker's export route
-   locally (`wrangler dev` with the localhost bypass, or a small script over the same
+   locally (`wrangler dev` with the dev bypass and a throwaway `STUDIO_DEV_TOKEN`, or a small script over the same
    queries) to produce `backup/markdown/`. A backup is then readable without D1.
 3. Media (Phase E): run `rclone copy` with a read-only R2 token.
 4. Optionally encrypt the backup with `age`.

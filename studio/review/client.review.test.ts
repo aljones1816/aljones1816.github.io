@@ -18,9 +18,12 @@ class Server {
   modes: Mode[] = [];
   requests: SaveRequest[] = [];
   held: (() => void)[] = [];
+  /** Post-fix: every applied save, as the Worker's revisions table keeps it (named checkpoints are never thinned). */
+  history: string[] = [];
   apply(source: string, saveId: string | null): SaveResult {
     this.version++;
     this.source = source;
+    this.history.push(source);
     this.headSaveId = saveId;
     return { version: this.version, savedAt: new Date().toISOString(), status: "draft" };
   }
@@ -135,7 +138,8 @@ describe("conflicts", () => {
     expect(ctl.state.kind).toBe("conflict");
     ctl.resolve("theirs", (t) => (text = t));
     await tick(10);
-    const everywhere = [server.source, (await store.get("doc"))?.source, ...(await store.list()).map((e) => e.source)];
+    // Post-fix: the server's revision history counts as "somewhere" (the fix saves it as a named version).
+    const everywhere = [server.source, ...server.history, (await store.get("doc"))?.source, ...(await store.list()).map((e) => e.source)];
     expect(everywhere).toContain("my paragraph, an hour of work");
     ctl.destroy();
   });

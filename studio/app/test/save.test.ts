@@ -253,22 +253,42 @@ describe("SaveController", () => {
     await tick(5000);
     expect(server.requests.length).toBe(before); // nothing sent while in conflict
     expect(await store.get("doc")).toMatchObject({ source: "mine, edited more", baseVersion: 1 });
-    expect(ctl.resolve("mine")).toBeNull();
+    void ctl.resolve("mine");
     await tick(10);
     expect(ctl.state.kind).toBe("saved");
     expect(server.requests.at(-1)).toMatchObject({ baseVersion: 2, checkpoint: "checkpoint", name: "Kept after a conflict" });
     expect(server.history.map((h) => h.source)).toEqual(["v1 text", "from the other tab", "mine, edited more"]);
   });
 
-  it("'use theirs' adopts the server copy and removes the local entry", async () => {
+  it("'use theirs' first keeps this tab's text as a named version, then puts theirs on top (I5)", async () => {
     server.external("theirs");
     type("mine");
     await tick(1600);
-    expect(ctl.resolve("theirs", (t) => (text = t))).toBe("theirs");
-    await tick(0);
+    const done = ctl.resolve("theirs", (t) => (text = t));
+    await tick(10);
+    expect(await done).toBe(true);
+    expect(text).toBe("theirs");
     expect(ctl.state.kind).toBe("saved");
-    expect(ctl.version).toBe(2);
+    expect(server.history.map((h) => h.source)).toEqual(["v1 text", "theirs", "mine", "theirs"]);
+    expect(server.requests.slice(-2)).toMatchObject([
+      { source: "mine", baseVersion: 2, checkpoint: "checkpoint", name: "Set aside in a conflict" },
+      { source: "theirs", baseVersion: 3, checkpoint: "checkpoint", name: "Used the other version" },
+    ]);
+    expect(ctl.version).toBe(4);
     expect(await store.get("doc")).toBeUndefined();
+  });
+
+  it("'use theirs' that cannot reach the studio changes nothing and stays in conflict", async () => {
+    server.external("theirs");
+    type("mine");
+    await tick(1600);
+    server.modes = ["offline"];
+    const done = ctl.resolve("theirs", (t) => (text = t));
+    await tick(10);
+    expect(await done).toBe(false);
+    expect(text).toBe("mine");
+    expect(ctl.state).toMatchObject({ kind: "conflict", error: expect.stringMatching(/Nothing changed/) });
+    expect((await store.get("doc"))?.source).toBe("mine");
   });
 
   it("saves a named checkpoint even when the text is unchanged", async () => {

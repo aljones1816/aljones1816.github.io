@@ -10,6 +10,8 @@ export const MAX_SLUG = 80;
 /** Largest document source, in UTF-8 bytes. */
 export const MAX_SOURCE_BYTES = 1_000_000;
 export const MAX_LABEL = 120;
+/** In a `u` regex a surrogate pair is one code point, so this matches only unpaired halves. */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 
 const bad = (field: string, message: string) => new HttpError(400, "invalid", message, { field });
@@ -31,6 +33,9 @@ export function source(v: unknown, field = "source"): string {
     throw new HttpError(413, "too_large", `A document can be at most ${MAX_SOURCE_BYTES / 1_000_000} MB.`, { field, limit: MAX_SOURCE_BYTES });
   }
   if (v.includes("\u0000")) throw bad(field, `"${field}" must not contain NUL characters.`);
+  // An unpaired UTF-16 surrogate cannot be stored as UTF-8: D1 would silently turn it into U+FFFD
+  // and the client would show "Saved" for text the server does not hold. Refuse it instead.
+  if (LONE_SURROGATE.test(v)) throw bad(field, `"${field}" contains a broken character (half of an emoji or symbol). Delete it and type it again.`);
   return v;
 }
 

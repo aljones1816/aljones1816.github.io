@@ -42,8 +42,7 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   if (!/^application\/json\b/i.test(ct)) throw new HttpError(415, "unsupported_media_type", "Send the body as application/json.");
   const declared = Number(req.headers.get("Content-Length") ?? "0");
   if (declared > MAX_BODY_BYTES) throw new HttpError(413, "too_large", "The request body is too large.");
-  const buf = await req.arrayBuffer();
-  if (buf.byteLength > MAX_BODY_BYTES) throw new HttpError(413, "too_large", "The request body is too large.");
+  const buf = await readBounded(req, MAX_BODY_BYTES);
   let body: unknown;
   try {
     body = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(buf));
@@ -52,4 +51,32 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "bad_json", "The request body must be a JSON object.");
   return body as Record<string, unknown>;
+}
+
+/**
+ * Read a body with a running byte count, so a chunked body (no Content-Length) or one that lies
+ * about its length is cut off at `max` instead of being buffered whole first.
+ */
+async function readBounded(req: Request, max: number): Promise<Uint8Array> {
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      throw new HttpError(413, "too_large", "The request body is too large.");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }

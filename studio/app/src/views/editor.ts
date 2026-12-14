@@ -8,12 +8,12 @@ import type { Match } from "../router.ts";
 import type { Ctx, RouteName, View } from "../app.ts";
 import { AuthError, OfflineError, SaveError, type PublishCheck, type RevisionMeta, type StudioDocument } from "../api/types.ts";
 import { DocumentEditor, type Mode } from "../editor/modes.ts";
-import { COLLECTIONS, validateFields, type YamlValue } from "../lib/collections.ts";
+import { COLLECTIONS, SLUG_RE, validateFields, type YamlValue } from "../lib/collections.ts";
 import { h, clear } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
 import { onPrefs, prefs, setPrefs } from "../lib/prefs.ts";
-import { SaveController, type SaveState } from "../lib/save.ts";
-import { decideRecovery, type RecoveryDecision } from "../lib/recovery.ts";
+import { SaveController, type LocalHealth, type SaveState } from "../lib/save.ts";
+import { planRecovery, type Offer } from "../lib/recovery.ts";
 import { TabLock } from "../lib/tabs.ts";
 import { formatDate, formatTime, plural, readingMinutes, relative, wordCount } from "../lib/text.ts";
 import { diffLines } from "../lib/diff.ts";
@@ -56,10 +56,18 @@ export function saveIndicator(s: SaveState, onClick?: () => void) {
 /** Errors after which the document can still be opened from this device's cached copy. */
 const transient = (e: unknown) => e instanceof OfflineError || e instanceof AuthError || (e instanceof SaveError && !e.definitive);
 
+/** The Worker's slug rule: only a valid slug is ever sent, so a half-typed one never blocks saving. */
+const validSlug = (s: string) => s.length > 0 && s.length <= 80 && SLUG_RE.test(s);
+
+/** What the studio may truthfully say about unsaved text, given the local journal's health. */
+function whereKept(local: LocalHealth): string {
+  return local === "ok" ? "A copy is kept on this device." : "This browser is not keeping a copy on this device, so they exist only in this tab.";
+}
+
 type Notice =
-  | { kind: "recovery"; decision: Extract<RecoveryDecision, { kind: "restore" | "conflict" }> }
+  | { kind: "recovery"; decision: Offer; more: number }
   | { kind: "tab-readonly" }
-  | { kind: "tab-lost" }
+  | { kind: "tab-lost"; saved: boolean }
   | { kind: "tab-released" }
   | { kind: "taking-over" };
 
@@ -68,7 +76,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   // Ask other tabs while the document loads (one editing tab per document; see lib/tabs.ts).
   const lock = new TabLock(m.params.id, tabId, {
     onTakeRequested: () => stepDown(),
-    onLost: () => setNotice({ kind: "tab-lost" }),
+    onLost: () => setNotice({ kind: "tab-lost", saved: !save.hasUnsaved }),
     onReleased: () => setNotice({ kind: "tab-released" }),
   });
   const role = lock.acquire();
@@ -181,10 +189,14 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     version: doc.version,
     savedAt: doc.updatedAt,
     read: () => editor.value,
-    extra: () => (slug !== doc.slug ? { slug } : {}),
+    slug: doc.slug,
+    // Only a valid slug is sent; the field shows why an invalid one is not (I9).
+    extra: () => (validSlug(slug) ? { slug } : {}),
     onState: (s) => renderSave(s),
+    onFieldError: () => inspector.refresh(),
     onSaved: (r) => {
-      doc = { ...doc, version: r.version, updatedAt: r.savedAt, status: r.status as StudioDocument["status"], slug, source: r.source };
+      // The slug the server acknowledged, not whatever is in the field now (I4).
+      doc = { ...doc, version: r.version, updatedAt: r.savedAt, status: (r.status ?? doc.status) as StudioDocument["status"], slug: r.slug ?? doc.slug, source: r.source };
       void store.putDoc(doc).catch(() => undefined);
       if (openedFromCache) {
         openedFromCache = null; // the studio answered: this is the server's copy again
@@ -224,35 +236,49 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     notice = n;
     if (n) setReadOnly(true);
     renderNotice();
+    renderSave(save.state);
   }
+  /**
+   * Unsaved text from earlier sessions or other tabs (each tab has its own journal entry): clear
+   * what the server already has, and offer the newest of the rest, one at a time.
+   */
   async function checkRecovery() {
-    const entry = await store.get(doc.id).catch(() => undefined);
-    const d = decideRecovery(entry, { version: doc.version, source: doc.source, headSaveId: doc.headSaveId });
-    if (d.kind === "discard") void store.clearIfSaved(doc.id, d.entry.source).catch(() => undefined);
-    if (d.kind === "restore" || d.kind === "conflict") setNotice({ kind: "recovery", decision: d });
+    const entries = await store.listForDoc(doc.id).catch(() => []);
+    const plan = planRecovery(entries, { version: doc.version, source: doc.source, headSaveId: doc.headSaveId }, tabId);
+    for (const e of plan.discard) void store.clearIfSaved(e.docId, e.tabId, e.source).catch(() => undefined);
+    if (plan.offer) setNotice({ kind: "recovery", decision: plan.offer, more: plan.more });
   }
-  function applyRecovery(d: Extract<RecoveryDecision, { kind: "restore" | "conflict" }>) {
+  async function applyRecovery(d: Offer) {
     closeRevision();
     loadText(d.entry.source);
     setNotice(null);
     setReadOnly(false);
     // On top of the server's current version; a conflict copy is kept as a named revision so the
-    // server's text, saved in between, stays in history right below it.
-    if (d.kind === "restore") save.recovered(doc.version);
-    else save.recovered(doc.version, "checkpoint", "Recovered from this device");
+    // server's text, saved in between, stays in history right below it (the server keeps it).
+    // The entry's unacknowledged save id: if the server's head turns out to be that save, it is ours.
+    const sent = d.kind === "restore" ? save.recovered(doc.version, undefined, undefined, d.entry.pendingSaveId) : save.recovered(doc.version, "checkpoint", "Recovered from this device", d.entry.pendingSaveId);
+    // The recovered text is in this tab's own journal entry now; only then drop the old one.
+    await save.settled();
+    if (save.localHealth === "ok" || (await sent)) await store.clearIfSaved(d.entry.docId, d.entry.tabId, d.entry.source).catch(() => undefined);
+    await checkRecovery();
   }
-  async function discardRecovery(d: Extract<RecoveryDecision, { kind: "restore" | "conflict" }>) {
+  async function discardRecovery(d: Offer) {
     if (!confirm("Discard the unsaved changes found on this device? They cannot be recovered afterwards.")) return;
-    await store.clearIfSaved(doc.id, d.entry.source).catch(() => undefined);
+    await store.clearIfSaved(d.entry.docId, d.entry.tabId, d.entry.source).catch(() => undefined);
     closeRevision();
     setNotice(null);
     setReadOnly(false);
+    await checkRecovery();
   }
-  /** Another tab is taking over: save what we have, then become read-only. */
+  /**
+   * Another tab is taking over: try to save (up to 3 s), journal whatever is in the editor, and
+   * become read-only. If the save did not get through, the text stays in this tab's journal entry
+   * and the taker offers to recover it; the banner here says which of the two happened.
+   */
   async function stepDown() {
     await Promise.race([save.save(), new Promise((r) => setTimeout(r, 3000))]);
+    setReadOnly(true); // pause() journals the editor's text first
     await save.settled();
-    setReadOnly(true);
   }
   async function takeOver() {
     setNotice({ kind: "taking-over" });
@@ -266,7 +292,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     }
     slug = doc.slug;
     loadText(doc.source);
-    save.adopt(doc.version, editor.value, doc.updatedAt);
+    save.adopt(doc.version, editor.value, doc.updatedAt, doc.slug);
     setNotice(null);
     setReadOnly(false);
     renderKicker();
@@ -280,16 +306,17 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       const e = n.decision.entry;
       const when = `${formatDate(new Date(e.updatedAt).toISOString())}, ${formatTime(new Date(e.updatedAt).toISOString())}`;
       const compare = h("button", { class: "btn btn--sm", type: "button", on: { click: () => showCompare(doc.source, e.source, "recovery") } }, "Compare");
+      const more = n.more ? ` ${plural(n.more, "more unsaved copy", "more unsaved copies")} will be offered after this one.` : "";
       const discard = h("button", { class: "btn btn--sm", type: "button", on: { click: () => void discardRecovery(n.decision) } }, "Discard");
       noticeSlot.append(
         n.decision.kind === "restore"
-          ? bannerEl("warn", "restore", "Unsaved changes were found on this device.", `They are from ${when} and never reached the studio. Restore them to keep writing where you left off.`, [compare, discard, h("button", { class: "btn btn--sm btn--primary", type: "button", "data-recovery": "restore", on: { click: () => applyRecovery(n.decision) } }, "Restore")], "recovery")
+          ? bannerEl("warn", "restore", "Unsaved changes were found on this device.", `They are from ${when} and never reached the studio. Restore them to keep writing where you left off.${more}`, [compare, discard, h("button", { class: "btn btn--sm btn--primary", type: "button", "data-recovery": "restore", on: { click: () => void applyRecovery(n.decision) } }, "Restore")], "recovery")
           : bannerEl(
               "error",
               "conflict",
               "This device has changes to an older version.",
-              `They are from ${when}, written on version ${e.baseVersion}; the studio has version ${doc.version}, saved ${relative(doc.updatedAt)}. Keeping them saves them on top, and the studio's version stays in history.`,
-              [compare, discard, h("button", { class: "btn btn--sm btn--primary", type: "button", "data-recovery": "keep", on: { click: () => applyRecovery(n.decision) } }, "Keep this device's copy")],
+              `They are from ${when}, written on version ${e.baseVersion}; the studio has version ${doc.version}, saved ${relative(doc.updatedAt)}. Keeping them saves them on top, and the studio's version stays in history.${more}`,
+              [compare, discard, h("button", { class: "btn btn--sm btn--primary", type: "button", "data-recovery": "keep", on: { click: () => void applyRecovery(n.decision) } }, "Keep this device's copy")],
               "recovery",
             ),
       );
@@ -298,14 +325,22 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
         n.kind === "tab-readonly"
           ? ["This document is open in another tab.", "To keep both copies from overwriting each other, this tab is read-only. Take over to edit here; the other tab saves and steps aside."]
           : n.kind === "tab-lost"
-            ? ["Editing moved to another tab.", "Your changes here were saved first. This tab is now read-only."]
+            ? n.saved
+              ? ["Editing moved to another tab.", "Your changes here were saved first. This tab is now read-only."]
+              : [
+                  "Editing moved to another tab, but your latest changes here are not saved.",
+                  save.localHealth === "ok"
+                    ? "They are kept on this device, and the other tab offers to recover them. This tab is now read-only."
+                    : "This browser is not keeping a copy on this device: copy them from this tab before closing it. This tab is now read-only.",
+                ]
             : ["The other tab closed this document.", "You can edit it here now."];
       noticeSlot.append(bannerEl("warn", "inspector", text[0], text[1], [h("button", { class: "btn btn--sm btn--primary", type: "button", "data-takeover": "", on: { click: () => void takeOver() } }, n.kind === "tab-released" ? "Edit here" : "Take over")], "tabs"));
     } else if (n?.kind === "taking-over") {
       noticeSlot.append(bannerEl("warn", "inspector", "Taking over…", "Waiting for the other tab to save.", [], "tabs"));
     }
     if (openedFromCache !== null && n?.kind !== "tab-readonly") {
-      noticeSlot.prepend(bannerEl("warn", "cloudOff", "The studio cannot be reached.", `This is the copy kept on this device, from ${relative(new Date(openedFromCache).toISOString())}. You can keep writing: changes stay here and are saved as soon as the studio is back.`, [], "cached"));
+      const keep = save.localHealth === "ok" ? "changes are kept on this device and saved as soon as the studio is back" : "changes are saved as soon as the studio is back, but until then they exist only in this tab";
+      noticeSlot.prepend(bannerEl("warn", "cloudOff", "The studio cannot be reached.", `This is the copy this device cached ${relative(new Date(openedFromCache).toISOString())}. You can keep writing: ${keep}.`, [], "cached"));
     }
     scroller.classList.toggle("has-banner", !!banner.firstChild || !!noticeSlot.firstChild);
   }
@@ -314,34 +349,58 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     clear(saveSlot);
     saveSlot.append(saveIndicator(s, () => (s.kind === "failed" || s.kind === "offline" ? void save.save() : undefined)));
     clear(banner);
-    if (s.kind === "offline")
+    // No local safety net: say so, for as long as it lasts (I1). Never claim a copy on this device.
+    const local = save.localHealth;
+    if (local !== "ok")
       banner.append(
-        bannerEl("warn", "cloudOff", "You are offline.", "Your latest changes are not saved yet. Keep this tab open: they will save as soon as the connection returns.", []),
+        bannerEl(
+          "warn",
+          "error",
+          "This browser is not keeping a local copy.",
+          local === "failing"
+            ? "Saving to this device failed (storage may be full or blocked). Changes reach the studio while it is reachable; anything not yet saved exists only in this tab."
+            : "Storage on this device is unavailable (private browsing or blocked by settings). Changes reach the studio while it is reachable; anything not yet saved exists only in this tab.",
+          [],
+          "local",
+        ),
       );
+    // A tab that handed editing to another tab no longer retries: its notice says where the text is.
+    const steppedDown = notice?.kind === "tab-lost";
+    if (steppedDown) {
+      /* no retry banner: nothing is retried from a read-only tab */
+    } else if (s.kind === "offline")
+      banner.append(bannerEl("warn", "cloudOff", "You are offline.", `Your latest changes are not saved yet. ${whereKept(local)} Keep this tab open: they will save as soon as the connection returns.`, []));
     else if (s.kind === "failed") {
       const secs = s.retryAt ? Math.max(1, Math.round((s.retryAt - Date.now()) / 1000)) : null;
-      banner.append(bannerEl("error", "error", "Saving failed.", `${s.message} Your changes are still here${secs ? `; retrying in ${secs} s` : ""}.`, [h("button", { class: "btn btn--sm", type: "button", on: { click: () => void save.save() } }, "Retry now")]));
+      banner.append(bannerEl("error", "error", "Saving failed.", `${s.message} Your changes are still in this tab${local === "ok" ? " and on this device" : " only"}${secs ? `; retrying in ${secs} s` : ""}.`, [h("button", { class: "btn btn--sm", type: "button", on: { click: () => void save.save() } }, "Retry now")]));
     } else if (s.kind === "conflict")
       banner.append(
         bannerEl(
           "error",
           "conflict",
           "This document changed somewhere else.",
-          `Another tab or device saved version ${s.theirs.version} at ${formatTime(s.theirs.savedAt)}, after this copy was opened. Your edits here are not saved yet.`,
+          `Another tab or device saved version ${s.theirs.version} at ${formatTime(s.theirs.savedAt)}, after this copy was opened. Your edits here are not saved yet. Whichever you choose, both versions stay in history.${s.error ? ` ${s.error}` : ""}`,
           [
             h("button", { class: "btn btn--sm", type: "button", on: { click: () => showCompare(s.theirs.source, editor.value, "conflict") } }, "Compare"),
-            h("button", { class: "btn btn--sm", type: "button", on: { click: () => resolveConflict("theirs") } }, "Use the other version"),
-            h("button", { class: "btn btn--sm btn--primary", type: "button", on: { click: () => resolveConflict("mine") } }, "Keep mine"),
+            h("button", { class: "btn btn--sm", type: "button", "data-resolve": "theirs", on: { click: () => void resolveConflict("theirs") } }, "Use the other version"),
+            h("button", { class: "btn btn--sm btn--primary", type: "button", "data-resolve": "mine", on: { click: () => void resolveConflict("mine") } }, "Keep mine"),
           ],
         ),
       );
     scroller.classList.toggle("has-banner", !!banner.firstChild || !!noticeSlot.firstChild);
   }
 
-  function resolveConflict(choice: "mine" | "theirs") {
-    if (choice === "theirs" && !confirm("Use the other version? Your edits in this tab will be discarded; the other version is already saved.")) return;
-    save.resolve(choice, (theirs) => loadText(theirs));
+  async function resolveConflict(choice: "mine" | "theirs") {
+    if (choice === "theirs" && !confirm("Use the other version? Your text in this tab is first saved as a named version (“Set aside in a conflict”), so you can get it back from History.")) return;
     closeRevision();
+    if (choice === "mine") return void (await save.resolve("mine"));
+    // Read-only while the two saves run, so nothing typed meanwhile is lost (M6).
+    setReadOnly(true);
+    try {
+      await save.resolve("theirs", (theirs) => loadText(theirs));
+    } finally {
+      if (!notice) setReadOnly(false);
+    }
   }
 
   let pendingRefresh: ReturnType<typeof setTimeout> | undefined;
@@ -443,7 +502,8 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       editor.setField(k, v);
       if (k === "date") renderKicker();
     },
-    slugTaken: () => false,
+    // A slug the server refused as taken is shown as such until the author changes it.
+    slugTaken: (s) => s === save.rejectedSlug,
     richDoc: () => editor.rich.view.state.doc,
     gotoHeading: (i) => {
       let n = -1;
@@ -557,17 +617,21 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   async function restore(r: RevisionMeta) {
     if (readOnly || !(await save.save())) return;
     let next: StudioDocument;
+    // Read-only while the request runs: nothing typed meanwhile can be replaced by the restore (M6).
+    setReadOnly(true);
     try {
       next = await api.restoreRevision(doc.id, r.id, save.version);
     } catch (e) {
+      if (!notice) setReadOnly(false);
       renderSave({ kind: "failed", message: `Restoring failed: ${(e as Error).message}`, retryAt: null });
       return;
     }
+    if (!notice) setReadOnly(false);
     doc = next;
     slug = next.slug;
     void store.putDoc(next).catch(() => undefined);
     loadText(next.source);
-    save.adopt(next.version, editor.value, next.updatedAt);
+    save.adopt(next.version, editor.value, next.updatedAt, next.slug);
     renderKicker();
     renderPublishBtn();
     inspector.clearRevision();
@@ -685,7 +749,11 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
     if (!save.hasUnsaved) return true;
     if (await save.save()) return true;
     await save.settled();
-    return confirm("Your latest changes have not reached the studio yet. They are kept on this device and will be offered when you open this document again. Leave anyway?");
+    return confirm(
+      save.localHealth === "ok"
+        ? "Your latest changes have not reached the studio yet. They are kept on this device and will be offered when you open this document again. Leave anyway?"
+        : "Your latest changes have not reached the studio yet, and this browser is not keeping a copy on this device. If you leave, they are lost. Leave anyway?",
+    );
   });
 
   // ---------------- assemble ----------------

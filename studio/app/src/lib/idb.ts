@@ -11,10 +11,10 @@ export function promisify<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-export function openDb(name: string, version: number, upgrade: (db: IDBDatabase, oldVersion: number) => void, factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
+export function openDb(name: string, version: number, upgrade: (db: IDBDatabase, oldVersion: number, tx: IDBTransaction) => void, factory: IDBFactory = indexedDB): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = factory.open(name, version);
-    req.onupgradeneeded = (e) => upgrade(req.result, (e as IDBVersionChangeEvent).oldVersion);
+    req.onupgradeneeded = (e) => upgrade(req.result, (e as IDBVersionChangeEvent).oldVersion, req.transaction!);
     req.onsuccess = () => {
       const db = req.result;
       // Another tab upgraded the schema: close so it can proceed; we reopen on next use.

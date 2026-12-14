@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,59 @@ function terrainPlates(): Plugin {
   };
 }
 
+// ---------------------------------------------------------------- /api proxy (local dev only)
+//
+// The Worker's local dev auth bypass needs a secret token (studio/worker/src/auth.ts) because
+// `wrangler dev` cannot tell it the real socket peer. This proxy is the only thing that knows the
+// token, and it adds it only for clients connected over loopback; LAN clients (`vite --host`, a
+// phone on the same Wi-Fi) are refused before they reach the Worker. To use the studio from a
+// phone, see studio/docs/PERSISTENCE.md, "Trying the studio on an iPhone or iPad".
+
+const API_TARGET = `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}`;
+const TOKEN_HEADER = "x-studio-dev-token";
+
+/** STUDIO_DEV_TOKEN from the environment (the dev launcher sets a per-run one), else studio/worker/.dev.vars. */
+function devToken(): string | null {
+  if (process.env.STUDIO_DEV_TOKEN) return process.env.STUDIO_DEV_TOKEN;
+  try {
+    const vars = fs.readFileSync(path.join(SITE, "studio/worker/.dev.vars"), "utf8");
+    return /^\s*STUDIO_DEV_TOKEN\s*=\s*"?([^"\s]+)"?\s*$/m.exec(vars)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const isLoopback = (addr: string | undefined) => !!addr && /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/.test(addr);
+
+/** Refuse /api to anything but a loopback client, before Vite's own proxy runs. */
+function loopbackOnlyApi(): Plugin {
+  const guard = (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse, next: () => void) => {
+    if (!(req.url ?? "").startsWith("/api") || isLoopback(req.socket.remoteAddress)) return next();
+    res.statusCode = 403;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ error: "lan_refused", message: "The local studio API only answers this computer. Use a tunnel with Cloudflare Access to try it on another device." }));
+  };
+  return {
+    name: "survey-studio:loopback-only-api",
+    configureServer: (server) => void server.middlewares.use(guard),
+    configurePreviewServer: (server) => void server.middlewares.use(guard),
+  };
+}
+
+function apiProxy(): ProxyOptions {
+  const token = devToken();
+  return {
+    target: API_TARGET,
+    changeOrigin: true,
+    configure(proxy) {
+      proxy.on("proxyReq", (proxyReq, req) => {
+        proxyReq.removeHeader(TOKEN_HEADER); // never forward a client-supplied one
+        if (token && isLoopback(req.socket.remoteAddress)) proxyReq.setHeader(TOKEN_HEADER, token);
+      });
+    },
+  };
+}
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -42,9 +95,9 @@ export default defineConfig({
       "@site-modules": path.join(SITE, "node_modules"),
     },
   },
-  plugins: [terrainPlates()],
+  plugins: [terrainPlates(), loopbackOnlyApi()],
   // /api goes to the Worker (`npm run dev -w @survey-studio/worker`, wrangler dev on 8787).
-  server: { port: 4175, strictPort: true, fs: { allow: [SITE] }, proxy: { "/api": { target: `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}`, changeOrigin: true } } },
-  preview: { port: 4176, strictPort: true, proxy: { "/api": { target: `http://127.0.0.1:${process.env.STUDIO_API_PORT ?? 8787}`, changeOrigin: true } } },
+  server: { port: 4175, strictPort: true, fs: { allow: [SITE] }, proxy: { "/api": apiProxy() } },
+  preview: { port: 4176, strictPort: true, proxy: { "/api": apiProxy() } },
   build: { target: "es2022", sourcemap: false, chunkSizeWarningLimit: 900 },
 });

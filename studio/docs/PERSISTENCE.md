@@ -3,18 +3,23 @@
 How Survey Studio stores writing, saves it, recovers it after failures and keeps its history.
 Code: `studio/worker/` (API, D1 schema), `studio/app/src/api/http.ts` (client),
 `studio/app/src/lib/{save,journal,idb,recovery,tabs}.ts` (autosave, local journal, recovery,
-tabs). Tests: `studio/worker/test/`, `studio/app/test/{save,recovery}.test.ts`,
-`studio/app/scripts/e2e-persistence.cjs`.
+tabs). Tests: `studio/worker/test/`, `studio/app/test/{save,recovery,review}.test.ts`,
+`studio/app/scripts/e2e-persistence.cjs`. The fixes for the Phase C review
+(`REVIEW_PHASE_C.md`) are covered by `worker/test/review.test.ts`, `app/test/review.test.ts` and
+the reviewer's own suite in `studio/review/`.
 
 ## Running it locally
 
 ```sh
 cd studio
-cp worker/.dev.vars.example worker/.dev.vars   # localhost-only auth bypass (gitignored)
 npm run seed -w @survey-studio/worker           # migrations + import src/content into local D1
-npm run dev -w @survey-studio/worker            # wrangler dev on 127.0.0.1:8787
-npm run dev:http -w @survey-studio/app          # Vite on :4175, /api proxied to :8787
+npm run dev                                     # wrangler dev on 127.0.0.1:8787 + Vite on 127.0.0.1:4175,
+                                                # with a fresh dev token for this run; Ctrl+C stops both
 ```
+
+To start the two separately (`npm run dev -w @survey-studio/worker`, then
+`npm run dev:http -w @survey-studio/app`), copy `worker/.dev.vars.example` to `worker/.dev.vars`
+(gitignored) and put a random token in it (`openssl rand -hex 24`). Both processes read it.
 
 `npm run dev -w @survey-studio/app` (no `:http`) still runs on the in-browser fake API.
 `?api=http` / `?api=fake` switches in dev. Production builds use http.
@@ -38,8 +43,20 @@ browser ── editor ── SaveController ──► IndexedDB journal   (every
   Word counts above 200 KB use a single-pass estimate so the 1 MB case stays under 10 ms.
   Rendering, validation and the publish diff all run in the browser (`app/src/api/plan.ts`).
 * **Auth** (`src/auth.ts`): fails closed. Every route returns 401 unless one of two things holds:
-  * the request is local dev: `STUDIO_DEV_AUTH_BYPASS=1` is set (only in `.dev.vars`) AND the
-    request URL's host is loopback AND any `CF-Connecting-IP` is loopback;
+  * the request is local dev. All of these must hold:
+    * `STUDIO_DEV_AUTH_BYPASS=1` is set (only in `.dev.vars` or `--var`, never deployed);
+    * `STUDIO_DEV_TOKEN` (24+ characters) is set, and the request carries it in
+      `X-Studio-Dev-Token`;
+    * the URL host is loopback;
+    * there are no forwarding headers (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`,
+      `X-Forwarded-Host`), and any `CF-Connecting-IP` is loopback.
+
+    The token is what proves the client is on this computer. `wrangler dev` cannot report the
+    real socket peer: it copies a client-sent `CF-Connecting-IP` through, and `request.cf` is a
+    canned mock. So Host and IP checks alone are spoofable from the LAN (review finding I8). Only
+    the Vite dev proxy knows the token, and it adds it only for requests whose socket peer is
+    loopback. It also refuses `/api` with 403 to any non-loopback client, so `vite --host` never
+    exposes drafts;
   * an `AccessVerifier` accepts the request. Phase C's verifier rejects everything; Phase F
     implements the Access JWT check behind the same interface.
 
@@ -79,6 +96,21 @@ Snapshots win against the D1 Free limits (100k rows written per day, 500 MB per 
 * **Safety.** Every revision is complete on its own: restoring, exporting and diffing never
   replay a chain, and a damaged row damages one version, not every later one.
 
+### Trying the studio on an iPhone or iPad
+
+Do **not** run `vite --host` or `wrangler dev --ip 0.0.0.0` for this. The dev bypass is for this
+computer only. With `--host`, the phone gets the page, but every `/api` request gets 403 from the
+proxy, by design. To try it on a phone:
+
+* **Recommended:** use a preview deployment behind Cloudflare Access (Phase F), and sign in on
+  the phone like on any other device.
+* **Or:** run a Cloudflare Tunnel (`cloudflared tunnel`) to the local Vite server, with an
+  Access application in front of the tunnel hostname. Access then authenticates the phone. Until
+  the Worker verifies Access JWTs (Phase F), the tunnelled API answers 401, so this only becomes
+  useful after Phase F. That is the point: nothing reaches drafts without real authentication.
+
+Never put the dev token on the phone, in a URL, or in a shared `.dev.vars`.
+
 ### Retention rules (enforced in SQL guards and tested)
 
 1. Every save inserts a new snapshot and moves the head.
@@ -90,7 +122,17 @@ Snapshots win against the D1 Free limits (100k rows written per day, 500 MB per 
 3. **Thinning.** When a new window starts, unnamed autosaves older than 7 days are deleted,
    except the last one of each UTC day.
 4. Never deleted: the head, the published revision, and every `create`, `checkpoint`,
-   `restore`, `publish` and `import` revision. Revisions are never updated.
+   `restore`, `publish` and `import` revision.
+5. **Kept autosaves.** An autosave that matters beyond its window is given a label, and labelled
+   revisions are never coalesced or thinned (review finding I6):
+   * the head shown as "the other version" in any 409 ("Other version in a conflict");
+   * the previous head when a different tab or device saves a named version on top of it, as in
+     conflict "keep mine", recovery or take-over ("Other tab or device, before a saved version");
+   * the version a restore replaced ("Before a restore");
+   * the version before a large deletion: more than 300 characters and more than 30 % of the
+     text ("Before a large deletion"). Such a save also starts a new window (M9).
+
+   Apart from setting this label, revisions are never updated.
 
 ## Save semantics (API)
 
@@ -102,7 +144,9 @@ Snapshots win against the D1 Free limits (100k rows written per day, 500 MB per 
    false conflict. The same id with different content returns 422.
 2. **Stale base.** If `baseVersion` is not the current version, the server returns **409**
    with `current: {version, savedAt, source, saveId, hash}`. It never overwrites.
-3. An autosave with identical content and no rename writes nothing.
+3. An autosave with identical content and no rename writes nothing. This also holds on a
+   **stale** base: if the server already holds exactly this text (for example a retry after a
+   publish cleared `last_save_id`), it answers with the current version instead of a 409 (M3).
 4. Otherwise one `db.batch` (a single transaction) runs:
    * `UPDATE … WHERE id = ? AND version = base`;
    * the snapshot `INSERT … WHERE head_revision_id = <fresh id>`;
@@ -110,6 +154,11 @@ Snapshots win against the D1 Free limits (100k rows written per day, 500 MB per 
 
    If the conditional update loses a race, the statements after it do nothing and the request
    gets a 409.
+
+Inputs: a source with an unpaired UTF-16 surrogate is refused with 400 (D1 would store U+FFFD,
+and the client would show "Saved" for text the server does not hold, M4). Request bodies are
+read as a stream with a running byte count (M8). Lists are capped (2,000 documents, 1,000
+revisions) and report the full count in `X-Studio-Total`; the UI says when a list is cut (M7).
 
 Restore (`POST …/revisions/:rid/restore {baseVersion}`) adds a `restore` revision with the old
 content on top. Publish (`POST …/publish {baseVersion}`) adds an immutable `publish` snapshot and
@@ -131,12 +180,23 @@ points the public copy at it. Phase E will add the GitHub commit before this ste
                                                               └─ 409 ───────────────────► conflict
                                          conflict ── Keep mine ──► saving (checkpoint "Kept after a conflict",
                                                                     on top of theirs)
-                                         conflict ── Use the other version ──► saved (theirs)
+                                         conflict ── Use the other version ──► saving (mine as checkpoint
+                                                     "Set aside in a conflict", then theirs as
+                                                     checkpoint "Used the other version") ──► saved
 ```
 
-* **Journal first.** Every edit is written to IndexedDB about 400 ms later. Each save writes the
-  text first, then sends it. A journal entry is `{docId, baseVersion, source, updatedAt,
-  pendingSaveId}`.
+* **Journal first.** The first edit after a pause is written to IndexedDB at once. While typing
+  continues it is written at least every 1.5 s, and again 400 ms after typing stops (M1). Each
+  save writes the text first, then sends it. A journal entry is `{docId, tabId, baseVersion,
+  source, updatedAt, pendingSaveId}`. There is **one entry per tab** (key `[docId, tabId]`,
+  IndexedDB schema v2; v1 entries are migrated as tab `legacy`), so tabs never overwrite or
+  re-base each other's unsaved text (I3).
+* **Honest about the local copy (I1).** If IndexedDB is missing or blocked, the store is
+  memory-only (`durable: false`). If a write fails (quota), every save state carries
+  `local: "failing"`. In both cases the editor shows a persistent "This browser is not keeping a
+  local copy" banner, and no message (offline, failed, cached copy, leave confirmation, expired
+  session) says "kept on this device". The app also asks for persistent storage
+  (`navigator.storage.persist()`).
 * **Saved means saved.** "Saved" appears only when the server acknowledged exactly the text in
   the editor. If you typed while a save was in flight, the state stays "Unsaved changes" and
   another save follows. A unit test checks this on every state change, across a random
@@ -146,10 +206,25 @@ points the public copy at it. Phase E will add the GitHub commit before this ste
   **same** save id before sending anything newer. A deterministic 4xx (413, 422) drops it.
 * **Clearing the journal.** An entry is cleared only by a compare-and-delete after a confirmed
   save of that exact text. If newer text was written, the entry's base moves to the new version
-  instead.
+  instead. A tab only ever clears or re-bases its own entry.
+* **Slug.** Only a slug that passes the slug rule is sent, so a half-typed one never blocks
+  saving the text (I9). A slug the server refuses (taken) is shown on the field, and the text is
+  saved without it. "Saved" requires the server to hold the slug in the field. `doc.slug` is
+  set from the slug the acknowledged request carried, not from the field (I4).
+* **409s that are not conflicts.** If the 409's current copy is exactly the text being saved,
+  or its head save id is one this tab (or the journal entry it recovered) sent, the client
+  rebases silently (M3). A 2xx that is not a save result is never taken as an acknowledgement.
 * **Flushing.** On `visibilitychange` (hidden) and `pagehide`, the controller journals and
-  starts a save immediately. It never relies on unload events alone.
-* **Opening a document**: `decideRecovery(journal, server)` (`lib/recovery.ts`).
+  sends the unsaved text immediately, without waiting for the journal write, using
+  `fetch(..., {keepalive: true})` when the body is under about 60 KB (M2). It never relies on
+  unload events alone. `pause()` (read-only, step-down) journals the editor's text before it
+  stops the timers (I7).
+* **Read-only while a request runs (M6).** The editor is read-only during a restore and during
+  "Use the other version", and a taking-over tab is read-only until it owns the document.
+* **Opening a document**: `planRecovery(entries, server, thisTab)` (`lib/recovery.ts`) looks at
+  every entry for the document except this tab's own. It clears those the server already has
+  and offers the newest of the rest, one at a time. Each entry is judged by
+  `decideRecovery(entry, server)`:
   * No entry: nothing happens.
   * Same text as the server: the entry is cleared silently.
   * Base = server version: the editor offers **Restore / Compare / Discard**. The editor is
@@ -164,28 +239,42 @@ points the public copy at it. Phase E will add the GitHub commit before this ste
 
 ## Multiple tabs (the choice)
 
-The first tab to open a document edits it. A second tab in the same browser learns this over
-`BroadcastChannel` and becomes **read-only**, with a **Take over** action:
+The first tab to open a document edits it. Ownership is a **Web Lock**
+(`navigator.locks.request("survey-studio:doc:<id>", {ifAvailable: true})`) held for as long as
+the tab edits the document (I2). The browser grants it to exactly one tab, releases it when a
+tab closes or crashes, and keeps it through freezing. A tab that finds the lock taken waits up to
+a second (the holder may be a tab that is closing or reloading), then becomes **read-only** with
+a **Take over** action, and queues for the lock.
 
-1. The taker asks the owner to step aside.
-2. The owner saves, waits for its journal writes to finish, and becomes read-only.
-3. The taker reloads the server copy and checks the journal.
+1. The taker asks the owner to step aside over `BroadcastChannel`.
+2. The owner tries to save (up to 3 s) and journals the editor's text, becomes read-only, and
+   releases the lock. Its banner says whether its changes were saved. If they were not, it says
+   where they are: kept on this device and offered in the other tab, or, without local storage,
+   only in this tab (I7).
+3. The taker gets the lock, reloads the server copy, and is offered the owner's unsaved journal
+   entry, if there is one.
 
-If the owner does not answer within 4 s (crashed or frozen), the taker proceeds anyway. Ties go
-to the lower tab id. When the owner closes, read-only tabs offer "Edit here".
+If the owner does not let go within 4 s (frozen or hung), the taker **steals** the lock. The old
+owner's lock request then rejects, and it steps down and says so. Ownership is re-checked on
+`pageshow` from the back/forward cache and on `resume`. When the owner closes, a read-only tab is
+granted the lock and offers "Edit here".
 
-This is a convenience layer, not the safety net. Two devices, two browser profiles, a browser
-without `BroadcastChannel`, or any race in the handshake all fall through to the server's
-optimistic concurrency. A stale save gets a 409 and the conflict UI, never a silent overwrite.
-End-to-end scenario 5 tests exactly that.
+Without Web Locks, a `BroadcastChannel` handshake stands in. A tab that is still deciding
+answers other tabs' "who" with its own claim, and the earlier claim wins.
+
+This is a convenience layer, not the safety net. Two devices, two browser profiles, or any gap
+in the protocol all fall through to the server's optimistic concurrency. A stale save gets a 409
+and the conflict UI, never a silent overwrite. End-to-end scenario 5 tests exactly that.
 
 ## Known gaps
 
 * Phase F must implement `accessJwtVerifier`. Until then a deployed Worker answers 401 to
   everything, which is the intended fail-closed behaviour.
 * There is no rate limiting. The design relies on Access plus the D1 daily caps.
-* "Use the other version" discards this tab's unsaved text after a confirmation. That text is
-  not kept anywhere.
+* "Use the other version" needs the studio to be reachable, because it saves this tab's text as
+  a named version first. Offline it changes nothing and says so.
+* The JSON export now says which revision is the head and which is published
+  (`headRevisionId`, `publishedRevisionId`), but there is still no import script.
 * Read-only tabs block typing in the canvas and frontmatter edits from the inspector. Media and
   publish flows (Phase E) will need the same guard.
 * The document cache keeps every opened document indefinitely. There is no cleanup yet, and it

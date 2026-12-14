@@ -4,7 +4,7 @@
  */
 import type { Match } from "../router.ts";
 import type { Ctx, RouteName, View } from "../app.ts";
-import type { Collection, DocStatus, DocSummary, ListQuery } from "../api/types.ts";
+import { MAX_LISTED_DOCUMENTS, type Collection, type DocStatus, type DocSummary, type ListQuery } from "../api/types.ts";
 import { h, clear } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
 import { COLLECTIONS, COLLECTION_ORDER } from "../lib/collections.ts";
@@ -91,6 +91,8 @@ export async function libraryView(m: Match<RouteName>, ctx: Ctx): Promise<View> 
         ),
       );
     } else for (const d of shown) list.append(row(d));
+    // The server lists at most MAX_LISTED_DOCUMENTS; say so rather than look complete (M7).
+    if (docs.length >= MAX_LISTED_DOCUMENTS) list.append(h("li", { class: "doc-list__empty", "data-truncated": "" }, `Showing the first ${docs.length.toLocaleString("en-GB")} documents. Narrow the list with search or a collection to see the rest.`));
     list.setAttribute("aria-busy", "false");
     live.textContent = q.search ? `${plural(shown.length, "result")} for ${q.search}` : plural(shown.length, "document");
     countEl.textContent = plural(shown.length, "document");
