@@ -87,7 +87,11 @@ function splitMedia(node: MdNode): { images: MdNode[]; rest: MdNode[] } {
 }
 
 function layoutClass(block: string, layout: string | null | undefined) {
-  return layout && layout !== "normal" ? ` ${block}--${layout} layout--${layout}` : "";
+  // Values reaching here are already restricted to the component's allowlist (renderDirective);
+  // escaped anyway so attribute output is safe by construction.
+  if (!layout || layout === "normal") return "";
+  const l = escapeAttr(layout);
+  return ` ${block}--${l} layout--${l}`;
 }
 
 function img(r: HtmlRenderer, n: MdNode, extra = "", sizes: string | null = null) {
@@ -466,9 +470,31 @@ export function validateDirectives(root: MdNode, resolvers: Resolvers = {}): Dia
   return out;
 }
 
+/**
+ * The attributes a renderer is allowed to see: only those the component declares, and only values
+ * that pass its allowlist (`values`) or `pattern`; an invalid value is dropped so the renderer falls
+ * back to the default. Validation reports the problem; rendering never depends on it having run.
+ */
+export function allowedAttributes(spec: ComponentSpec, attrs: MdNode["attributes"]): NonNullable<MdNode["attributes"]> {
+  const out: NonNullable<MdNode["attributes"]> = [];
+  for (const [k, v] of attrs ?? []) {
+    const a = Object.prototype.hasOwnProperty.call(spec.attrs, k) ? spec.attrs[k] : undefined;
+    if (!a) continue;
+    if (a.boolean) {
+      out.push([k, null]);
+      continue;
+    }
+    if (v === null) continue;
+    if (a.values && !a.values.includes(v)) continue;
+    if (a.pattern && !a.pattern.test(v)) continue;
+    out.push([k, v]);
+  }
+  return out;
+}
+
 export function renderDirective(node: MdNode, r: HtmlRenderer, ctx: RenderCtx): string | undefined {
   const spec = COMPONENT_MAP.get(node.name ?? "");
   if (!spec) return undefined;
   if ((spec.kind === "container") !== (node.type === "containerDirective")) return undefined;
-  return spec.render(node, r, ctx);
+  return spec.render({ ...node, attributes: allowedAttributes(spec, node.attributes) }, r, ctx);
 }

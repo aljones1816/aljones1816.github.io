@@ -33,16 +33,22 @@ export interface StudioMarkdownOptions {
   drafts?: { show: boolean };
   resolvers?: Resolvers;
   /**
-   * Collections whose raw HTML is passed through unsanitized because it is hand-written in the
-   * repository and reviewed in git (e.g. ["pages"] for the colophon's colour swatches).
-   * Everything the studio publishes is sanitized.
+   * Fail the build on error-level diagnostics (an invalid component attribute, raw HTML the
+   * sanitizer removed, a math error…). Default: on everywhere except `astro dev`
+   * (NODE_ENV "development"), so a document the studio would refuse can never ship by
+   * another route, such as a direct commit (REVIEW_SECURITY backstop).
    */
-  trustedCollections?: string[];
+  failOnError?: boolean;
   /**
    * A digest of the data behind `resolvers`. Not used by the renderer: it only makes the processor
    * options (and so Astro's Markdown cache key) change when the lookups would return something else.
    */
   resolverDigest?: string;
+}
+
+function defaultFailOnError(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return env?.NODE_ENV !== "development";
 }
 
 export function studioMarkdown(opts: StudioMarkdownOptions = {}) {
@@ -77,10 +83,15 @@ export function studioMarkdown(opts: StudioMarkdownOptions = {}) {
             excludeLangs,
             drafts: processor.options.drafts,
             resolvers: processor.options.resolvers,
-            rawHtml: collection && processor.options.trustedCollections?.includes(collection) ? "trusted" : "sanitize",
+            // Every collection is sanitized. Pages get the narrow "pages" profile (colour swatches).
+            rawHtml: "sanitize",
+            htmlProfile: collection === "pages" ? "pages" : "default",
           });
-          for (const d of result.diagnostics) {
-            if (d.level === "error") console.warn(`[survey-studio] ${d.message}${d.line ? ` (line ${d.line})` : ""}`);
+          const errors = result.diagnostics.filter((d) => d.level === "error").map((d) => `${d.message}${d.line ? ` (line ${d.line})` : ""}`);
+          const where = path ? path.replace(/^.*\/src\/content\//, "src/content/") : "a Markdown document";
+          for (const e of errors) console.warn(`[survey-studio] ${where}: ${e}`);
+          if (errors.length && (processor.options.failOnError ?? defaultFailOnError())) {
+            throw new Error(`[survey-studio] ${where} has ${errors.length} renderer error(s):\n  ${errors.join("\n  ")}`);
           }
           return {
             code: result.html,

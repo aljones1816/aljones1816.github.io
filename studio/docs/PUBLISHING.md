@@ -69,8 +69,9 @@ The token never reaches the browser: it is read only in `worker/src/github.ts`, 
 The site renders Markdown with `@survey-studio/render` (the studio's renderer) instead of Astro's
 default Sätteri processor:
 
-- `astro.config.mjs`: `markdown.processor: studioMarkdown({ drafts, trustedCollections: ["pages"],
-  resolvers, resolverDigest })`. `studio/packages/render/src/astro.ts` adapts the renderer to
+- `astro.config.mjs`: `markdown.processor: studioMarkdown({ drafts, resolvers,
+  resolverDigest })`. Raw HTML is sanitized in every collection (`pages` get the narrow swatch
+  profile), and error-level diagnostics fail the build outside `astro dev`. `studio/packages/render/src/astro.ts` adapts the renderer to
   Astro 7 and reuses Astro's own Shiki highlighter (`@astrojs/internal-helpers/shiki`) with the
   site's `shikiConfig`. `@astrojs/markdown-satteri` is removed.
 - `src/lib/render-resolvers.mjs` builds the lookups for `::project`, `::article`, `::terrain` and

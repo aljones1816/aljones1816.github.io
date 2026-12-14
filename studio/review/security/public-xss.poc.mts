@@ -37,14 +37,19 @@ const payloads: { id: string; collection: "notes" | "pages"; body: string }[] = 
   { id: "SEC-03 pages raw HTML (pages)", collection: "pages", body: `<img src="/nope.png" onerror="document.title='PWNED'">\n` },
 ];
 
-const processor = studioMarkdown({ trustedCollections: ["pages"] });
-const renderer = await processor.createRenderer({ syntaxHighlight: false });
+// After the fixes: the site's processor (astro.config.mjs) sanitizes every collection and fails the
+// build on renderer errors. `failOnError: false` (as in `astro dev`) shows what would be rendered
+// anyway; `build` reports whether `astro build` would refuse the document.
+const renderer = await studioMarkdown({ failOnError: false }).createRenderer({ syntaxHighlight: false });
+const strict = await studioMarkdown({ failOnError: true }).createRenderer({ syntaxHighlight: false });
 const browser = await chromium.launch();
 let executed = 0;
 try {
   for (const p of payloads) {
     const source = fm(p.id) + p.body;
-    const { code } = await renderer.render(p.body, { fileURL: new URL(`file:///site/src/content/${p.collection}/poc.md`) });
+    const fileURL = new URL(`file:///site/src/content/${p.collection}/poc.md`);
+    const { code } = await renderer.render(p.body, { fileURL });
+    const build = await strict.render(p.body, { fileURL }).then(() => "accepted", (e: Error) => `FAILS (${e.message.split("\n")[1]?.trim().slice(0, 120)})`);
     const checks = publishChecks({ id: "doc_poc", collection: p.collection, slug: "poc", source, publishedSource: null }, [], {});
     const errors = checks.filter((c) => c.level === "error").map((c) => c.message);
     const warnings = checks.filter((c) => c.level === "warning").map((c) => c.message);
@@ -57,6 +62,7 @@ try {
     console.log(`\n=== ${p.id}`);
     console.log("site HTML:   ", code.trim().split("\n")[0].slice(0, 220));
     console.log("publish gate:", errors.length ? `BLOCKED (${errors.length} error): ${errors[0]}` : `allows publish (${warnings.length} warning${warnings.length === 1 ? "" : "s"}${warnings.length ? ": " + warnings.join(" | ") : ""})`);
+    console.log("astro build: ", build);
     console.log("script ran:  ", pwned ? "YES — JavaScript executed on the public page" : "no");
     await page.close();
   }

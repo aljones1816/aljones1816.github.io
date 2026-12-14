@@ -13,11 +13,11 @@
 import type { MdNode } from "./ast.ts";
 import { parseBlocks } from "./block.ts";
 import { serialize, type SerializeOptions } from "./serialize.ts";
-import { HtmlRenderer } from "./html.ts";
+import { HtmlRenderer, REMOVED_HTML } from "./html.ts";
 import { renderDirective, validateDirectives, type Diagnostic, type Resolvers } from "./components.ts";
-import { joinFrontmatter, parseFrontmatter, splitFrontmatter, type YamlValue } from "./frontmatter.ts";
+import { joinFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { Slugger } from "./slug.ts";
-import { sanitizeHtml } from "./sanitize.ts";
+import type { HtmlProfile } from "./sanitize.ts";
 
 export type { MdNode, Attr } from "./ast.ts";
 export type { Diagnostic, Resolvers, MediaInfo } from "./components.ts";
@@ -30,32 +30,15 @@ export { parseInlines } from "./inline.ts";
 export { splitFrontmatter, joinFrontmatter, parseFrontmatter, setFrontmatterField } from "./frontmatter.ts";
 export { sanitizeHtml, safeUrl } from "./sanitize.ts";
 export { slug, Slugger } from "./slug.ts";
+export { wordCount } from "./words.ts";
+export { parseDocument, validate, type ParsedDocument, type ValidateOptions } from "./document.ts";
+export { publishErrors, privateText, unsafeFrontmatterUrls, isSafeFrontmatterUrl, RESERVED_PAGE_SLUGS, ROUTE_PAGE_SLUGS, pageSlugError, type PrivateText } from "./publishcheck.ts";
+export { REMOVED_HTML } from "./html.ts";
+export type { HtmlProfile } from "./sanitize.ts";
 export { textContent, attr } from "./ast.ts";
-
-export interface ParsedDocument {
-  frontmatter: string | null;
-  data: Record<string, YamlValue>;
-  frontmatterErrors: string[];
-  body: string;
-  bodyLineOffset: number;
-  tree: MdNode;
-}
 
 export function parseMarkdown(body: string): MdNode {
   return parseBlocks(body).tree;
-}
-
-export function parseDocument(source: string): ParsedDocument {
-  const fm = splitFrontmatter(source);
-  const parsed = fm.raw !== null ? parseFrontmatter(fm.raw) : { data: {}, errors: [] };
-  return {
-    frontmatter: fm.raw,
-    data: parsed.data,
-    frontmatterErrors: parsed.errors,
-    body: fm.body,
-    bodyLineOffset: fm.bodyLineOffset,
-    tree: parseBlocks(fm.body).tree,
-  };
 }
 
 /** Canonical form of a whole document (frontmatter kept byte-for-byte). */
@@ -84,8 +67,10 @@ export interface RenderOptions {
   /** `[Draft…]` placeholders: show (class "draft") or drop. Omit to leave them as plain text. */
   drafts?: { show: boolean };
   resolvers?: Resolvers;
-  /** Raw HTML policy. Default "sanitize". "trusted" is only for hand-written repository content. */
+  /** Raw HTML policy. Default "sanitize". "trusted" is only for the CommonMark conformance tests. */
   rawHtml?: "sanitize" | "escape" | "trusted";
+  /** Allowlist profile for "sanitize": "pages" adds the colophon's swatch attributes (SEC-03). */
+  htmlProfile?: HtmlProfile;
   /** Add GitHub-style ids to headings. Default true. */
   headingIds?: boolean;
 }
@@ -148,7 +133,8 @@ function renderTree(tree: MdNode, opts: RenderOptions, highlighted: Map<string, 
   const r = new HtmlRenderer({
     dialect: "site",
     rawHtml: opts.rawHtml ?? "sanitize",
-    warn: (message, node) => diagnostics.push({ level: message.startsWith("Unsupported directive") ? "error" : "warning", message, line: node?.pos ? node.pos[0] + 1 : undefined }),
+    htmlProfile: opts.htmlProfile,
+    warn: (message, node) => diagnostics.push({ level: message.startsWith("Unsupported directive") || message.startsWith(REMOVED_HTML) ? "error" : "warning", message, line: node?.pos ? node.pos[0] + 1 : undefined }),
     image: opts.resolvers?.media,
     directive: (node, rr) => renderDirective(node, rr, { resolvers: opts.resolvers ?? {}, nextId: (p) => `${p}-${++ids}` }),
     highlight: (code, lang, meta) => {
@@ -190,21 +176,6 @@ function renderTree(tree: MdNode, opts: RenderOptions, highlighted: Map<string, 
   // Same as Sätteri / hast-util-to-html output: a trailing newline after a non-empty document.
   const html = out && !out.endsWith("\n") ? out + "\n" : out;
   return { html, headings, diagnostics };
-}
-
-/** Everything that should block publishing (errors) or be shown to the author (warnings). */
-export function validate(source: string, resolvers: Resolvers = {}): Diagnostic[] {
-  const doc = parseDocument(source);
-  const out: Diagnostic[] = doc.frontmatterErrors.map((m) => ({ level: "error" as const, message: `Frontmatter: ${m}` }));
-  out.push(...validateDirectives(doc.tree, resolvers));
-  walk(doc.tree, (n) => {
-    if (n.type === "html") {
-      const r = sanitizeHtml(n.value ?? "");
-      for (const w of r.removed) out.push({ level: "warning", message: `Raw HTML not rendered: ${w}`, line: n.pos ? n.pos[0] + 1 + doc.bodyLineOffset : undefined });
-    }
-  });
-  for (const d of out) if (d.line !== undefined && doc.bodyLineOffset && !d.message.startsWith("Raw")) d.line += doc.bodyLineOffset;
-  return out;
 }
 
 export { blockSources, createPreserver, canonicalKey, type BlockSource } from "./preserve.ts";

@@ -308,6 +308,25 @@ node studio/node_modules/wrangler/bin/wrangler.js deploy -c wrangler.jsonc   # f
 After the Custom Domains `alanjones.dev` and `www.alanjones.dev` are attached and traffic is
 stable, set `"workers_dev": false` and redeploy.
 
+**Security headers.** `public/_headers` (copied to `dist/_headers`) gives every path a CSP:
+`default-src 'none'`, scripts from `'self'` plus two inline scripts by sha256 hash (the homepage's
+legacy hash redirect and the terrain plate's pre-paint script), `style-src 'self' 'unsafe-inline'`,
+same-origin images, fonts and fetches, `frame-ancestors 'none'`. It also sends nosniff,
+Referrer-Policy, X-Frame-Options, Permissions-Policy and HSTS. `astro build` re-hashes every
+inline script in `dist/` and fails if `_headers` does not allow it
+(`src/integrations/csp-check.mjs`), so editing an inline script means updating the hash it
+prints. Check in a browser before the cutover:
+
+```sh
+npm run build && node studio/scripts/site-csp-check.cjs [--baseline <previous dist>]
+```
+
+This visits every page, `/rss.xml` and the 404 page at 1440 and 390 px. It also drives terrain
+Explore and Relief (WebGL), fails on any CSP violation or console error, and with `--baseline`
+compares full-page screenshots pixel for pixel. Cross-Origin-Opener-Policy is deliberately not
+sent: the site opens no windows, and in headless Chromium the header changed anti-aliasing on
+the terrain plate, which would break that comparison.
+
 ## Rate limiting
 
 The Workers Free plan has no built-in per-route limits. What protects the studio:

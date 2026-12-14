@@ -299,3 +299,27 @@ describe("validation", () => {
     expect(r.res.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 });
+
+// SEC-07: deriving metadata on save is linear, so a hostile source cannot burn the CPU budget.
+describe("derive() CPU on adversarial sources (SEC-07)", () => {
+  it("60 KB of `](` stays under 10 ms, and 1 MB inputs stay linear", async () => {
+    const { derive } = await import("../src/derive.ts");
+    const head = "---\ntitle: x\n---\n\n";
+    derive(head + "warm up ](x) ![a](b)");
+    const small = head + "](".repeat(30000);
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t = performance.now();
+      derive(small);
+      best = Math.min(best, performance.now() - t);
+    }
+    expect(best).toBeLessThan(10);
+    const MB = 1 << 20;
+    for (const unit of ["](", "![a](", "![", "]((", ":::\n"]) {
+      const src = head + unit.repeat(Math.ceil(MB / unit.length));
+      const t = performance.now();
+      derive(src);
+      expect(performance.now() - t, unit).toBeLessThan(150);
+    }
+  });
+});

@@ -93,6 +93,19 @@ export const MAX_AUDS = 4;
 const TEAM_RE = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.cloudflareaccess\.com$/;
 const AUD_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const EMAIL_RE = /^[^\s@,;<>"'*]+@[^\s@,;<>"'*]+\.[^\s@,;<>"'*]+$/;
+/** Printable ASCII only: emails outside it are refused rather than case-folded (SEC-08). */
+const ASCII_RE = /^[\x21-\x7e]+$/;
+
+/**
+ * Lowercases A-Z only, or returns null for anything non-ASCII. `String.prototype.toLowerCase` maps
+ * some non-ASCII characters onto ASCII ones (KELVIN SIGN U+212A becomes "k"; U+0130 becomes "i"
+ * plus a combining dot), so a different mailbox could compare equal (REVIEW_SECURITY SEC-08).
+ */
+export function asciiLowerEmail(value: string): string | null {
+  const v = value.trim();
+  if (!ASCII_RE.test(v)) return null;
+  return v.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+}
 
 /**
  * The Access config, or null when anything is missing or malformed. The team domain must be a
@@ -100,10 +113,10 @@ const EMAIL_RE = /^[^\s@,;<>"'*]+@[^\s@,;<>"'*]+\.[^\s@,;<>"'*]+$/;
  * value must not make the Worker trust some other key server.
  */
 export function accessConfig(env: AuthEnv): AccessConfig | null {
-  let team = (env.TEAM_DOMAIN ?? "").trim().toLowerCase().replace(/\/+$/, "");
+  let team = (env.TEAM_DOMAIN ?? "").trim().replace(/[A-Z]/g, (c) => c.toLowerCase()).replace(/\/+$/, "");
   if (team && !team.includes("://")) team = `https://${team}`;
   const auds = (env.POLICY_AUD ?? "").split(",").map((a) => a.trim());
-  const email = (env.ALLOWED_EMAIL ?? "").trim().toLowerCase();
+  const email = asciiLowerEmail(env.ALLOWED_EMAIL ?? "") ?? "";
   if (!TEAM_RE.test(team) || auds.length > MAX_AUDS || !auds.every((a) => AUD_RE.test(a)) || !EMAIL_RE.test(email)) return null;
   return { issuer: team, certsUrl: `${team}/cdn-cgi/access/certs`, auds, email };
 }
@@ -179,8 +192,8 @@ export function checkClaims(payload: Record<string, unknown>, cfg: AccessConfig,
   if (nbf !== undefined && (typeof nbf !== "number" || !Number.isFinite(nbf) || now + CLOCK_SKEW_S < nbf)) return null;
   if (iat !== undefined && (typeof iat !== "number" || !Number.isFinite(iat) || now + CLOCK_SKEW_S < iat)) return null;
   if (typeof payload.email !== "string") return null;
-  const email = payload.email.trim().toLowerCase();
-  return email === cfg.email ? email : null;
+  const email = asciiLowerEmail(payload.email);
+  return email !== null && email === cfg.email ? email : null;
 }
 
 // -------------------------------------------------------------------------------------- JWKS

@@ -25,6 +25,7 @@ import { HttpError } from "./http.ts";
 import { GitHub, GitHubError, gitBlobSha, toBase64, type TreeEntry } from "./github.ts";
 import { parseFrontmatter, splitFrontmatter } from "../../packages/render/src/frontmatter.ts";
 import { mediaRefs } from "../../packages/render/src/resolvers.ts";
+import { publishErrors } from "../../packages/render/src/publishcheck.ts";
 import { files as mediaFiles, type MediaRow } from "./media.ts";
 import { newId } from "./derive.ts";
 
@@ -111,6 +112,12 @@ const parseList = (s: string): string[] => {
     return [];
   }
 };
+
+/** Refuse a document the studio's publish checks would block (422, every error listed). */
+function gate(collection: Collection, slug: string, source: string, publishedSlug: string | null) {
+  const errors = publishErrors(collection, slug, source, { publishedSlug });
+  if (errors.length) throw new HttpError(422, "not_publishable", `This document cannot be published: ${errors[0]}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ""}`, { errors: errors.slice(0, 20) });
+}
 
 /** Public URL path of a document (what a redirect points at). */
 export function urlPath(collection: Collection, slug: string): string | null {
@@ -234,6 +241,10 @@ export async function prepare(db: D1Database, docId: string, input: PrepareInput
     if (doc.collection === "projects" ? fm.data.published === false : fm.data.draft === true) {
       throw new HttpError(422, "not_publishable", doc.collection === "projects" ? "The details say published: false, so the site would hide it. Turn that off to publish." : "The details say draft: true, so the site would hide it. Turn that off to publish.");
     }
+    // The same validation the studio's publish checks run (REVIEW_SECURITY SEC-02/03/04): component
+    // attributes, raw HTML the site would remove, frontmatter URL schemes, reserved page slugs.
+    const oldSlug = oldPath ? oldPath.slice(oldPath.lastIndexOf("/") + 1, -3) : null;
+    gate(doc.collection, doc.slug, doc.source, oldSlug);
     if (/!\[\s*\]\(\s*<?\/media\//.test(body)) throw new HttpError(422, "alt_missing", "An image from the media library has no alt text. Add it before publishing.");
     mediaIds = mediaRefs(body);
     if (mediaIds.length > MAX_MEDIA) throw new HttpError(422, "too_many_images", `A document can publish at most ${MAX_MEDIA} images at once.`);
@@ -384,6 +395,11 @@ export async function commit(db: D1Database, gh: GitHub, pid: string, env: Publi
   let j = await job(db, pid);
   if (j.status === "recorded") return { ...jobOut(j, env), ...(await result(db, j, env)) };
   const plan = JSON.parse(j.plan) as Plan;
+  // Defence in depth: the Markdown about to be committed passes the same gate again.
+  for (const w of plan.writes) {
+    const m = /^src\/content\/(notes|projects|workbench|pages)\/([a-z0-9-]+)\.md$/.exec(w.path);
+    if (m && w.content !== undefined) gate(m[1] as Collection, m[2], w.content, null);
+  }
   if (plan.writes.some((w) => w.r2 && !w.uploaded)) throw new HttpError(409, "blobs_pending", "Some images are not uploaded to GitHub yet. Continue the upload first.");
   let landed: string | null = null;
   try {

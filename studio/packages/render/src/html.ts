@@ -7,11 +7,13 @@
 import type { MdNode } from "./ast.ts";
 import { textContent } from "./ast.ts";
 import { escapeAttr, escapeHtml, escapeText, normalizeURI } from "./util.ts";
-import { sanitizeHtml, safeUrl } from "./sanitize.ts";
+import { sanitizeHtml, safeUrl, type HtmlProfile } from "./sanitize.ts";
 
 export interface HtmlOptions {
   dialect: "spec" | "site";
   rawHtml: "trusted" | "sanitize" | "escape";
+  /** Raw-HTML allowlist profile for "sanitize" (default "default"). */
+  htmlProfile?: HtmlProfile;
   /** Render a directive node; return undefined to fall back to the generic unknown-directive output. */
   directive?: (node: MdNode, r: HtmlRenderer) => string | undefined;
   /** Syntax highlighter: returns a complete `<pre>…</pre>` or undefined for the plain fallback. */
@@ -36,6 +38,9 @@ export interface ImageInfo {
   /** `srcset` candidates, already formatted ("/a 640w, /b 1024w"). */
   srcset?: string;
 }
+
+/** Prefix of the diagnostic for raw HTML the sanitizer removed (SEC-03: says what really happens). */
+export const REMOVED_HTML = "HTML removed from the published page (it stays visible in the public repository source):";
 
 /** Marks an element removed by elementHook: like Sätteri, its separating newlines are kept. */
 const DROPPED = "\u0003";
@@ -230,8 +235,8 @@ export class HtmlRenderer {
   raw(html: string, block: boolean, node?: MdNode): string {
     if (this.o.rawHtml === "trusted") return html;
     if (this.o.rawHtml === "escape") return block ? `<p>${this.text(html)}</p>` : this.text(html);
-    const r = sanitizeHtml(html);
-    for (const w of r.removed) this.o.warn?.(`Raw HTML not rendered: ${w}`, node);
+    const r = sanitizeHtml(html, { profile: this.o.htmlProfile });
+    for (const w of r.removed) this.o.warn?.(`${REMOVED_HTML} ${w}`, node);
     return r.html;
   }
 
@@ -241,21 +246,30 @@ export class HtmlRenderer {
     return nodes.map((n) => this.inline(n)).join("");
   }
 
-  /** Inline raw HTML is sanitized as one fragment so `<kbd>x</kbd>` keeps its pairing. */
+  /**
+   * Inline raw HTML is sanitized as one fragment so `<kbd>x</kbd>` keeps its pairing. The rendered
+   * Markdown nodes between the raw pieces travel through the sanitizer as slots: a random marker per
+   * call, substituted by the sanitizer itself and only in text positions (never in an attribute), and
+   * each at most once. If anything is off, the raw HTML is shown as text instead.
+   */
   inlinesWithHtml(nodes: MdNode[]): string {
-    const PH = (i: number) => `\u0001${i}\u0002`;
+    const marker = randomMarker();
     const pieces: string[] = [];
     let html = "";
     nodes.forEach((n) => {
       if (n.type === "html") html += n.value ?? "";
       else {
         pieces.push(this.inline(n));
-        html += PH(pieces.length - 1);
+        html += `${marker}${pieces.length - 1}${marker}`;
       }
     });
-    const r = sanitizeHtml(html, { placeholders: true });
-    for (const w of r.removed) this.o.warn?.(`Raw HTML not rendered: ${w}`);
-    return r.html.replace(/\u0001(\d+)\u0002/g, (_, i) => pieces[+i]);
+    const r = sanitizeHtml(html, { slots: { marker, pieces }, profile: this.o.htmlProfile });
+    if (r.slotUses!.some((u) => u > 1) || r.html.includes(marker)) {
+      this.o.warn?.(`${REMOVED_HTML} inline HTML that could not be combined safely with the surrounding text (it is shown as text)`);
+      return nodes.map((n) => (n.type === "html" ? this.text(n.value ?? "") : this.inline(n))).join("");
+    }
+    for (const w of r.removed) this.o.warn?.(`${REMOVED_HTML} ${w}`);
+    return r.html;
   }
 
   inline(n: MdNode): string {
@@ -350,4 +364,13 @@ function addClass(attrs: string, cls: string, r: HtmlRenderer): string {
   const m = / class="([^"]*)"/.exec(attrs);
   if (m) return attrs.replace(m[0], ` class="${m[1]} ${r.attr(cls)}"`);
   return attrs + ` class="${r.attr(cls)}"`;
+}
+
+/** 128 random bits as lowercase hex, wrapped in letters: passes through the sanitizer unchanged. */
+function randomMarker(): string {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  let h = "";
+  for (const x of b) h += x.toString(16).padStart(2, "0");
+  return `ssm${h}z`;
 }

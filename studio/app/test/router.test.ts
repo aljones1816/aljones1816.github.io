@@ -147,4 +147,20 @@ describe("Router", () => {
     await vi.waitFor(() => expect(router.current?.name).toBe("b"));
     document.removeEventListener("click", after);
   });
+
+  it("marks only in-app link clicks as user navigations (SEC-09)", async () => {
+    await router.start();
+    expect(router.current?.user).toBe(false); // first load (e.g. a link from another site)
+    await router.navigate("/b");
+    expect(router.current?.user).toBe(false); // programmatic
+    const a = Object.assign(document.createElement("a"), { href: "/a" });
+    document.body.append(a);
+    a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    await vi.waitFor(() => expect(router.current?.name).toBe("a"));
+    expect(router.current?.user).toBe(true);
+    history.pushState(null, "", "/b");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => expect(router.current?.name).toBe("b"));
+    expect(router.current?.user).toBe(false); // back/forward
+  });
 });

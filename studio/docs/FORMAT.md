@@ -323,11 +323,11 @@ Pages dropped once retries became safe.
 
 | Policy | Used for | Behaviour |
 |---|---|---|
-| `sanitize` (default) | notes, workbench, anything written in the studio | allowlist rebuild (§9). Removed elements and attributes are reported as warnings, listing what was removed. |
-| `trusted` | `pages` (hand-written site pages such as the colophon, which needs `<span class="swatch" style=…>`) | passed through. Configured per collection (`trustedCollections`). |
+| `sanitize` (default) | every collection, on the site and in the studio | allowlist rebuild (§9). Anything removed is an **error** ("HTML removed from the published page…"): publishing is blocked, and the site build fails outside `astro dev`. `pages` use the `pages` profile, which also allows `<span class="swatch" style="background:#RRGGBB">` (the colophon's swatches). Each value must match its pattern exactly. |
 | `escape` | optional strict mode | shown as text |
+| `trusted` | the CommonMark conformance tests only | passed through. Never used for site content (REVIEW_SECURITY SEC-03). |
 
-HTML comments are kept in the source and never rendered. Under `trusted`, the existing behaviour is unchanged.
+HTML comments are kept in the source and never rendered. They are committed to the public repository, so the publish checks list them (and `[Draft…]` placeholders) with line numbers as a warning.
 
 ## 9. Sanitizer policy
 

@@ -185,6 +185,36 @@ describe("first publish", () => {
     expect(gh.requests()).toHaveLength(0);
   });
 
+  it("runs the studio's validation server-side: bad component attributes, removed HTML, unsafe links (SEC-02/03/04)", async () => {
+    const PAGE = (body: string, extra = "") => `---\ntitle: "P"\ndescription: "A page"${extra}\n---\n\n${body}\n`;
+    const PROJECT = (href: string) => `---\ntitle: "X"\ndescription: "x"\ncategory: "Software"\nstatus: "active"\nlinks:\n  - label: "Source"\n    href: "${href}"\n---\n\nBody.\n`;
+    const cases: [string, string, string, RegExp][] = [
+      ["notes", "bad-layout", NOTE("Bad", `:::figure{layout='"><img src=x onerror=alert(1)>'}\n![a](/x.png)\n:::`), /layout/],
+      ["notes", "unknown-block", NOTE("Unknown", ":::evil\nx\n:::"), /Unsupported block/],
+      ["notes", "raw-script", NOTE("Script", "<script>alert(1)</script>"), /HTML removed/],
+      ["pages", "colophon-x", PAGE("<script>alert(document.domain)</script>"), /HTML removed/],
+      ["pages", "styled", PAGE('<span class="swatch" style="background:url(/x)"></span>'), /HTML removed/],
+      ["projects", "js-link", PROJECT("javascript:alert(document.domain)"), /links\[0\]\.href/],
+      ["projects", "proto-rel", PROJECT("//evil.example/x"), /links\[0\]\.href/],
+      ["projects", "data-link", PROJECT("data:text/html,x"), /links\[0\]\.href/],
+      ["pages", "media", PAGE("Body."), /reserved/],
+      ["pages", "home-js", PAGE("Body.", `\nhero:\n  annotation: "a"\n  headline: ["a", "b", "c"]\n  intro: "i"\n  link:\n    label: "x"\n    href: " JavaScript:alert(1)"`), /hero\..*href/],
+    ];
+    for (const [i, [collection, slug, source, msg]] of cases.entries()) {
+      await createDoc(`gate${i}`, slug, source, collection);
+      const r = await call("POST", `/api/documents/gate${i}/publish/prepare`, { publishId: `pub_g${i}`, baseVersion: 1, kind: "publish" });
+      expect(r.status, `${slug}: ${JSON.stringify(r.body)}`).toBe(422);
+      expect(r.body.error).toBe("not_publishable");
+      expect(r.body.message, slug).toMatch(msg);
+    }
+    // The colophon's swatches are allowed on pages, and safe links on projects.
+    await createDoc("ok1", "colophon", PAGE('| <span class="swatch" style="background:#F1EFE6"></span> | Limestone |\n|---|---|'), "pages");
+    expect((await call("POST", "/api/documents/ok1/publish/prepare", { publishId: "pub_ok1", baseVersion: 1, kind: "publish" })).status).toBe(200);
+    await createDoc("ok2", "safe-links", PROJECT("https://github.com/example/x"), "projects");
+    expect((await call("POST", "/api/documents/ok2/publish/prepare", { publishId: "pub_ok2", baseVersion: 1, kind: "publish" })).status).toBe(200);
+    expect(gh.head()).toBe(initialHead);
+  });
+
   it("refuses a stale review (the document changed after it was planned)", async () => {
     await createDoc("doc1", "stale", NOTE("Stale", "One."));
     await save("doc1", NOTE("Stale", "Two."), 1);

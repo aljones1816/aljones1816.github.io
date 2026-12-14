@@ -31,7 +31,7 @@
     "remark-directive": "^4.0.0"
   },
   "devDependencies": {
-    "happy-dom": "^20.0.0",
+    "happy-dom": "^21.0.4",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"
   }

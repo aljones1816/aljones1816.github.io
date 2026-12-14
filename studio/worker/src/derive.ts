@@ -6,6 +6,7 @@
  */
 import { parseFrontmatter, splitFrontmatter } from "../../packages/render/src/frontmatter.ts";
 import { mediaRefs } from "../../packages/render/src/resolvers.ts";
+import { wordCount } from "../../packages/render/src/words.ts";
 
 export interface Derived {
   title: string;
@@ -36,44 +37,8 @@ export function derive(source: string): Derived {
   };
 }
 
-/** Above this size the exact (regex) count is replaced by a single-pass estimate, to bound CPU. */
-export const EXACT_WORDS_LIMIT = 200_000;
-
-/**
- * Same rule as the studio's word count (studio/app/src/lib/text.ts), on the body. Very large
- * bodies use `fastWordCount` instead: the exact rule costs ~15 ms of CPU on 1 MB in Node, over the
- * Workers Free 10 ms budget, and the number is only shown in the library.
- */
-export function wordCount(body: string): number {
-  if (body.length > EXACT_WORDS_LIMIT) return fastWordCount(body);
-  const text = body
-    .replace(/^ {0,3}:{2,}.*$/gm, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\]\([^)]*\)/g, " ")
-    .replace(/[#>*_`~|[\]-]+/g, " ");
-  let n = 0;
-  for (const w of text.split(/\s+/)) if (/[\p{L}\p{N}]/u.test(w)) n++;
-  return n;
-}
-
-/** Whitespace-separated tokens that contain a letter or digit (non-ASCII counts as a letter). */
-export function fastWordCount(text: string): number {
-  let n = 0;
-  let inTok = false;
-  let hasAlnum = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (c === 32 || c === 10 || c === 9 || c === 13) {
-      if (inTok && hasAlnum) n++;
-      inTok = hasAlnum = false;
-    } else {
-      inTok = true;
-      if (!hasAlnum && ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c > 127)) hasAlnum = true;
-    }
-  }
-  if (inTok && hasAlnum) n++;
-  return n;
-}
+/** Same rule as the studio's word count: the shared, linear-time counter (REVIEW_SECURITY SEC-07). */
+export { wordCount };
 
 /** SHA-256 of the UTF-8 bytes, lowercase hex. Native in Workers and Node. */
 export async function sha256(text: string): Promise<string> {

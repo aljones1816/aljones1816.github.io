@@ -226,6 +226,9 @@ export async function putFile(db: D1Database, bucket: R2Bucket, req: Request, id
   let gitSha: string | null = null;
   if (f) {
     const r = inspect(bytes);
+    // Strict walk (SEC-06): bytes after the image's end, or chunks off the allowlist, could hide EXIF/GPS.
+    if (r.trailing) throw new HttpError(422, "metadata_present", "This derivative has data after the end of the image. Public images must be re-encoded without it.");
+    if (r.unknown.length) throw new HttpError(422, "metadata_present", `This derivative contains blocks a public image may not carry (${r.unknown.slice(0, 5).join(", ")}). Re-encode it without them.`);
     if (r.malformed) throw new HttpError(422, "bad_image", "The image file is damaged.");
     if (r.width !== f.width || r.height !== f.height) throw new HttpError(422, "bad_image", `The image is ${r.width}×${r.height}, not the registered ${f.width}×${f.height}.`);
     // A public derivative must carry no metadata at all; the browser strips it, the server checks.

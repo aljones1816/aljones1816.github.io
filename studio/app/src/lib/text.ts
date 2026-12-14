@@ -1,14 +1,8 @@
-import { splitFrontmatter } from "@survey-studio/render";
+import { splitFrontmatter, wordCount as bodyWords } from "@survey-studio/render";
 
-/** Words in a Markdown body, ignoring directive fences, image syntax and markup characters. */
+/** Words in a Markdown body, ignoring directive fences, image syntax and markup characters. Linear time (SEC-07). */
 export function wordCount(source: string): number {
-  const body = splitFrontmatter(source).body;
-  const text = body
-    .replace(/^ {0,3}:{2,}.*$/gm, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\]\([^)]*\)/g, " ")
-    .replace(/[#>*_`~|[\]-]+/g, " ");
-  return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return bodyWords(splitFrontmatter(source).body);
 }
 
 export const readingMinutes = (words: number) => Math.max(1, Math.round(words / 230));

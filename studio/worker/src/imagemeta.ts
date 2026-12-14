@@ -9,8 +9,16 @@
  *     public derivative that still carries metadata (src/media.ts);
  *   - the tests parse pipeline output with it (and independently by brute-force byte search).
  *
- * Cost: it walks segment/chunk headers only (it never decodes pixels), so it is O(number of
- * segments) on JPEG/PNG/WebP and stays far inside the Worker's 10 ms CPU budget.
+ * Strict for public derivatives (REVIEW_SECURITY SEC-06). The container must end exactly where
+ * its own structure says it ends: nothing may follow PNG IEND, JPEG EOI or the RIFF size. Every
+ * block must be on an allowlist of blocks that carry pixels or colour data. Anything else, even a
+ * harmless-looking private chunk, is listed in `unknown`, and `hasPrivateMetadata` treats it as
+ * metadata. This stops a "stripped" derivative from smuggling an EXIF/GPS block after the image or
+ * in a private chunk.
+ *
+ * Cost: one pass over segment and chunk headers. The JPEG entropy-coded data is scanned byte by
+ * byte for the next marker. Pixels are never decoded, so the cost is linear in the file size and
+ * stays far inside the Worker's 10 ms CPU budget for derivative sizes.
  */
 
 export type ImageType = "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/avif" | "image/heic";
@@ -34,9 +42,22 @@ export interface MetaReport {
   icc: boolean;
   /** Every segment or chunk seen, in order (for diagnostics and tests). */
   blocks: string[];
-  /** The container could not be walked to its end (truncated or malformed). */
+  /** Blocks not on the public-derivative allowlist (private or unknown chunks/segments). */
+  unknown: string[];
+  /** Bytes after the container's end (PNG IEND, JPEG EOI, RIFF size). Also sets `malformed`. */
+  trailing: boolean;
+  /** The container could not be walked to its end (truncated, trailing bytes or malformed). */
   malformed: boolean;
 }
+
+/** PNG chunks a public derivative may carry: pixels, palette, transparency and colour data. */
+export const PNG_ALLOWED = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "pHYs"]);
+/** WebP chunks a public derivative may carry. */
+export const WEBP_ALLOWED = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP"]);
+/** JPEG segments a public derivative may carry (APP0 JFIF, APP2 ICC and APP14 Adobe are named). */
+const JPEG_ALLOWED = new Set(["APP0", "APP2:ICC", "APP14", "DQT", "DHT", "DRI", "DNL", "SOF", "SOS", "EOI"]);
+/** JPEG metadata segments reported through their own flags (exif, xmp, iptc, comment). */
+const JPEG_FLAGGED = new Set(["APP1:Exif", "APP1:XMP", "APP1:XMPext", "APP13", "COM"]);
 
 const ascii = (b: Uint8Array, at: number, n: number) => {
   let s = "";
@@ -73,7 +94,7 @@ export function looksLikeMarkup(b: Uint8Array): boolean {
 }
 
 function emptyReport(type: ImageType | null): MetaReport {
-  return { type, width: null, height: null, exif: false, gps: false, orientation: null, xmp: false, iptc: false, comment: false, icc: false, blocks: [], malformed: false };
+  return { type, width: null, height: null, exif: false, gps: false, orientation: null, xmp: false, iptc: false, comment: false, icc: false, blocks: [], unknown: [], trailing: false, malformed: false };
 }
 
 /** Read a TIFF (EXIF) structure: GPS IFD pointer and orientation in IFD0. */
@@ -95,9 +116,16 @@ function readTiff(b: Uint8Array, start: number, end: number, r: MetaReport) {
   }
 }
 
+function jpegName(marker: number): string {
+  if (marker >= 0xe0 && marker <= 0xef) return `APP${marker - 0xe0}`;
+  if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return "SOF";
+  const named: Record<number, string> = { 0xc4: "DHT", 0xdb: "DQT", 0xdd: "DRI", 0xdc: "DNL", 0xda: "SOS", 0xfe: "COM" };
+  return named[marker] ?? `M${marker.toString(16).toUpperCase()}`;
+}
+
 function jpeg(b: Uint8Array, r: MetaReport) {
   let at = 2;
-  while (at + 4 <= b.length) {
+  while (at + 2 <= b.length) {
     if (b[at] !== 0xff) {
       r.malformed = true;
       return;
@@ -107,14 +135,18 @@ function jpeg(b: Uint8Array, r: MetaReport) {
       at++; // fill byte
       continue;
     }
+    if (marker === 0xd9) {
+      r.blocks.push("EOI");
+      if (at + 2 !== b.length) r.trailing = r.malformed = true;
+      return;
+    }
     if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      // A second SOI, TEM or a stray RST outside entropy data: not something an encoder writes.
+      r.unknown.push(`M${marker.toString(16).toUpperCase()}`);
       at += 2;
       continue;
     }
-    if (marker === 0xd9) {
-      r.blocks.push("EOI");
-      return;
-    }
+    if (at + 4 > b.length) break;
     const len = u16be(b, at + 2);
     const body = at + 4;
     const end = at + 2 + len;
@@ -122,35 +154,47 @@ function jpeg(b: Uint8Array, r: MetaReport) {
       r.malformed = true;
       return;
     }
-    const name = marker >= 0xe0 && marker <= 0xef ? `APP${marker - 0xe0}` : marker === 0xfe ? "COM" : marker === 0xda ? "SOS" : `M${marker.toString(16).toUpperCase()}`;
+    let name = jpegName(marker);
     if (marker === 0xe1 && ascii(b, body, 6) === "Exif\u0000\u0000") {
       r.exif = true;
-      r.blocks.push("APP1:Exif");
+      name = "APP1:Exif";
       readTiff(b, body + 6, end, r);
     } else if (marker === 0xe1 && ascii(b, body, 28) === "http://ns.adobe.com/xap/1.0/") {
       r.xmp = true;
-      r.blocks.push("APP1:XMP");
+      name = "APP1:XMP";
       if (/exif:GPS|GPSLatitude|GPSLongitude/.test(ascii(b, body, end - body))) r.gps = true;
     } else if (marker === 0xe1 && ascii(b, body, 34) === "http://ns.adobe.com/xmp/extension/") {
       r.xmp = true;
-      r.blocks.push("APP1:XMPext");
+      name = "APP1:XMPext";
     } else if (marker === 0xed) {
       r.iptc = true;
-      r.blocks.push("APP13");
+      name = "APP13";
     } else if (marker === 0xe2 && ascii(b, body, 12) === "ICC_PROFILE\u0000") {
       r.icc = true;
-      r.blocks.push("APP2:ICC");
-    } else if (marker === 0xfe) {
-      r.comment = true;
-      r.blocks.push("COM");
-    } else r.blocks.push(name);
-    // SOF0–SOF15 except DHT (C4), JPG (C8), DAC (CC): frame header with the size.
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc && len >= 7) {
+      name = "APP2:ICC";
+    } else if (marker === 0xfe) r.comment = true;
+    r.blocks.push(name);
+    if (!JPEG_ALLOWED.has(name) && !JPEG_FLAGGED.has(name)) r.unknown.push(name);
+    if (name === "SOF" && len >= 7) {
       r.height = u16be(b, body + 1);
       r.width = u16be(b, body + 3);
     }
-    if (marker === 0xda) return; // entropy-coded data follows; all metadata segments come before it
     at = end;
+    if (marker === 0xda) {
+      // Entropy-coded data: skip to the next real marker (FF00 is a stuffed byte, FFD0-D7 restarts).
+      while (at + 1 < b.length) {
+        if (b[at] === 0xff) {
+          const m = b[at + 1];
+          if (m === 0x00 || (m >= 0xd0 && m <= 0xd7)) {
+            at += 2;
+            continue;
+          }
+          if (m !== 0xff) break;
+        }
+        at++;
+      }
+      if (at + 1 >= b.length) break;
+    }
   }
   r.malformed = true;
 }
@@ -166,6 +210,8 @@ function png(b: Uint8Array, r: MetaReport) {
       return;
     }
     r.blocks.push(type);
+    const known = type === "eXIf" || type === "tEXt" || type === "zTXt" || type === "iTXt";
+    if (!PNG_ALLOWED.has(type) && !known) r.unknown.push(type);
     if (type === "IHDR") {
       r.width = u32be(b, body);
       r.height = u32be(b, body + 4);
@@ -179,24 +225,30 @@ function png(b: Uint8Array, r: MetaReport) {
         r.xmp = true;
         if (/exif:GPS|GPSLatitude/.test(ascii(b, body, len))) r.gps = true;
       } else r.comment = true;
-    } else if (type === "IEND") return;
+    } else if (type === "IEND") {
+      if (body + len + 4 !== b.length) r.trailing = r.malformed = true;
+      return;
+    }
     at = body + len + 4;
   }
   r.malformed = true;
 }
 
 function webp(b: Uint8Array, r: MetaReport) {
-  const riffEnd = Math.min(b.length, 8 + u32le(b, 4));
+  const declared = 8 + u32le(b, 4);
+  if (declared < b.length) r.trailing = r.malformed = true;
+  const riffEnd = Math.min(b.length, declared);
   let at = 12;
   while (at + 8 <= riffEnd) {
     const type = ascii(b, at, 4);
     const len = u32le(b, at + 4);
     const body = at + 8;
-    if (body + len > b.length) {
+    if (body + len > riffEnd) {
       r.malformed = true;
       return;
     }
     r.blocks.push(type.trim());
+    if (!WEBP_ALLOWED.has(type) && type !== "EXIF" && type !== "XMP ") r.unknown.push(type.trim());
     if (type === "VP8X") {
       r.width = 1 + (b[body + 4] | (b[body + 5] << 8) | (b[body + 6] << 16));
       r.height = 1 + (b[body + 7] | (b[body + 8] << 8) | (b[body + 9] << 16));
@@ -217,7 +269,7 @@ function webp(b: Uint8Array, r: MetaReport) {
     } else if (type === "ICCP") r.icc = true;
     at = body + len + (len & 1);
   }
-  if (at < riffEnd) r.malformed = true;
+  if (at !== riffEnd || riffEnd !== declared) r.malformed = true;
 }
 
 /** Walk the container and report its size and every metadata block. */
@@ -230,7 +282,10 @@ export function inspect(bytes: Uint8Array): MetaReport {
   return r;
 }
 
-/** True when the bytes carry anything that could identify a place, a person or a device. */
+/**
+ * True when the bytes carry anything that could identify a place, a person or a device, or any
+ * block or trailing data the strict walk does not recognise (which could hide such data).
+ */
 export function hasPrivateMetadata(r: MetaReport): boolean {
-  return r.exif || r.gps || r.xmp || r.iptc || r.comment;
+  return r.exif || r.gps || r.xmp || r.iptc || r.comment || r.unknown.length > 0 || r.trailing;
 }

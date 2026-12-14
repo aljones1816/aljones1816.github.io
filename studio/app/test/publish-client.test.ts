@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HttpApi } from "../src/api/http.ts";
 import { FakeApi } from "../src/api/fake.ts";
 import { publishChecks } from "../src/api/plan.ts";
+import { validateFields } from "../src/lib/collections.ts";
 import { MediaInUseError, SaveError, type PublishStep, type StudioDocument } from "../src/api/types.ts";
 import { siteResolvers } from "@survey-studio/render";
 
@@ -204,5 +205,59 @@ describe("FakeApi media and unpublish", () => {
     await api.publish(doc.id);
     const e2 = await api.deleteMedia("0123456789abcdef", true).catch((x) => x);
     expect(e2).toMatchObject({ published: true });
+  });
+});
+
+describe("publish checks: the security review findings", () => {
+  const gate = (collection: StudioDocument["collection"], source: string, slug = "x") => publishChecks({ id: "d", collection, slug, source, publishedSource: null }, [], {});
+  const errors = (c: ReturnType<typeof gate>) => c.filter((x) => x.level === "error");
+  const PROJECT = (href: string) => `---\ntitle: "x"\ndescription: "x"\ncategory: "Software"\nstatus: "active"\nlinks:\n  - label: "Source"\n    href: "${href}"\n---\n\nBody.\n`;
+
+  it("SEC-04: refuses frontmatter URLs that are not http(s), mailto, / or #", () => {
+    for (const bad of ["javascript:alert(document.domain)", " JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x", "//evil.example/x", "file:///etc/passwd"]) {
+      const e = errors(gate("projects", PROJECT(bad)));
+      expect(e.some((x) => x.field === "links" && /links\[0\]\.href/.test(x.message)), bad).toBe(true);
+    }
+    for (const ok of ["https://github.com/x", "http://example.com", "mailto:someone@example.com", "/about", "#top"]) {
+      expect(errors(gate("projects", PROJECT(ok))), ok).toEqual([]);
+    }
+  });
+
+  it("SEC-05: lists HTML comments and [Draft…] placeholders with line numbers, as public in the repository", () => {
+    const source = `---\ntitle: "x"\ndescription: "x"\ndate: 2026-12-14\n---\n\nPublic text.\n\n<!-- private: ask Sam\nabout the figures -->\n\n[Draft: unpublished findings go here]\n\n\`\`\`html\n<!-- shown on the page as code -->\n\`\`\`\n`;
+    const w = gate("notes", source).filter((c) => /will be public in the repository/.test(c.message));
+    expect(w.map((c) => [c.level, c.line])).toEqual([
+      ["warning", 9],
+      ["warning", 12],
+    ]);
+    expect(w[0].message).toMatch(/HTML comment on line 9/);
+    expect(w[1].message).toMatch(/\[Draft…\] placeholder on line 12/);
+  });
+
+  it("SEC-03: raw HTML is checked with the site's policy, and removed HTML blocks publishing with an accurate message", () => {
+    const page = (body: string) => `---\ntitle: "x"\ndescription: "x"\n---\n\n${body}\n`;
+    const e = errors(gate("pages", page("<script>alert(1)</script>")));
+    expect(e[0].message).toMatch(/^HTML removed from the published page/);
+    expect(e[0].message).not.toMatch(/not rendered/);
+    expect(errors(gate("pages", page('| <span class="swatch" style="background:#F1EFE6"></span> | x |\n|---|---|')))).toEqual([]);
+    // The same swatch is not allowed outside pages.
+    expect(errors(gate("notes", `---\ntitle: "x"\ndescription: "x"\ndate: 2026-12-14\n---\n\n<span class="swatch" style="background:#fff"></span>\n`)).length).toBeGreaterThan(0);
+  });
+
+  it("SEC-02: an invalid component attribute blocks publishing", () => {
+    const e = errors(gate("notes", `---\ntitle: "x"\ndescription: "x"\ndate: 2026-12-14\n---\n\n:::figure{layout='"><img src=x onerror=alert(1)>'}\n![a](/x.png)\n:::\n`));
+    expect(e.some((x) => /layout/.test(x.message))).toBe(true);
+  });
+
+  it("reserves page slugs that collide with site routes", () => {
+    const page = `---\ntitle: "x"\ndescription: "x"\n---\n\nBody.\n`;
+    for (const slug of ["media", "terrain", "404", "rss"]) expect(errors(gate("pages", page, slug)).some((x) => x.field === "slug"), slug).toBe(true);
+    expect(errors(gate("pages", page, "notes"))).toEqual([]); // the notes index copy is a page
+    expect(errors(gate("notes", page.replace("---\n\n", 'date: 2026-12-14\n---\n\n'), "media"))).toEqual([]);
+    // Renaming a route page (or renaming onto one) would add a redirect over the route.
+    const data = { title: "x", description: "x" };
+    expect(validateFields("pages", data, { slug: "intro", published: true, publishedSlug: "notes" }).some((i) => i.field === "slug" && i.level === "error")).toBe(true);
+    expect(validateFields("pages", data, { slug: "projects", published: true, publishedSlug: "intro" }).some((i) => i.field === "slug" && i.level === "error")).toBe(true);
+    expect(validateFields("pages", data, { slug: "about-me", published: true, publishedSlug: "about" }).some((i) => i.level === "error")).toBe(false);
   });
 });

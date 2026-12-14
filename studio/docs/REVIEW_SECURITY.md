@@ -349,3 +349,24 @@ vulnerabilities**. Both lockfiles are v3 with an `integrity` hash on every packa
 `contents: read` for the build job.
 
 **Test suites.** `cd studio && npm test` passes (8 files, 142 tests).
+
+---
+
+## Resolution (fixes after the review, uncommitted working tree)
+
+| ID | Fix | Regular tests |
+|---|---|---|
+| SEC-01 | Inline raw HTML and the Markdown around it are sanitized together through *slots*: a random marker per call (`ssm` + 128 random bits), substituted by the sanitizer only in text runs, each at most once; otherwise the HTML is shown as text. C0 controls and DEL are stripped from every decoded text and attribute value, and from `escapeText`/`escapeAttr`. | `packages/render/test/sanitize.test.ts` "SEC-01": a fuzz test (every entity form of 0x00-0x1F and 0x7F, raw controls, each in every text and attribute position, around rendered Markdown), checked in Chromium's parsed DOM |
+| SEC-02 | Only attributes declared in a component's spec reach `render()`; values that fail `values`/`pattern` are dropped; `layoutClass` escapes. The Worker's prepare runs `publishErrors()` (`packages/render/src/publishcheck.ts`, the same code as the studio's checks), and commit runs it again on the frozen Markdown. | sanitize.test.ts "SEC-02" (every attribute of every component); `worker/test/publish.test.ts` server-side validation |
+| Backstops | `astro.ts` throws on error-level diagnostics except in `astro dev`. `public/_headers` sets a hash-based CSP, and a build integration verifies the hashes. | `packages/render/test/astro.test.ts`; `studio/scripts/site-csp-check.cjs`: 74/74, 0 violations, 26 screenshots pixel-identical |
+| SEC-03 | `trustedCollections` is removed. `pages` are sanitized with a `pages` profile: `span` `class="swatch"` and `style="background:#hex"` (or `--swatch:#hex`) only. Removed HTML is now an *error* worded "HTML removed from the published page (it stays visible in the public repository source)". The built site is byte-identical to the previous build. | sanitize.test.ts "SEC-03"; `app/test/publish-client.test.ts` |
+| SEC-04 | `src/content.config.ts` `safeUrl` refine on `link.href`, `currentlyItem.href` and `photo.src`. In the studio, `validateFields` checks every `href`/`src`/`url` at any depth; the Worker checks the same through `publishErrors`. | publish-client.test.ts, publishcheck.test.ts, publish.test.ts |
+| SEC-05 | The publish checks warn about each HTML comment and `[Draft…]` placeholder with its line number: "…is not shown on the site, but this text will be public in the repository". | publish-client.test.ts, publishcheck.test.ts |
+| SEC-06 | Strict walk: nothing after IEND, EOI or the RIFF size; PNG and WebP chunk allowlists; JPEG walked through the entropy-coded data to EOI, with an APPn allowlist. Unknown blocks or trailing data count as private metadata (422 `metadata_present`). | `worker/test/imagemeta.test.ts`, media.test.ts, browser exif tests (real encoders) |
+| SEC-07 | `wordCount` (`packages/render/src/words.ts`) is linear, using next-index tables. It is shared by the app and the Worker, and equivalent to the old regex chain (3,000-case random comparison). | words.test.ts (1 MB inputs); security.test.ts (`derive` on 60 KB of `](` < 10 ms) |
+| SEC-08 | Emails are compared ASCII-only: A-Z lowercased by hand, and non-ASCII refused (token and `ALLOWED_EMAIL`). | auth.test.ts (KELVIN SIGN, U+0130, U+017F, fullwidth, IDN) |
+| SEC-09 | `/new/:collection` creates a document only after an in-app link click. A load, back/forward or an external link shows a "Start writing" button. | router.test.ts, new-route.test.ts |
+| Info | Page slugs `media`, `terrain`, `rss`, `rss-xml`, `404`, `robots` and `sitemap` are reserved. The `notes`/`projects`/`workbench` pages can be published but not renamed to or from. happy-dom is 21.0.4 (`npm audit`: 0). | publishcheck.test.ts, publish-client.test.ts |
+
+`public-xss.poc.mts`: 0/3 payloads execute. SEC-02 and SEC-03 are blocked by the publish gate and fail `astro build`.
+

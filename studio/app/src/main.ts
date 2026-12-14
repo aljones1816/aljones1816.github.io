@@ -25,7 +25,7 @@ import { editorView } from "./views/editor.ts";
 import { scratchpadView, settingsView } from "./views/misc.ts";
 import { mediaView } from "./views/media.ts";
 import { statesView } from "./views/states.ts";
-import type { Collection } from "./api/types.ts";
+import { newView } from "./views/new.ts";
 
 applyPrefs();
 
@@ -68,11 +68,7 @@ const app = new App(document.getElementById("app")!, api, store, tabId)
   .on("states", statesView)
   .on("editor", editorView)
   .on("editor-mode", editorView)
-  .on("new", async (m, ctx) => {
-    const doc = await ctx.api.createDocument(m.params.collection as Collection);
-    queueMicrotask(() => void ctx.router.navigate(`/doc/${doc.id}`, { replace: true }));
-    return { el: document.createElement("div"), title: "New" };
-  });
+  .on("new", newView);
 
 void app.start();
 

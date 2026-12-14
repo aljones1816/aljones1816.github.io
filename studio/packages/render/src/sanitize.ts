@@ -39,6 +39,23 @@ export const ALLOWED_ATTRS: Record<string, Set<string>> = {
 };
 const URL_ATTRS = new Set(["href", "src", "cite"]);
 
+/**
+ * Raw-HTML policy. "default" applies to everything the studio publishes. "pages" adds the
+ * attributes the hand-written site pages need, and nothing else (REVIEW_SECURITY SEC-03). That
+ * is the colophon's colour swatches: `<span class="swatch" style="background:#F1EFE6">`. Each
+ * value must match its pattern exactly, otherwise the attribute is removed.
+ */
+export type HtmlProfile = "default" | "pages";
+export const PROFILE_ATTRS: Record<HtmlProfile, Record<string, Record<string, RegExp>>> = {
+  default: {},
+  pages: {
+    span: {
+      class: /^swatch$/,
+      style: /^(?:background|--swatch):\s*#[0-9a-fA-F]{3,8};?$/,
+    },
+  },
+};
+
 /** Returns the URL if its scheme is allowed, else null. Relative URLs are allowed. */
 export function safeUrl(url: string, kind: "href" | "src"): string | null {
   // Browsers ignore leading/trailing C0 controls and spaces, and strip tab/newline anywhere.
@@ -64,19 +81,60 @@ function decodeEntities(s: string): string {
 export interface SanitizeResult {
   html: string;
   removed: string[];
+  /** With `slots`: how many times each slot was substituted (each must be 0 or 1). */
+  slotUses?: number[];
+}
+
+/**
+ * C0 controls (and DEL) other than tab, LF, FF and CR. They have no business in text or attribute
+ * values, and keeping them out means no decoded value can ever spell an internal marker.
+ */
+const CONTROLS = /[\x00-\x08\x0B\x0E-\x1F\x7F]/g;
+export const stripControls = (s: string) => s.replace(CONTROLS, "");
+
+/**
+ * Slots let a caller sanitize raw HTML interleaved with already-rendered (trusted) HTML: the caller
+ * puts `${marker}${i}${marker}` in TEXT positions of the input, and the sanitizer substitutes
+ * `pieces[i]` only where such a marker is found in a text run of its own output. A marker inside an
+ * attribute value is never substituted (it stays inert, escaped text). The marker must be
+ * unguessable (random per call) and use only characters the sanitizer passes through unchanged.
+ */
+export interface Slots {
+  marker: string;
+  pieces: string[];
 }
 
 const reAttr = /^[\s/]*([^\s"'>/=\x00-\x1f]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/;
 
-export function sanitizeHtml(input: string, opts: { placeholders?: boolean } = {}): SanitizeResult {
+export interface SanitizeOptions {
+  slots?: Slots;
+  profile?: HtmlProfile;
+}
+
+export function sanitizeHtml(input: string, opts: SanitizeOptions = {}): SanitizeResult {
+  const profile = PROFILE_ATTRS[opts.profile ?? "default"] ?? {};
   const removed = new Set<string>();
   const out: string[] = [];
   const stack: string[] = [];
+  const slots = opts.slots;
+  const slotUses = slots ? slots.pieces.map(() => 0) : undefined;
+  const slotRe = slots ? new RegExp(`${slots.marker}(\\d{1,6})${slots.marker}`, "g") : null;
   let i = 0;
   const text = (s: string) => {
     if (!s) return;
-    const decoded = decodeEntities(s);
-    out.push(opts.placeholders ? escapeText(decoded) : escapeText(decoded));
+    const escaped = escapeText(stripControls(decodeEntities(s)));
+    if (!slotRe) {
+      out.push(escaped);
+      return;
+    }
+    out.push(
+      escaped.replace(slotRe, (m, n: string) => {
+        const k = Number(n);
+        if (k >= slots!.pieces.length) return m;
+        slotUses![k]++;
+        return slots!.pieces[k];
+      }),
+    );
   };
   while (i < input.length) {
     const lt = input.indexOf("<", i);
@@ -125,7 +183,7 @@ export function sanitizeHtml(input: string, opts: { placeholders?: boolean } = {
         if (!am || am[0].length === 0) break;
         let v: string | null = am[2] ?? null;
         if (v !== null && (v[0] === '"' || v[0] === "'")) v = v.slice(1, -1);
-        attrs.push([am[1].toLowerCase(), v === null ? null : decodeEntities(v)]);
+        attrs.push([am[1].toLowerCase(), v === null ? null : stripControls(decodeEntities(v))]);
         j += am[0].length;
       }
       if (!closed) {
@@ -147,7 +205,8 @@ export function sanitizeHtml(input: string, opts: { placeholders?: boolean } = {
       }
       let a = "";
       for (const [k, v] of attrs) {
-        const ok = GLOBAL_ATTRS.has(k) || ALLOWED_ATTRS[name]?.has(k);
+        const extra = Object.prototype.hasOwnProperty.call(profile, name) ? profile[name][k] : undefined;
+        const ok = GLOBAL_ATTRS.has(k) || ALLOWED_ATTRS[name]?.has(k) || (extra !== undefined && v !== null && extra.test(v));
         if (!ok) {
           removed.add(`${k}="…" on <${name}>`);
           continue;
@@ -176,5 +235,5 @@ export function sanitizeHtml(input: string, opts: { placeholders?: boolean } = {
     i += 1;
   }
   while (stack.length) out.push(`</${stack.pop()}>`);
-  return { html: out.join(""), removed: [...removed] };
+  return { html: out.join(""), removed: [...removed], slotUses };
 }

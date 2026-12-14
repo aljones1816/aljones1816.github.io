@@ -2,7 +2,7 @@
  * Publish checks and the publish plan (diff summary), computed in the browser. Shared by the
  * Worker client and the fake: validation and rendering never run in the Worker (10 ms CPU).
  */
-import { MEDIA_URL_RE, parseDocument, splitFrontmatter, validate, type MdNode, type Resolvers } from "@survey-studio/render";
+import { MEDIA_URL_RE, parseDocument, privateText, splitFrontmatter, validate, type MdNode, type Resolvers } from "@survey-studio/render";
 import { COLLECTIONS, validateFields } from "../lib/collections.ts";
 import { blockDelta, diffLines, hunks } from "../lib/diff.ts";
 import { wordCount } from "../lib/text.ts";
@@ -25,7 +25,7 @@ export function publishChecks(doc: PlanDoc, others: Pick<DocSummary, "id" | "col
   const out: PublishCheck[] = [];
   const taken = others.some((d) => d.id !== doc.id && d.collection === doc.collection && d.slug === doc.slug);
   for (const i of validateFields(doc.collection, parsed.data, { slug: doc.slug, slugTaken: taken })) out.push({ level: i.level, message: i.message, where: "frontmatter", field: i.field });
-  for (const d of validate(doc.source, resolvers)) {
+  for (const d of validate(doc.source, resolvers, { htmlProfile: doc.collection === "pages" ? "pages" : "default" })) {
     const isFm = d.message.startsWith("Frontmatter");
     out.push({ ...d, where: isFm ? "frontmatter" : "body" });
   }
@@ -53,6 +53,11 @@ export function publishChecks(doc: PlanDoc, others: Pick<DocSummary, "id" | "col
       if (!out.some((c) => /alt/i.test(c.message) && c.line === line) && !seen.has(line)) out.push({ level: "warning", message: `Image ${n.url ?? ""} has no alt text.`, where: "body", line });
     }
   });
+  // SEC-05: the site hides these, but the Markdown is committed verbatim to a public repository.
+  for (const p of privateText(doc.source)) {
+    const what = p.kind === "comment" ? "An HTML comment" : "A [Draft…] placeholder";
+    out.push({ level: "warning", where: "body", line: p.line, message: `${what} on line ${p.line} is not shown on the site, but this text will be public in the repository: ${p.text}` });
+  }
   if (!splitFrontmatter(doc.source).body.trim()) out.push({ level: "warning", message: "The body is empty.", where: "body" });
   return out;
 }

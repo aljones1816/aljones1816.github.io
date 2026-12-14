@@ -172,3 +172,124 @@ describe("generated fuzz corpus", () => {
     void ALLOWED_URL;
   });
 });
+
+// SEC-01: inline raw HTML is sanitized together with the rendered Markdown around it. The old
+// implementation used fixed `\u0001N\u0002` placeholders, which an entity-encoded control
+// character in an attribute could forge (`alt="&#1;0&#2;"`). The marker is now random per call,
+// substituted only in text positions, and C0 controls are stripped from every decoded value.
+describe("SEC-01: forged placeholders and control characters", () => {
+  const CONTROLS: string[] = [];
+  for (let c = 0; c <= 0x1f; c++) CONTROLS.push(`&#${c};`, `&#x${c.toString(16)};`, `&#x${c.toString(16).toUpperCase()}`);
+  CONTROLS.push("&#127;", "&#x7f;", "\u0001", "\u0002", "\u0000", "\u007f");
+  const forged = (a: string, b: string, n = 0) => `${a}${n}${b}`;
+  const MARKDOWN = 'Hello \\" onerror=alert(1) x=\\" *em* `c` [l](/x) ';
+
+  /** Every attribute and text position of an allowed element, with the given payload in it. */
+  const positions = (p: string) => [
+    `<img src="/nope.png" alt="${p}">`,
+    `<img src="/nope.png" title='${p}' alt=x>`,
+    `<a href="/a${p}" title="${p}">t${p}</a>`,
+    `<abbr title=${p.replace(/[\s"'>]/g, "")}>x</abbr>`,
+    `<span lang="${p}" dir="${p}">${p}</span>`,
+    `<kbd>${p}</kbd>`,
+    `<time datetime="${p}">${p}</time>`,
+    `<q cite="/c${p}">${p}</q>`,
+    `${p}<b>${p}</b>${p}`,
+  ];
+
+  it("no rendered output has an event handler, a control character or a leftover marker", async () => {
+    const docs: string[] = [];
+    for (const a of CONTROLS) for (const b of ["&#2;", "&#1;", a]) for (const n of [0, 1, 2]) for (const pos of positions(forged(a, b, n))) docs.push(MARKDOWN + pos);
+    const failures: string[] = [];
+    for (let k = 0; k < docs.length; k += 400) {
+      const htmls = await Promise.all(docs.slice(k, k + 400).map(async (s) => (await renderMarkdown(s)).html));
+      for (const [i, h] of htmls.entries()) {
+        if (/[\x00-\x08\x0B\x0E-\x1F\x7F]/.test(h)) failures.push(`control character in output of ${JSON.stringify(docs[k + i])}`);
+        if (/ssm[0-9a-f]{32}z/.test(h)) failures.push(`marker leaked for ${JSON.stringify(docs[k + i])}`);
+      }
+      const problems = await check(htmls.map((h) => `<section>${h}</section>`).join(""));
+      failures.push(...problems.map((p) => `${p} in batch ${k}`));
+    }
+    expect(failures.slice(0, 10)).toEqual([]);
+    expect(dialogs).toBe(0);
+  }, 120_000);
+
+  it("the review's PoC renders no onerror attribute", async () => {
+    const { html } = await renderMarkdown('Hello \\" onerror=alert(1) x=\\" <img src="/nope.png" alt="&#1;0&#2;">');
+    expect(html).not.toMatch(/<img[^>]*\sonerror=/i);
+    expect(await check(html)).toEqual([]);
+  });
+
+  it("a slot marker in an attribute is never substituted, and controls are stripped", () => {
+    const marker = "ssm" + "0".repeat(32) + "z";
+    const r = sanitizeHtml(`<span title="&#1;0&#2;${marker}0${marker}">${marker}0${marker}</span>`, { slots: { marker, pieces: ["<b>ok</b>"] } });
+    expect(r.html).not.toMatch(/\u0001|\u0002/);
+    expect(r.html).toBe(`<span title="0${marker}0${marker}"><b>ok</b></span>`);
+    expect(r.slotUses).toEqual([1]);
+  });
+
+  it("a piece used twice makes the renderer fall back to escaped text", async () => {
+    // Only reachable if the marker were known; simulate by checking the guard directly.
+    const marker = "ssm" + "1".repeat(32) + "z";
+    const r = sanitizeHtml(`${marker}0${marker}<i>${marker}0${marker}</i>`, { slots: { marker, pieces: ["<b>x</b>"] } });
+    expect(r.slotUses).toEqual([2]);
+  });
+});
+
+// SEC-03: pages are sanitized too, with a profile that allows only the colophon's swatches.
+describe("SEC-03: the pages profile", () => {
+  it("keeps the colophon swatch markup byte for byte", async () => {
+    const md = '| <span class="swatch" style="background:#F1EFE6"></span> | Limestone |\n|---|---|\n';
+    const { html, diagnostics } = await renderMarkdown(md, { htmlProfile: "pages" });
+    expect(html).toContain('<span class="swatch" style="background:#F1EFE6"></span>');
+    expect(diagnostics).toEqual([]);
+  });
+  it("removes everything else, including near-miss swatch values", async () => {
+    for (const [h, gone] of [
+      ["<script>alert(1)</script>", "<script"],
+      ['<img src=x onerror="alert(1)">', "onerror"],
+      ['<span class="swatch" style="background:url(/x)"></span>', "style="],
+      ['<span class="swatch" style="background:#fff; position:fixed"></span>', "style="],
+      ['<span class="swatch other" style="background:#fff"></span>', "class="],
+      ['<div class="swatch" style="background:#fff"></div>', "style="],
+      ['<a href="javascript:alert(1)">x</a>', "javascript:"],
+    ] as const) {
+      const { html, diagnostics } = await renderMarkdown(h, { htmlProfile: "pages" });
+      expect(html, h).not.toContain(gone);
+      expect(diagnostics.some((d) => d.level === "error" && /HTML removed from the published page/.test(d.message)), h).toBe(true);
+    }
+  });
+  it("the default profile does not allow swatches", () => {
+    expect(sanitizeHtml('<span class="swatch" style="background:#fff"></span>').html).toBe("<span></span>");
+  });
+});
+
+// SEC-02: every directive attribute that reaches HTML is checked against its spec before render,
+// and anything rendered is escaped. A hostile value in every attribute of every component.
+describe("SEC-02: hostile values in every component attribute", () => {
+  const HOSTILE = ['"><img src=x onerror=alert(1)>', "' onmouseover='alert(1)", '" onmouseover="alert(1)', "x\"><script>alert(1)</script>"];
+  const BODY = "![a](/x.png) ![b](/y.png)\n\n| a | b |\n|---|---|\n| x | 1 |";
+
+  it("renders no handler or script, and reports invalid values as errors", async () => {
+    const { COMPONENTS, validate } = await import("../src/index.ts");
+    const failures: string[] = [];
+    const htmls: string[] = [];
+    for (const spec of COMPONENTS) {
+      for (const name of Object.keys(spec.attrs)) {
+        for (const v of HOSTILE) {
+          const q = v.includes("'") ? `"${v.replace(/"/g, '\\"')}"` : `'${v}'`;
+          const head = `${spec.name}[t]{${name}=${q}}`;
+          const src = spec.kind === "container" ? `:::${head}\n${BODY}\n:::` : `::${head}`;
+          const { html } = await renderMarkdown(src);
+          if (/<script|<[^>]*\son(?:error|mouseover)=/i.test(html)) failures.push(`${spec.name}.${name}: ${html.slice(0, 200)}`);
+          htmls.push(html);
+          const a = spec.attrs[name];
+          if ((a.values || a.pattern) && !validate(src).some((d) => d.level === "error")) failures.push(`${spec.name}.${name} not reported`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    for (let k = 0; k < htmls.length; k += 100) expect(await check(htmls.slice(k, k + 100).map((h) => `<section>${h}</section>`).join(""))).toEqual([]);
+    expect(dialogs).toBe(0);
+  }, 60_000);
+});

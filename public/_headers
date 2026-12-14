@@ -1,0 +1,18 @@
+# Security headers for alanjones.dev. Applied by the Cloudflare Worker `alanjones-site` (static
+# assets, root wrangler.jsonc). GitHub Pages ignores this file, which is fine.
+#
+# script-src allows inline scripts only by hash:
+#   - the homepage's legacy hash-route redirect (src/pages/index.astro);
+#   - the terrain plate's pre-paint script (src/components/terrain/LivingTerrain.astro), which
+#     must run before first paint.
+# Every build re-hashes the inline scripts in dist/ and fails if one is missing here
+# (src/integrations/csp-check.mjs). style-src needs 'unsafe-inline' for Astro's inlined
+# <style> blocks, the SVG artwork's style attributes and the colophon swatches. Scripts are the
+# injection risk this policy closes. The site loads nothing from other origins.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-2xxJYnH26Qext0gsoEClDV6rBw3xY9He9E1ih5sMJnM=' 'sha256-V1AUlh4v+aKHF1oqz7w0K5Ynppv+HR4vAL/n2CiB2IY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000

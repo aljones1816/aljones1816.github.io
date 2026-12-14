@@ -66,14 +66,17 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&quot;"));
 }
 
+/** C0 controls and DEL except tab, LF, FF, CR: never emitted (they could spell internal markers). */
+const CONTROL_CHARS = /[\x00-\x08\x0B\x0E-\x1F\x7F]/g;
+
 /** Text escaping matching hast-util-to-html (what Astro's Sätteri output uses): & and <. */
 export function escapeText(s: string): string {
-  return s.replace(/[&<]/g, (c) => (c === "&" ? "&amp;" : "&lt;"));
+  return s.replace(CONTROL_CHARS, "").replace(/[&<]/g, (c) => (c === "&" ? "&amp;" : "&lt;"));
 }
 
 /** Attribute-value escaping for double-quoted attributes: & and ". */
 export function escapeAttr(s: string): string {
-  return s.replace(/[&"]/g, (c) => (c === "&" ? "&amp;" : "&quot;"));
+  return s.replace(CONTROL_CHARS, "").replace(/[&"]/g, (c) => (c === "&" ? "&amp;" : "&quot;"));
 }
 
 export const reUnicodeWhitespace = /^[\t\n\f\r    -   　]/;

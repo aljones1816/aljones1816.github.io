@@ -5,6 +5,7 @@
  * key lists against that file).
  */
 import type { Collection } from "../api/types.ts";
+import { pageSlugError, unsafeFrontmatterUrls } from "@survey-studio/render";
 
 /** Values the frontmatter parser in @survey-studio/render returns. */
 export type YamlValue = string | number | boolean | null | YamlValue[] | { [k: string]: YamlValue };
@@ -168,7 +169,13 @@ export function validateFields(collection: Collection, data: Record<string, Yaml
   if (typeof data.date === "string" && typeof data.updated === "string" && validDate(data.date) && validDate(data.updated) && data.updated < data.date) {
     out.push({ field: "updated", level: "warning", message: "Updated is earlier than the published date." });
   }
+  // SEC-04: the site renders frontmatter URLs as href/src verbatim. Same rule as content.config.ts.
+  for (const u of unsafeFrontmatterUrls(data)) {
+    out.push({ field: u.path.split(/[.[]/)[0], level: "error", message: `The link ${u.path} must start with https://, http://, mailto:, / or # (got "${u.value.slice(0, 60)}").` });
+  }
+  const pageSlug = collection === "pages" && ctx.slug ? pageSlugError(ctx.slug, ctx.published ? ctx.publishedSlug : undefined) : null;
   if (!ctx.slug) out.push({ field: "slug", level: "error", message: "Slug is required." });
+  else if (pageSlug) out.push({ field: "slug", level: "error", message: pageSlug });
   else if (!SLUG_RE.test(ctx.slug)) out.push({ field: "slug", level: "error", message: "Use lowercase letters, numbers and single hyphens." });
   else if (ctx.slugTaken) out.push({ field: "slug", level: "error", message: `Another ${def.singular.toLowerCase()} already uses this slug.` });
   else if (ctx.published && ctx.publishedSlug && ctx.publishedSlug !== ctx.slug) out.push({ field: "slug", level: "warning", message: `The public URL changes from ${def.urlPrefix}${ctx.publishedSlug}. A redirect will be added.` });

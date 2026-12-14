@@ -13,9 +13,21 @@ import { z } from "astro/zod";
  *   placeholder: visible (and loudly styled) in dev, stripped from production builds.
  */
 
+/**
+ * URLs from frontmatter are rendered verbatim as href/src, so only http(s), mailto, site-relative
+ * paths (not protocol-relative `//host`) and fragments are allowed. The studio checks the same
+ * rule before publishing (studio/packages/render/src/publishcheck.ts); this fails the build for
+ * anything that reaches the repository another way. (REVIEW_SECURITY SEC-04)
+ */
+const safeUrl = z
+  .string()
+  .refine((u) => /^(https?:|mailto:|\/(?!\/)|#)/i.test(u.trim()) && !/[\x00-\x1f\x7f]/.test(u), {
+    message: "URL must start with https://, http://, mailto:, / or #",
+  });
+
 const link = z.object({
   label: z.string(),
-  href: z.string(),
+  href: safeUrl,
 });
 
 const notes = defineCollection({
@@ -72,14 +84,14 @@ const workbench = defineCollection({
 const currentlyItem = z.object({
   label: z.string(),
   text: z.string(),
-  href: z.string().optional(),
+  href: safeUrl.optional(),
   /** Placeholder item: visible in dev, hidden in production. */
   draft: z.boolean().default(false),
 });
 
 const photo = z.object({
   /** Path under /public, e.g. /photos/harbour.jpg. Omit for a placeholder frame. */
-  src: z.string().optional(),
+  src: safeUrl.optional(),
   alt: z.string(),
   caption: z.string().optional(),
 });

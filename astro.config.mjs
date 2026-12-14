@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { studioMarkdown } from "./studio/packages/render/src/astro.ts";
 import { SHOW_DRAFTS } from "./src/lib/drafts.mjs";
 import { buildResolvers } from "./src/lib/render-resolvers.mjs";
+import cspCheck from "./src/integrations/csp-check.mjs";
 
 // Project and article cards, terrain plates and responsive studio images resolve against the
 // repository's own content. The digest is part of the processor options, so a change to what the
@@ -31,6 +32,8 @@ export default defineConfig({
   // placeholders can never leak into a normal production build (and vice versa).
   cacheDir: SHOW_DRAFTS ? "./node_modules/.astro-drafts" : "./node_modules/.astro",
   integrations: [
+    // Fails the build if an inline script is not allowed by public/_headers' CSP (by hash).
+    cspCheck(),
     sitemap({
       // Draft entries are never built in production, so they never appear here.
       // Redirect pages (old URLs of renamed notes) are not pages either.
@@ -40,9 +43,10 @@ export default defineConfig({
   markdown: {
     // The Survey Studio renderer (studio/packages/render), the same one the studio preview runs,
     // so published components render here exactly as previewed. Format: studio/docs/FORMAT.md.
-    // `[Draft…]` placeholders behave as src/lib/drafts.mjs describes. Raw HTML in hand-written
-    // `pages` is trusted; everything else is sanitized.
-    processor: studioMarkdown({ drafts: { show: SHOW_DRAFTS }, trustedCollections: ["pages"], resolvers, resolverDigest }),
+    // `[Draft…]` placeholders behave as src/lib/drafts.mjs describes. Raw HTML is sanitized in
+    // every collection (pages allow only the colophon's colour swatches), and a renderer error
+    // fails the build outside `astro dev`.
+    processor: studioMarkdown({ drafts: { show: SHOW_DRAFTS }, resolvers, resolverDigest }),
     shikiConfig: {
       // Colours come from CSS custom properties in global.css, so code matches the palette.
       theme: "css-variables",

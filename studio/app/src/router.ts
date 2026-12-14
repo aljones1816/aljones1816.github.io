@@ -16,6 +16,13 @@ export interface Match<N extends string = string> {
   params: Params;
   query: URLSearchParams;
   path: string;
+  /**
+   * True when this navigation came from the user clicking an in-app link.
+   * False for the first load, back/forward and programmatic navigation. Routes that change data,
+   * such as /new/:collection, act only on a user click; a plain GET of the URL, perhaps from a
+   * link on another site, never does (REVIEW_SECURITY SEC-09).
+   */
+  user?: boolean;
 }
 
 interface Compiled<N extends string> {
@@ -117,7 +124,7 @@ export class Router<N extends string = string> {
     return () => this.guards.delete(g);
   }
 
-  navigate(to: string, o: { replace?: boolean } = {}) {
+  navigate(to: string, o: { replace?: boolean; user?: boolean } = {}) {
     return this.resolve(to, o);
   }
 
@@ -143,7 +150,7 @@ export class Router<N extends string = string> {
     return base + p;
   }
 
-  private async resolve(to: string, o: { replace?: boolean; fromPop?: boolean }) {
+  private async resolve(to: string, o: { replace?: boolean; fromPop?: boolean; user?: boolean }) {
     const next = this.match(to);
     const prev = this.current;
     const sameDoc = prev && next && prev.path === next.path;
@@ -157,8 +164,8 @@ export class Router<N extends string = string> {
       }
     }
     if (!o.fromPop) this.win.history[o.replace ? "replaceState" : "pushState"](null, "", this.withBase(to));
-    this.current = next;
-    this.opts.onChange(next, prev);
+    this.current = next ? { ...next, user: !!o.user && !o.fromPop } : null;
+    this.opts.onChange(this.current, prev);
     return true;
   }
 
@@ -169,6 +176,6 @@ export class Router<N extends string = string> {
     const url = new URL(a.href, this.win.location.href);
     if (url.origin !== this.win.location.origin) return;
     e.preventDefault();
-    void this.navigate(url.pathname + url.search);
+    void this.navigate(url.pathname + url.search, { user: true });
   }
 }

@@ -92,6 +92,21 @@ describe("upload", () => {
     }
   });
 
+  it("refuses a derivative with EXIF after IEND or in a private chunk (SEC-06)", async () => {
+    const base = png(640, 30);
+    const trailing = new Uint8Array(Buffer.concat([Buffer.from(base), exifWithGps()]));
+    const priv = png(640, 30, { extra: [["prVt", exifWithGps()]] });
+    for (const bytes of [trailing, priv]) {
+      const img = testImage([640]);
+      img.files[0].bytes = bytes;
+      await register(img);
+      const r = await h.put(`/api/media/${img.id}/files/640.png`, bytes, "image/png");
+      expect(r.status, JSON.stringify(r.body)).toBe(422);
+      expect(r.body.error).toBe("metadata_present");
+      await h.reset();
+    }
+  });
+
   it("validates registration fields", async () => {
     const img = testImage([640]);
     expect((await register(img, { id: "NOT-HEX" })).status).toBe(400);

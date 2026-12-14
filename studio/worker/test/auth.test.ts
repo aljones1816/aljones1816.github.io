@@ -123,7 +123,7 @@ describe("valid tokens", () => {
 });
 
 describe("claims", () => {
-  const cases: [string, Record<string, unknown>][] = [
+  const cases: [string, Record<string, unknown>, Partial<AuthEnv>?][] = [
     ["wrong aud", { aud: ["0".repeat(64)] }],
     ["aud missing", { aud: undefined }],
     ["aud as a prefix", { aud: [AUD.slice(0, -1)] }],
@@ -139,14 +139,25 @@ describe("claims", () => {
     ["email with extra text", { email: `${EMAIL}.evil.example` }],
     ["no email (service token)", { email: undefined, common_name: "abc.access" }],
     ["email not a string", { email: [EMAIL] }],
+    // SEC-08: Unicode case mapping must not fold another mailbox onto the allowed one.
+    ["KELVIN SIGN (U+212A) for k", { email: "\u212Aate@example.com" }, { ALLOWED_EMAIL: "kate@example.com" }],
+    ["dotted capital I (U+0130) for i", { email: "\u0130nfo@example.com" }, { ALLOWED_EMAIL: "info@example.com" }],
+    ["long s (U+017F) for s", { email: "\u017Fam@example.com" }, { ALLOWED_EMAIL: "sam@example.com" }],
+    ["fullwidth letters", { email: "\uFF41uthor@example.com" }],
+    ["non-ASCII domain", { email: "author@ex\u00E4mple.com" }],
   ];
-  for (const [name, over] of cases) {
+  for (const [name, over, envOver] of cases as [string, Record<string, unknown>, Partial<AuthEnv>?][]) {
     it(`refuses: ${name}`, async () => {
       const t = await sign(k1, claims(over));
-      expect(await verify(t)).toBeNull();
-      expect(await api(t)).toEqual({ status: 401, body: GENERIC_401 });
+      const env = { ...ENV, ...envOver };
+      expect(await verify(t, env)).toBeNull();
+      expect(await api(t, env)).toEqual({ status: 401, body: GENERIC_401 });
     });
   }
+
+  it("treats a non-ASCII ALLOWED_EMAIL as a broken config (fail closed)", () => {
+    expect(accessConfig({ ...ENV, ALLOWED_EMAIL: "\u212Aate@example.com" })).toBeNull();
+  });
 });
 
 describe("signatures and algorithms", () => {
