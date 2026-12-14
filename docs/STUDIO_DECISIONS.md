@@ -66,3 +66,18 @@ Removed:
 - `blog` (unused; a dangling GitHub Pages CNAME).
 
 The site and email were verified working after the move. The zone is Active. DNSSEC is enabled in Cloudflare, and its DS record (key tag 2371, algorithm 13, digest type 2) was added at Porkbun on 2026-12-14. The site stays on GitHub Pages until launch.
+
+## 11. Cloudflare account readiness (2026-12-14)
+
+**Deploy token.** Its value is stored only as a session network secret, never in the repo. It has:
+- account-level Workers Scripts, D1, R2, and Access: Apps and Policies, all Edit;
+- Account Settings Read and User Details Read;
+- zone-level DNS Edit and Workers Routes Edit, restricted to alanjones.dev.
+
+It was verified that the token has no DNS or route access on other zones.
+
+**Account state.**
+- R2 is enabled and has no buckets yet.
+- Zero Trust already exists, because the account also hosts other projects.
+
+**Rule.** Agents create and modify only resources named `alanjones-…` and never touch other projects' Workers, D1 databases or Access apps.
