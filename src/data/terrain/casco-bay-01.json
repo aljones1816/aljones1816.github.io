@@ -2,6 +2,7 @@
   "id": "casco-bay-01",
   "regionId": "coastal-maine",
   "regionName": "Coastal Maine",
+  "timeZone": "America/New_York",
   "title": "Casco Bay, Harpswell",
   "caption": "Casco Bay, Maine",
   "description": "Contour study of the Harpswell peninsulas and islands of eastern Casco Bay, Maine: low, glacially streamlined ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented bathymetry.",
@@ -50,7 +51,6 @@
       "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
-      "hillshade rings (sun az 315°, alt 45°, VE 3, extra smoothing sigma 1.4 cells) at land-area quantiles 26%, 16%, 8%",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
     "waterBodies": [],

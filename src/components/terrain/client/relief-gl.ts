@@ -8,7 +8,8 @@
  */
 import type { StudyData } from "./types";
 import { fit, hexToRgb, type Pose, type Renderer, type Surface } from "./relief";
-import { INK, LICHEN, PAPER, treatmentFor } from "../render/treatments";
+import { INK, LICHEN, PAPER, PRESET, treatmentFor } from "../render/treatments";
+import { lightState } from "./light-state";
 
 const VERT = `
 IN vec3 aPos;
@@ -69,8 +70,8 @@ void main() {
     float t = (3.0 - vKind) / max(fwidth(vKind), 1e-6);
     col = mix(col, cInk, (1.0 - smoothstep(0.4 * uPx, 1.2 * uPx, t)) * 0.7);
   } else {
-    // Aquatint: two flat steps of shade where the surface turns from the light, softened only
-    // over a pixel or so at their edges, as the plate's hillshade rings are.
+    // Two flat tone steps where the surface turns from the light (the plate's lightest and
+    // darkest), softened only over a pixel or so at their edges.
     float e = fwidth(lam) * 1.5 + 1e-4;
     vec3 land = cPaper;
     land = mix(land, cShadeA, (1.0 - smoothstep(uShade.x - e, uShade.x + e, lam)) * uShade.z);
@@ -209,9 +210,19 @@ export function createGLRenderer(canvas: HTMLCanvasElement, surf: Surface, s: St
 
   const U = (n: string) => gl!.getUniformLocation(prog, n);
   gl.useProgram(prog);
-  const t = treatmentFor(s.id);
+  const t = treatmentFor(s.id, lightState.preset);
+  const preset = PRESET[t.preset];
   const paper = hexToRgb(PAPER);
-  const [shA, shB] = [t.shade[0], t.shade[t.shade.length - 1]];
+  const [shA, shB] = [preset.sun[0], preset.sun[preset.sun.length - 1]];
+  // Lit like the plate: by the real sun when it is well up, else from the conventional
+  // north-west at 45° (the model is an instrument, not the night plate). x east, y up, z south.
+  const sun = lightState.sky?.sun;
+  const az = sun && sun.altitude > 5 ? sun.azimuth : 315;
+  const alt = sun && sun.altitude > 5 ? sun.altitude : 45;
+  const ar = (az * Math.PI) / 180;
+  const er = (alt * Math.PI) / 180;
+  const L = [Math.sin(ar) * Math.cos(er), Math.sin(er), -Math.cos(ar) * Math.cos(er)];
+  const flat = Math.sin(er);
   gl.uniform3fv(U("cPaper"), paper);
   gl.uniform3fv(U("cLichen"), hexToRgb(LICHEN));
   gl.uniform3fv(U("cInk"), hexToRgb(INK));
@@ -219,19 +230,17 @@ export function createGLRenderer(canvas: HTMLCanvasElement, surf: Surface, s: St
   gl.uniform3fv(U("cWall"), hexToRgb("#D2D9CB"));
   gl.uniform3fv(U("cShadeA"), hexToRgb(shA.fill));
   gl.uniform3fv(U("cShadeB"), hexToRgb(shB.fill));
-  // Lambert thresholds for the two steps (lit from the north-west, above; flat ground is 0.78,
-  // so only slopes turned from the light are shaded, as on the plate).
-  gl.uniform4f(U("uShade"), 0.7, 0.56, shA.opacity, shB.opacity);
+  // Lambert thresholds of the lightest and darkest tone steps, relative to flat ground (no
+  // cast shadows on the model: its darkest step is self-shadow).
+  gl.uniform4f(U("uShade"), shA.k * flat, Math.max(shB.k * flat, 0.02), shA === shB ? 0 : 0.9, 1);
   gl.uniform1f(U("uInt"), s.interval * t.secondary.every);
-  gl.uniform1f(U("uIdx"), t.dominant.every ?? s.indexInterval);
+  gl.uniform1f(U("uIdx"), s.indexInterval);
   gl.uniform1f(U("uSecOp"), t.secondary.opacity * 0.85);
   gl.uniform1f(U("uSecW"), t.secondary.width + 0.15);
-  gl.uniform1f(U("uDomW"), t.dominant.weights[1] + 0.2);
-  gl.uniform1f(U("uDomOp"), t.dominant.ink[0]);
+  gl.uniform1f(U("uDomW"), Math.max(1.2, preset.lines.weights[1]) + 0.2);
+  gl.uniform1f(U("uDomOp"), 0.85);
   gl.uniform1f(U("uMin"), surf.zmin);
-  const L = [-0.45, 0.78, -0.43];
-  const ln = Math.hypot(...L);
-  gl.uniform3f(U("uLight"), L[0] / ln, L[1] / ln, L[2] / ln);
+  gl.uniform3f(U("uLight"), L[0], L[1], L[2]);
   gl.uniform2f(U("uC"), surf.cx, surf.cy);
   gl.uniform1f(U("uBase"), surf.base);
   gl.enable(gl.DEPTH_TEST);

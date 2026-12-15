@@ -1,14 +1,16 @@
 /**
  * Living Terrain — art direction (the render layer's half of the data/render split).
  *
- * The pipeline publishes truthful data per study (contours at a fine interval split by measured
- * slope class, hillshade rings, water, the elevation grid; docs/TERRAIN_CONTRACT.md). A
- * *treatment* decides how that data is drawn: which contours dominate, how ink weight follows the
- * ground, the quiet aquatint of the hillshade, the water as untouched paper, and the frame: a
- * window into the study's real grid. Nothing here can change the data, only its presentation.
+ * The pipeline publishes truthful data per study (contours split by measured slope class,
+ * water, the elevation grid; docs/TERRAIN_CONTRACT.md). A *treatment* decides how it is drawn.
+ * Since v3 the plate is shadow-led: the primary mark is the light of the real sun (or moon) over
+ * the place at this instant, cast across the real elevation grid and posterised into a few hard
+ * tone steps (render/shade.ts, render/sun.ts). A few confident contours are the accents; all
+ * other cartography (hairlines, grid, survey marker, spot height) appears only in Explore.
  *
- * The same treatment drives the build-time static.svg (render/static.ts), the live drawing
- * (client/live.ts) and the relief model's colours (client/relief-gl.ts).
+ * The same treatment drives the build-time static.svg (render/static.ts: the time-neutral first
+ * paint, lit from overhead), the live plate (client/live.ts + client/sun-worker.ts) and the
+ * relief model's colours (client/relief-gl.ts). Nothing here can change the data.
  */
 
 export const INK = "#263D41";
@@ -19,112 +21,174 @@ export const LIMESTONE = "#F1EFE6";
 /** Plate aspect the frame is composed for (width / height), the study viewport's 320 × 284. */
 export const FRAME_ASPECT = 320 / 284;
 
+/** One posterised tone. Day steps shade land darker than k × the light a flat field gets
+ * (k = 0: in shadow, cast or self-shadowed). Night steps with `above` light the faces turned to
+ * the moon brighter than k × flat. */
+export interface Step {
+  k: number;
+  fill: string;
+  opacity?: number;
+  above?: boolean;
+}
+
+export type PresetName = "aquatint" | "linocut" | "gesture";
+export const PRESETS: PresetName[] = ["aquatint", "linocut", "gesture"];
+export const DEFAULT_PRESET: PresetName = "aquatint";
+
+export interface Preset {
+  /** Daylight: tone steps, lightest first. */
+  sun: Step[];
+  /** First paint, before the client knows the time: light from directly overhead, so tone
+   * follows steepness alone and nothing pretends to be an hour of the day. */
+  neutral: Step[];
+  /** The inked contours: the study's few chosen levels, or every index contour. Stroke width
+   * follows the published slope class (gentle → steep). */
+  lines: { set: "dominant" | "index"; weights: [number, number, number, number]; opacity: number };
+}
+
+/** Night plate (sun below civil twilight): the same artwork inverted onto a dark ground. The
+ * moon, when up, lights the faces turned to it in the palette's light tones, scaled by its
+ * phase; its shadows are softer (more smoothing) and lower in contrast than the sun's. */
+export const NIGHT = {
+  ground: INK, // ink becomes the plate
+  water: "#1C2F32", // water stays the quietest field: now the deepest
+  line: PAPER,
+  lineOpacity: 0.62,
+  shoreOpacity: 0.4,
+  moon: [
+    { k: 0, fill: "#1A2B2E", opacity: 0.7 }, // moon shadow (cast or self)
+    { k: 1.0, fill: "#3C5557", opacity: 0.9, above: true }, // faces turned to the moon
+    { k: 1.3, fill: LICHEN, opacity: 0.55, above: true }, // squarely moonlit
+  ] as Step[],
+  /** Extra smoothing (cells) for moonlight: softer, rounder shadow edges. */
+  moonSigma: 1.2,
+};
+
+export const PRESET: Record<PresetName, Preset> = {
+  // Aquatint plate: three bitten tones, fog, lichen and ink (true shadow), plus the study's few inked contours.
+  aquatint: {
+    sun: [
+      { k: 0.72, fill: "#CBD3C5" },
+      { k: 0.36, fill: "#8FA297" },
+      { k: 0, fill: INK },
+    ],
+    neutral: [
+      { k: 0.97, fill: "#D8DDD1" },
+      { k: 0.9, fill: "#BCC6B9" },
+    ],
+    lines: { set: "dominant", weights: [1.0, 1.3, 1.75, 2.3], opacity: 0.9 },
+  },
+  // Linocut: one cut. Ink where the light is weak or blocked, bare paper everywhere else.
+  linocut: {
+    sun: [{ k: 0.35, fill: INK }],
+    neutral: [{ k: 0.9, fill: INK }],
+    lines: { set: "dominant", weights: [0, 0, 0, 0], opacity: 0 },
+  },
+  // Ink gesture: weighted index contours carry the form over a single pale shadow tone.
+  gesture: {
+    sun: [{ k: 0.45, fill: "#D2D9CC" }],
+    neutral: [{ k: 0.94, fill: "#D9DED2" }],
+    lines: { set: "index", weights: [1.1, 1.6, 2.4, 3.2], opacity: 0.92 },
+  },
+};
+
 export interface Treatment {
+  preset: PresetName;
   /** Composition: a window into the study grid, by centre and width in grid units. The height
-   * follows FRAME_ASPECT. Plates crop it with "slice" (centre-weighted), so put the subject
-   * near the centre and let landforms run off the edges. */
+   * follows FRAME_ASPECT. Plates crop it with "slice" (centre-weighted). */
   frame: { cx: number; cy: number; w: number };
   /** Ambient drift across the grid over a cycle (grid units). Defaults to the manifest's drift
    * scaled to the frame, so a tighter crop does not move faster on screen. */
   drift?: [number, number];
-  /** Water: left as (nearly) bare paper — negative space, no invented bathymetry. */
+  /** Lighting: vertical exaggeration of the relief and smoothing (cells) of the lit surface.
+   * The direction is never chosen here: it is the sun's (or moon's) real position. */
+  light: { ve: number; sigma: number };
+  /** The few contour levels (metres) inked as confident strokes. */
+  dominant: number[];
   water: string;
   shore: { width: number; opacity: number };
-  /** Aquatint: the published hillshade rings to print, darkest last. `q` picks a ring by its
-   * land-area quantile (contours.json shade.rings[].q). */
-  shade: { q: number; fill: string; opacity: number }[];
-  /** Dominant contours: few, inked. `every` is in metres (a multiple of the contour interval);
-   * default the manifest's index interval. Stroke width follows the published slope class
-   * (gentle → steep), so lines bear down where the ground falls away. `ink` is the stroke
-   * opacity of the light and heavy ink passes (a slow, deterministic value-noise field). */
-  dominant: {
-    every?: number;
-    weights: [number, number, number, number];
-    ink: [number, number];
-    inkScale: number;
-    inkShare: number;
-  };
-  /** Secondary contours: hairlines, every n-th level only. Runs on slope classes ≥ `crowdFrom`
-   * (where lines bunch up) are lighter, and dropped on small plates so they never alias. */
+  /** Explore only: hairline contours every n-th level; lighter on crowded steep runs, and
+   * dropped on small plates so they never alias. */
   secondary: { every: number; width: number; opacity: number; crowdFrom: number; crowdOpacity: number };
-  /** Resting survey marker: a single small oxide point, or none. The ring, spot height and the
-   * survey grid appear only on interaction (hover, Explore). */
-  restMarker: "dot" | "none";
 }
 
-const base: Treatment = {
+const base: Omit<Treatment, "preset"> = {
   frame: { cx: 0, cy: 0, w: 320 },
+  light: { ve: 1, sigma: 1 },
+  dominant: [],
   water: "#EEEEE6",
-  shore: { width: 0.75, opacity: 0.5 },
-  shade: [
-    { q: 26, fill: "#CBD3C6", opacity: 0.55 },
-    { q: 8, fill: "#A9B6A9", opacity: 0.45 },
-  ],
-  dominant: { weights: [0.7, 0.95, 1.3, 1.75], ink: [0.72, 0.93], inkScale: 26, inkShare: 0.45 },
-  secondary: { every: 2, width: 0.55, opacity: 0.85, crowdFrom: 3, crowdOpacity: 0.4 },
-  restMarker: "dot",
+  shore: { width: 0.8, opacity: 0.5 },
+  secondary: { every: 1, width: 0.55, opacity: 0.8, crowdFrom: 3, crowdOpacity: 0.4 },
 };
 
-type Override = Partial<Omit<Treatment, "dominant" | "secondary" | "shore">> & {
-  dominant?: Partial<Treatment["dominant"]>;
+type Override = Partial<Omit<Treatment, "secondary" | "shore" | "light">> & {
   secondary?: Partial<Treatment["secondary"]>;
   shore?: Partial<Treatment["shore"]>;
+  light?: Partial<Treatment["light"]>;
 };
 
 /** Per-study art direction. What each place's geography asked for is noted beside it. */
 const studies: Record<string, Override> = {
-  // Drowned tributary valleys: the lake is the figure, a held breath of bare paper ringed by
-  // finely dissected limestone hills. Low relief (220 m), so dominants every 40 m (240, 280,
-  // 320: not 210, which would ink the 208 m lake shore twice) and every 10 m secondary kept,
-  // or the hills go blank.
+  // Dendritic drowned canyons: the lake a held breath of bare paper, the dissected limestone
+  // hills around it lit in fine detail. Low relief (220 m) needs VE 2.5 for the light to bite.
+  // Inked: 240 and 280 m, bench levels of the hills (not 210: that would ink the 208 m shore).
   "lake-travis-01": {
-    frame: { cx: 215, cy: 140, w: 230 },
-    dominant: { every: 40 },
-    secondary: { every: 1, opacity: 0.75 },
+    frame: { cx: 212, cy: 146, w: 196 },
+    light: { ve: 2.5, sigma: 1 },
+    dominant: [240, 280],
   },
-  // The crest as one long diagonal gesture running off both edges; steep south-facing canyons
-  // carry the heaviest ink. 200 m dominants, 40 m hairlines, lighter where they bunch.
+  // The scarp: one long crest across the plate, its steep south-facing canyons throwing long
+  // shadows whenever the sun is low. Real relief, no exaggeration.
   "santa-ynez-crest-01": {
-    frame: { cx: 175, cy: 185, w: 220 },
-    dominant: { weights: [0.6, 0.85, 1.25, 1.8] },
-    secondary: { every: 1, opacity: 0.7, crowdFrom: 2, crowdOpacity: 0.32 },
+    frame: { cx: 172, cy: 190, w: 186 },
+    light: { ve: 1, sigma: 0.9 },
+    dominant: [400, 800],
+    secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
   },
-  // Granite domes, close: the glacial whalebacks fill the plate instead of the island sitting
-  // whole like a map figure. Ponds and the Sound read as bare paper between them.
+  // Granite domes, close: whalebacks scoured north–south, ponds as paper between them.
   "mount-desert-island-01": {
-    frame: { cx: 222, cy: 150, w: 170 },
-    dominant: { weights: [0.75, 1.0, 1.4, 1.85] },
+    frame: { cx: 224, cy: 150, w: 150 },
+    light: { ve: 1.6, sigma: 0.9 },
+    dominant: [100, 300],
   },
-  // One meander as the gesture: the incised river loop with side canyons cutting the
-  // escarpment; 50 m dominants trace the canyon rims.
+  // The meander: the incised loop of the river and the side canyons cutting the escarpment.
   "colorado-river-01": {
-    frame: { cx: 205, cy: 190, w: 240 },
+    frame: { cx: 198, cy: 196, w: 210 },
+    light: { ve: 2.5, sigma: 1 },
+    dominant: [200, 250],
   },
-  // Crest to coast: parallel canyons run down to a bare-paper sea along the bottom edge.
+  // Crest to coast: parallel canyons falling to a bare-paper sea along the bottom edge.
   "gaviota-coast-01": {
-    frame: { cx: 200, cy: 162, w: 232 },
-    dominant: { weights: [0.6, 0.85, 1.25, 1.8] },
-    secondary: { every: 1, opacity: 0.7, crowdFrom: 2, crowdOpacity: 0.32 },
-    shore: { width: 0.9, opacity: 0.62 },
+    frame: { cx: 200, cy: 158, w: 206 },
+    light: { ve: 1, sigma: 1.3 }, // the canyon walls are finely ribbed: light them as masses
+    dominant: [400, 800],
+    secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
+    shore: { width: 0.9, opacity: 0.6 },
   },
-  // Parallel glaciated fingers, all one direction, partly drowned: the rhythm is the subject.
-  // 60 m of relief, so 10 m dominants and 4 m hairlines.
+  // Parallel glaciated fingers, partly drowned: the rhythm is the subject. 60 m of relief,
+  // so VE 3 and the 20 m and 40 m levels inked.
   "casco-bay-01": {
-    frame: { cx: 190, cy: 175, w: 230 },
+    frame: { cx: 196, cy: 178, w: 196 },
+    light: { ve: 3, sigma: 1 },
+    dominant: [20, 40],
     shore: { opacity: 0.55 },
   },
 };
 
-export function treatmentFor(id: string): Treatment {
+export function isPreset(p: unknown): p is PresetName {
+  return typeof p === "string" && (PRESETS as string[]).includes(p);
+}
+
+export function treatmentFor(id: string, preset: PresetName = DEFAULT_PRESET): Treatment {
   const o = studies[id] ?? {};
   return {
     ...base,
     ...o,
+    preset,
     frame: o.frame ?? base.frame,
+    light: { ...base.light, ...o.light },
     shore: { ...base.shore, ...o.shore },
-    dominant: { ...base.dominant, ...o.dominant },
     secondary: { ...base.secondary, ...o.secondary },
-    shade: o.shade ?? base.shade,
   };
 }
 

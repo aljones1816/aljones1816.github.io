@@ -3,10 +3,11 @@
  *
  * Pure (no DOM, no Node APIs), so the very same code writes the build-time static.svg and draws
  * the live plate in the browser. Geometry is only ever selected, clipped and grouped here, never
- * moved: every line is a contour or shoreline traced by the pipeline from real elevation data.
- * The art direction lives in stroke weight, opacity and grouping.
+ * moved: every line is a contour or shoreline traced by the pipeline from real elevation data,
+ * every tone a ring traced by ./shade.ts from the same elevation lit by a real sky. The art
+ * direction lives in which of them are printed, in what tone, weight and opacity.
  */
-import { INK, LICHEN, PAPER, type Treatment } from "./treatments.ts";
+import { INK, LICHEN, NIGHT, PAPER, PRESET, type Treatment } from "./treatments.ts";
 
 export interface ContoursV2 {
   version?: number;
@@ -16,7 +17,6 @@ export interface ContoursV2 {
   indexInterval: number;
   slopeBreaks?: number[];
   levels: { elev: number; index: boolean; runs?: string[]; d?: string }[];
-  shade?: { rings: { q: number; value: number; d: string }[] };
   water?: { d: string };
   shoreline?: { d: string };
 }
@@ -43,6 +43,32 @@ export interface RenderOptions {
   clip?: boolean;
   /** Include the survey grid (hidden until Explore; styled by the component). */
   grid?: boolean;
+  /** Include the hairline contours (class lt-sec: Explore only; styled by the component). */
+  secondaries?: boolean;
+  /** Traced tone plates (render/shade.ts via render/plate.ts), printed in order. */
+  shade?: ShadeLayer[];
+  /** 0 = day plate … 1 = night plate: the palette crossfades through civil twilight. */
+  night?: number;
+}
+
+export interface ShadeLayer {
+  d: string;
+  fill: string;
+  opacity: number;
+}
+
+/** Mix two #rrggbb colours (t = 0 → a, 1 → b). */
+export function mix(a: string, b: string, t: number): string {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  let out = "#";
+  for (const sh of [16, 8, 0]) {
+    const v = Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+    out += v.toString(16).padStart(2, "0");
+  }
+  return out.toUpperCase();
 }
 
 type Pt = [number, number];
@@ -232,16 +258,21 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     fills = (d) => clipRings(parse(d ?? ""), r);
   }
 
-  const dominantEvery = t.dominant.every ?? s.indexInterval;
+  const preset = PRESET[t.preset];
+  const night = o.night ?? 0;
+  const lineSet = preset.lines.set;
+  const isIndex = (e: number) => near(e % s.indexInterval, 0) || near(e % s.indexInterval, s.indexInterval);
   const secEvery = s.interval * t.secondary.every;
   const nClass = 4;
   const domByClass: Poly[][] = Array.from({ length: nClass }, () => []);
   const secOpen: Poly[] = [];
   const secCrowd: Poly[] = [];
+  const inked = preset.lines.opacity > 0;
   for (const lv of c.levels) {
     const runs = lv.runs ?? [lv.d ?? "", "", "", ""];
-    const dominant = near(lv.elev % dominantEvery, 0) || near(lv.elev % dominantEvery, dominantEvery);
-    const secondary = !dominant && (near(lv.elev % secEvery, 0) || near(lv.elev % secEvery, secEvery));
+    const dominant = inked && (lineSet === "index" ? isIndex(lv.elev) : t.dominant.some((e) => near(e, lv.elev)));
+    const secondary =
+      !!o.secondaries && !dominant && (near(lv.elev % secEvery, 0) || near(lv.elev % secEvery, secEvery));
     if (!dominant && !secondary) continue;
     runs.forEach((d, k) => {
       if (!d) return;
@@ -252,31 +283,31 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
   }
 
   const seed = seedOf(s.id);
-  const heavy = (p: Pt) => inkNoise(seed, p[0], p[1], t.dominant.inkScale) > 1 - t.dominant.inkShare;
+  const heavy = (p: Pt) => inkNoise(seed, p[0], p[1], 26) > 0.55;
 
   const parts: string[] = [];
   const path = (d: string, style: string, cls = "") => {
     if (d) parts.push(`<path${cls ? ` class="${cls}"` : ""} d="${d}" style="${style}"/>`);
   };
-  const fill = (col: string, op = 1) => `fill:${col};fill-opacity:${op};fill-rule:evenodd;stroke:none`;
-  const stroke = (col: string, w: number, op: number) => `${LINE}stroke:${col};stroke-width:${w}px;stroke-opacity:${op}`;
+  const fill = (col: string, op = 1) => `fill:${col};fill-opacity:${+op.toFixed(3)};fill-rule:evenodd;stroke:none`;
+  const stroke = (col: string, w: number, op: number) =>
+    `${LINE}stroke:${col};stroke-width:${w}px;stroke-opacity:${+op.toFixed(3)}`;
 
-  path(serialise(fills(c.water?.d)), fill(t.water));
-  const rings = c.shade?.rings ?? [];
-  for (const sh of t.shade) {
-    const ring = rings.find((r) => r.q === sh.q);
-    if (ring) path(serialise(fills(ring.d)), fill(sh.fill, sh.opacity));
-  }
-  if (o.grid) path(gridPath(s), `${LINE}stroke:${INK};stroke-width:0.5px;stroke-opacity:0.16`, "lt-grid");
-  path(serialise(secCrowd), stroke(LICHEN, t.secondary.width * 0.85, t.secondary.crowdOpacity), "lt-crowd");
-  path(serialise(secOpen), stroke(LICHEN, t.secondary.width, t.secondary.opacity));
+  for (const sh of o.shade ?? []) if (sh.opacity > 0.005) path(serialise(fills(sh.d)), fill(sh.fill, sh.opacity));
+  path(serialise(fills(c.water?.d)), fill(mix(t.water, NIGHT.water, night)));
+  const ink = mix(INK, NIGHT.line, night);
+  if (o.grid) path(gridPath(s), `${LINE}stroke:${ink};stroke-width:0.5px;stroke-opacity:0.16`, "lt-grid");
+  path(serialise(secCrowd), stroke(LICHEN, t.secondary.width * 0.85, t.secondary.crowdOpacity), "lt-sec lt-crowd");
+  path(serialise(secOpen), stroke(LICHEN, t.secondary.width, t.secondary.opacity), "lt-sec");
+  const lineOp = preset.lines.opacity * (1 - night) + NIGHT.lineOpacity * night;
   domByClass.forEach((polys, k) => {
     const [lo, hi] = splitInk(polys, heavy);
-    const w = t.dominant.weights[k];
-    path(serialise(lo), stroke(INK, w, t.dominant.ink[0]));
-    path(serialise(hi), stroke(INK, w, t.dominant.ink[1]));
+    const w = preset.lines.weights[k];
+    path(serialise(lo), stroke(ink, w, lineOp * 0.85));
+    path(serialise(hi), stroke(ink, w, lineOp));
   });
-  path(serialise(lines(c.shoreline?.d)), stroke(INK, t.shore.width, t.shore.opacity));
+  const shoreOp = t.shore.opacity * (1 - night) + NIGHT.shoreOpacity * night;
+  path(serialise(lines(c.shoreline?.d)), stroke(ink, t.shore.width, shoreOp));
 
   const cx = v.x + v.w / 2;
   const cy = v.y + v.h / 2;
@@ -285,8 +316,8 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid slice">` +
     // Small plates: crowded hairlines would alias into moiré, so they go (media queries in an
     // SVG image apply to the image's own size). The live plate uses a container query instead.
-    (o.clip ? "<style>@media (max-width:480px){.lt-crowd{display:none}}</style>" : "") +
-    `<rect x="${f1(cx - big)}" y="${f1(cy - big)}" width="${f1(2 * big)}" height="${f1(2 * big)}" fill="${PAPER}"/>` +
+    (o.clip && o.secondaries ? "<style>@media (max-width:480px){.lt-crowd{display:none}}</style>" : "") +
+    `<rect x="${f1(cx - big)}" y="${f1(cy - big)}" width="${f1(2 * big)}" height="${f1(2 * big)}" fill="${mix(PAPER, NIGHT.ground, night)}"/>` +
     (s.rot ? `<g transform="rotate(${s.rot} ${f1(cx)} ${f1(cy)})">` : "<g>");
   return head + parts.join("") + "</g></svg>";
 }

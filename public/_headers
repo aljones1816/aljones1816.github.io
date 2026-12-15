@@ -10,7 +10,7 @@
 # <style> blocks, the SVG artwork's style attributes and the colophon swatches. Scripts are the
 # injection risk this policy closes. The site loads nothing from other origins.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-2xxJYnH26Qext0gsoEClDV6rBw3xY9He9E1ih5sMJnM=' 'sha256-UVo/3QlZAmVZMdU4zmTSxfiSZQYaxoSqoKJx7ip63XQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-2xxJYnH26Qext0gsoEClDV6rBw3xY9He9E1ih5sMJnM=' 'sha256-V1AUlh4v+aKHF1oqz7w0K5Ynppv+HR4vAL/n2CiB2IY='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY

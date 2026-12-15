@@ -44,6 +44,8 @@ export interface StudyData {
   gridSpacing: number; // survey-grid spacing in metres (Explore only)
   /** Resting marker as [left%, top%] of the default viewport. */
   mk: [number, number];
-  /** Whether the small resting survey point is shown (treatment + in frame). */
-  restDot: boolean;
+  /** IANA time zone of the place (local time in the sky caption). */
+  timeZone: string;
+  /** [lon, lat] of the frame centre: where the sun and moon are computed for. */
+  lonLat: [number, number];
 }

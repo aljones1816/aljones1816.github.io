@@ -42,6 +42,13 @@ REGIONS = {
     "santa-barbara": "Santa Barbara",
     "coastal-maine": "Coastal Maine",
 }
+# IANA time zone of each region: the render layer shows the place's local time beside the real
+# sun and moon positions it lights the plate with.
+REGION_TIME_ZONES = {
+    "texas-hill-country": "America/Chicago",
+    "santa-barbara": "America/Los_Angeles",
+    "coastal-maine": "America/New_York",
+}
 
 
 # ----------------------------------------------------------------------------- config
@@ -179,10 +186,6 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
         if any(runs):
             level_objs.append({"elev": int(lv) if lv.is_integer() else lv,
                                "index": abs(lv % index_interval) < 1e-6, "runs": runs})
-    shade_ve = float(s.get("shade_ve", 1.0))
-    shade_sigma = float(s.get("shade_sigma", 1.4))
-    shade, _hs = derive.shade_rings(surf.smooth, surf.water, cell, ve=shade_ve, sigma=shade_sigma,
-                                    tol=tol, bounds=(cols, rows))
     bands_cfg = s.get("bands", [])
     bands = auto_bands([l["elev"] for l in level_objs], index_interval, zmax) if bands_cfg == "auto" else (bands_cfg or [])
     band_objs = []
@@ -191,11 +194,11 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
         if hi is not None:
             rings += G.iso_rings(surf.smooth, hi, (cols, rows))
         band_objs.append({"from": lo, "to": hi, "d": G.to_path(G.simplify(rings, tol, min_area, 1.5))})
-    contours = {"version": 2, "cols": cols, "rows": rows, "interval": interval, "indexInterval": index_interval,
+    # v3: no shading here. Light is the render layer's: it lights elevation.bin from the real
+    # sun or moon over the place at the moment of viewing (src/components/terrain/render/).
+    contours = {"version": 3, "cols": cols, "rows": rows, "interval": interval, "indexInterval": index_interval,
                 "slopeBreaks": list(derive.SLOPE_BREAKS_DEG),
-                "levels": level_objs,
-                "shade": {"sun": derive.SUN, "verticalExaggeration": shade_ve, "sigma": shade_sigma,
-                          "rings": shade}}
+                "levels": level_objs}
     if band_objs:
         contours["bands"] = band_objs
     if surf.water.any():
@@ -267,6 +270,7 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
         "id": sid,
         "regionId": region,
         "regionName": REGIONS[region],
+        "timeZone": REGION_TIME_ZONES[region],
         "title": s["title"],
         "caption": s.get("caption", s["title"]),
         "description": s.get("description", ""),
@@ -301,7 +305,6 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
                 *surf.notes,
                 "contours by marching squares (scikit-image) on the smoothed surface",
                 f"contours split into runs by surface slope class (breaks {', '.join(f'{b:g}°' for b in derive.SLOPE_BREAKS_DEG)})",
-                f"hillshade rings (sun az {derive.SUN['azimuth']:g}°, alt {derive.SUN['altitude']:g}°, VE {shade_ve:g}, extra smoothing sigma {shade_sigma:g} cells) at land-area quantiles {', '.join(f'{q}%' for q in derive.SHADE_QUANTILES)}",
                 "elevation.bin holds the resampled, unsmoothed land elevation",
             ],
             "waterBodies": surf.lakes,

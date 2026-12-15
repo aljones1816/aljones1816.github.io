@@ -9,7 +9,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "astro": "astro"
+    "astro": "astro",
+    "test": "node --test \"src/components/terrain/render/*.test.ts\""
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",

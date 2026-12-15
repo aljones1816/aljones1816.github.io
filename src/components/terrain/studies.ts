@@ -17,6 +17,7 @@ interface Manifest {
   title: string;
   caption: string;
   description: string;
+  timeZone: string;
   grid: { cols: number; rows: number; cellSizeMeters: number; originX: number; originY: number };
   geo: { a: number; b: number; c: number; d: number; e: number; f: number };
   elevation: {
@@ -83,7 +84,7 @@ export function loadStudies(): StudyData[] {
       n,
       fig: `Fig. ${pad2(n)} / Terrain study`,
       caption: m.caption,
-      label: `Figure ${pad2(n)}, terrain study: ${m.description} Real elevation data from the USGS 3D Elevation Program, drawn as contour lines.`,
+      label: `Figure ${pad2(n)}, terrain study: ${m.description} Real elevation data from the USGS 3D Elevation Program, printed in light and shadow.`,
       title: m.title,
       spot: elev === null ? "" : `${Math.round(elev)} m`,
       assets: { art: m.assets.staticArtwork, contours: m.assets.contours, elevation: m.assets.elevationGrid },
@@ -109,12 +110,15 @@ export function loadStudies(): StudyData[] {
       sigma,
       gridSpacing,
       mk: [0, 0],
-      restDot: false,
+      timeZone: m.timeZone,
+      lonLat: [0, 0],
     };
     study.mk = markerPercent(study).map((v) => Math.round(v * 100) / 100) as [number, number];
-    // The resting point shows only where the treatment asks for it and the survey point is in
-    // the frame; the ring and spot height wait for interaction either way.
-    study.restDot = treatment.restMarker === "dot" && study.mk.every((v) => v > 4 && v < 96);
+    // Where the sky is computed for: the centre of the frame (lon = a + b·x + c·y, lat = d + e·x + f·y).
+    const cx = view.x + view.w / 2;
+    const cy = view.y + view.h / 2;
+    const g = m.geo;
+    study.lonLat = [+(g.a + g.b * cx + g.c * cy).toFixed(4), +(g.d + g.e * cx + g.f * cy).toFixed(4)];
     return study;
   });
 }

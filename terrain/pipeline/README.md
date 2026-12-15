@@ -84,13 +84,14 @@ works out which tiles a study needs and mosaics them (the Gaviota study spans tw
    `tpipe/derive.py`), so the render layer can weight lines by the ground under them. Optional
    `bands` are closed rings combined with the even-odd rule (none in the current studies). Water
    polygons and the shoreline come from the 0.5 isoline of a lightly blurred water mask.
-6. **Hillshade rings.** The analytic hillshade of the contour surface (sun azimuth 315°, altitude
-   45°, `shade_ve` vertical exaggeration, `shade_sigma` extra smoothing) is published as closed
-   rings around the darkest 26 %, 16 % and 8 % of the land. Never on water.
-7. **Assets.** `contours.json` (whole grid, version 2), `elevation.bin` (unsmoothed resampled
+6. **No shading.** Light and shadow are not published (since v3): the render layer lights
+   `elevation.bin` in the browser for the real sun or moon over the place at the moment of
+   viewing, and from directly overhead for the build-time first paint.
+7. **Assets.** `contours.json` (whole grid, version 3), `elevation.bin` (unsmoothed resampled
    elevation, Int16 decimetres, water = −32768), and the manifest with full provenance (tile URLs,
    `tilePublishedAt` (the tiles' HTTP Last-Modified, i.e. USGS publication, not lidar acquisition:
-   the 1/3″ product mosaics projects from several years), the pinned retrieval date, CRS, datum, every transformation, detected water bodies).
+   the 1/3″ product mosaics projects from several years), the pinned retrieval date, CRS, datum, every transformation, detected water bodies) and the
+   region's IANA `timeZone` (for the local time beside the sky the plate is lit by).
 8. **Checks at build time.** The grid→lon/lat affine is fitted by least squares over a 25×25
    lattice and must be < 0.001° max error (typically 2×10⁻⁵–4×10⁻⁴°). The viewport must stay inside
    the grid across the drift, and the marker must be visible at both ends of the drift.
@@ -129,7 +130,6 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 | `sigma` | smoothing, cells |
 | `simplify`, `min_ring_area` | simplification tolerance (grid units), minimum ring area (cells²) |
 | `bands` | `[]` (default), `auto`, or up to 4 `[from, to]` in metres (`to: null` = to the top) |
-| `shade_ve`, `shade_sigma` | vertical exaggeration and extra smoothing (cells) of the published hillshade rings |
 | `marker` | `{lonlat, snap: max, radius_m, label}`; omitted = highest land in the viewport |
 | `expect` | `[min, max]` plausible marker elevation, checked by `verify.py` |
 | `flat_lakes`, `lake_min_area_m2` | hydro-flattened water detection |
@@ -139,9 +139,10 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 ## Art direction
 
 Not here. The pipeline's job ends at truthful data; `src/components/terrain/render/treatments.ts`
-holds each study's treatment (frame, dominant contours and their slope-weighted ink, hairlines,
-aquatint tints, water) and `render/svg.ts` draws it, for both the build-time `static.svg` and the
-live plate. `tpipe/compose.render_static_svg` remains only for the curation contact sheet
+holds the presets and each study's treatment (frame, lighting exaggeration, the few inked
+contours and their slope-weighted ink, Explore hairlines, water); `render/sun.ts`,
+`render/shade.ts` and `render/plate.ts` light the elevation grid for the real sky, and
+`render/svg.ts` draws it all, for both the build-time `static.svg` and the live plate. `tpipe/compose.render_static_svg` remains only for the curation contact sheet
 (`--candidates`), as a plain contour render.
 
 ## Files
@@ -153,6 +154,6 @@ live plate. `tpipe/compose.render_static_svg` remains only for the curation cont
 - `tpipe/dem.py` — tiles, range reads, warping, grids
 - `tpipe/surface.py` — water classification, smoothing
 - `tpipe/geometry.py` — marching squares, simplification, path serialisation
-- `tpipe/derive.py` — slope classes and hillshade rings (published derivatives)
+- `tpipe/derive.py` — slope classes (published derivative)
 - `tpipe/compose.py` — layout, geo affine fit, candidate-sheet SVG
 - `studies.yaml`, `candidates.yaml` — configuration

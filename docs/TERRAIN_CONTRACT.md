@@ -20,32 +20,52 @@ See `docs/SPEC.md` §6–7 for intent.
 | `src/components/terrain/**` (everything else) | terrain component |
 | everything else in the site | site |
 
-## Data and rendering are separate layers (v2, 2026-12-15)
+## Data and rendering are separate layers (v3, 2026-12-15)
 
 The **pipeline** publishes only truthful data: contours at a fine interval, split into runs by
-the measured slope of the ground under them; hillshade rings at fixed land-area quantiles; water;
-the unsmoothed elevation grid; and the manifest with full provenance. It makes no styling
-decisions and no longer writes `static.svg`.
+the measured slope of the ground under them; water; the unsmoothed elevation grid; and the
+manifest with full provenance (and, since v3, the place's IANA `timeZone`). It makes no styling
+decisions, writes no `static.svg` and, since v3, publishes no shading: light is the render
+layer's, computed from `elevation.bin` for the real sky at the moment of viewing.
 
 The **render layer** (`src/components/terrain/render/`) owns the art direction:
 
-- `treatments.ts` — one declarative treatment per study (defaults + overrides): the **frame**
-  (a window into the study's real grid, by centre and width; height from the 320:284 aspect),
-  drift, which contours dominate (`dominant.every`, metres) and their stroke weight per slope
-  class, deterministic ink-pressure variation, secondary hairlines (`every` n-th level, lighter
-  and dropped on small plates where they crowd), which hillshade rings to print as aquatint and
-  in what tints, water and shoreline tone, and the resting marker (`dot` or `none`).
-- `svg.ts` — the renderer: data + treatment → SVG markup. Pure, so the same code writes
-  `static.svg` at build time (clipped to the frame) and draws the live plate in the browser
-  (whole grid, plus the survey grid, shown only in Explore). It only selects, clips and groups
-  pipeline geometry; it never moves a vertex.
+- `treatments.ts` — the presets (`aquatint`, the default; `linocut`; `gesture`: tone steps for
+  the sun, the time-neutral first-paint steps, and which contours are inked and how heavily),
+  the night plate, and one declarative treatment per study: the **frame** (a window into the
+  study's real grid, by centre and width; height from the 320:284 aspect), drift, lighting
+  (vertical exaggeration and smoothing only: the light's *direction* is never chosen), the few
+  contour levels inked as accents, hairlines for Explore, water and shoreline.
+- `sun.ts` — sun position (NOAA solar-position algorithm, with refraction) and moon position
+  and phase (principal terms of Meeus ch. 47/48), for the frame centre's lat/lon at an instant;
+  the civil-twilight crossfade (0° → −6°) and the caption line. Unit tests in `sun.test.ts`
+  (`npm test`) check them against USNO/NASA reference instants.
+- `shade.ts` — illumination of the smoothed elevation grid from a sky position (Lambert, with
+  cast shadows by a one-pass horizon sweep toward the light), posterised at a few thresholds
+  relative to the light a flat field receives, traced into closed rings by marching squares,
+  simplified. It reads `elevation.bin`; it never changes an elevation value.
+- `plate.ts` — from the sky and the treatment, the tone plates to trace and how to print them:
+  sun steps (fading over the last 3° before sunset; lighter steps graded harder under a high
+  sun so noon does not print blank, never the true-shadow step), moon steps at night (scaled by
+  phase and altitude, softer and lower in contrast), or, with no sky (the build), light from
+  directly overhead.
+- `svg.ts` — the renderer: contours + traced tone rings + treatment → SVG markup. Pure, so the
+  same code writes `static.svg` at build time (clipped to the frame) and draws the live plate in
+  the browser (whole grid, plus hairlines and the survey grid, shown only in Explore). It only
+  selects, clips and groups geometry; it never moves a vertex. The palette crossfades from the
+  day plate to the inverted night plate through civil twilight.
 - `study.ts` — composition checks: the frame must stay on the grid across the whole drift
   (the build fails otherwise).
 - `static.ts` + `src/integrations/terrain-render.mjs` — rewrite each `static.svg` when `astro dev`
   or `astro build` starts, so the committed artwork always matches the treatment.
 
-The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, line hierarchy
-and aquatint steps from the same treatment.
+In the browser, `client/live.ts` computes the sky for the frame centre, has
+`client/sun-worker.ts` (a same-origin module worker; CSP `script-src 'self'` covers it) light
+`elevation.bin`, and crossfades the lit plate over the static one; it recomputes every two
+minutes while visible (no animated transition under reduced motion). `?sun=<ISO instant>` fixes
+the instant (sun and moon) for tests and screenshots; `?preset=aquatint|linocut|gesture` switches
+the preset. The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, tone
+steps and light direction (the real sun when it is above 5°) from the same treatment.
 
 The manifest's `composition.viewport` and `drift` remain the pipeline's *data window* (what the
 grid was sized around). The component shows the treatment's frame instead; Explore can zoom out
@@ -69,6 +89,7 @@ can drift through real terrain without running off the data.
   "id": "santa-ynez-01",              // kebab-case, stable; also the asset folder name
   "regionId": "santa-barbara",          // "texas-hill-country" | "santa-barbara" | "coastal-maine"
   "regionName": "Santa Barbara",        // display, region level
+  "timeZone": "America/Los_Angeles",    // IANA zone of the place (v3): local time in the sky caption
   "title": "Santa Ynez Mountains",      // display, study level (place name, no addresses)
   "caption": "Santa Ynez Mountains, California", // figure caption line
   "description": "…",                   // 1–2 sentence accessible description: what landform, that it is real elevation data
@@ -134,11 +155,11 @@ can drift through real terrain without running off the data.
 }
 ```
 
-## `contours.json` (version 2)
+## `contours.json` (version 3)
 
 ```jsonc
 {
-  "version": 2,
+  "version": 3,
   "cols": 400, "rows": 360,
   "interval": 40, "indexInterval": 200,       // indexInterval: the cartographic index, informative
   "slopeBreaks": [4, 9, 18],                   // degrees: slope classes 0 <4°, 1 4–9°, 2 9–18°, 3 ≥18°
@@ -148,15 +169,7 @@ can drift through real terrain without running off the data.
     // runs of a level together are the complete contour; neighbouring runs share an end vertex.
     { "elev": 40, "index": false, "runs": ["M12.3 4.1L13 5.2…", "M…", "", ""] }
   ],
-  "shade": {                                   // analytic hillshade of the contour surface
-    "sun": { "azimuth": 315, "altitude": 45 }, // degrees
-    "verticalExaggeration": 2.5,               // studies.yaml shade_ve (low relief needs more)
-    "sigma": 1.4,                              // extra smoothing (cells) before shading
-    "rings": [                                 // closed rings (even-odd) around the land whose
-      { "q": 26, "value": 0.61, "d": "…" }     // illumination is below `value`, the q-th land
-    ]                                          // percentile; q ∈ {26, 16, 8}. Never on water.
-  },
-  "bands": [                                   // optional (none in v2 studies); from/to metres
+  "bands": [                                   // optional (none in current studies); from/to metres
     { "from": 600, "to": 800, "d": "…" }
   ],
   "water": { "d": "…" },                       // optional: polygon(s) of water, grid units
@@ -164,26 +177,30 @@ can drift through real terrain without running off the data.
 }
 ```
 
-Version 1 files had `levels[].d` (the whole level) instead of `runs`; the renderer still accepts
-it as a single class. Closed rings end in `Z`; open lines (clipped at the grid edge, or a run split by slope class) do
-not. Target size: ideally ≤ 150 KB gzipped per study (v2: 34–65 KB).
+Version 2 added a `shade` object (hillshade rings for a fixed 315°/45° light); v3 drops it, as the
+render layer now lights `elevation.bin` itself for the real sky. Version 1 files had `levels[].d`
+(the whole level) instead of `runs`; the renderer still accepts it as a single class. Closed
+rings end in `Z`; open lines (clipped at the grid edge, or a run split by slope class) do not.
+Target size: ideally ≤ 150 KB gzipped per study (v3: 25–53 KB).
 
 ## `elevation.bin`
 
 Row-major `Int16` little-endian, `cols × rows` values matching `grid`. Value = elevation in
 **decimeters** (meters × 10, rounded). `-32768` = nodata / water. Used for the survey-point
-readout (bilinear interpolation) and relief mode.
+readout (bilinear interpolation), relief mode and, since v3, the plate's light and shadow
+(loaded after first paint, when idle; skipped under Save-Data). 230–245 KB raw, 67–201 KB gzip.
 
 ## `static.svg` (render layer)
 
 Self-contained SVG with no script and no external references, written by the render layer from
-`contours.json` and the study's treatment. `viewBox` equals the treatment's frame. Uses the site
-palette directly (terrain paper, ink dominants, lichen hairlines, fog/lichen aquatint, water as
-near-bare paper). Geometry is clipped to the frame (fills exactly, lines one vertex past the
-edge). A `@media (max-width: 480px)` rule in the file drops crowded hairlines (`.lt-crowd`) on
-small plates. No grid, no marker, no text: the component draws annotations, the paper grain is
-a CSS overlay on the plate. Must look finished on its own: it is the no-JS and reduced-motion
-fallback and the first paint (and the image Survey Studio embeds). v2 sizes: 43–96 KB.
+`contours.json`, `elevation.bin` and the study's treatment. `viewBox` equals the treatment's
+frame. The build cannot know when the page will be seen, so the plate is lit from directly
+overhead: tone follows steepness alone, no shadows, nothing pretending to be an hour of the day.
+It is the deliberate first paint (and the no-JS artwork, and the image Survey Studio embeds);
+the browser crossfades the real sun or moon in over it. Site palette only (terrain paper, fog
+and lichen tones, the study's few inked contours, water as near-bare paper). Geometry is
+clipped to the frame (fills exactly, lines one vertex past the edge). No grid, no marker, no
+text, no hairlines: the paper grain is a CSS overlay on the plate. v3 sizes: 25–58 KB.
 
 ## `index.json`
 

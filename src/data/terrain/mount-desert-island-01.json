@@ -2,6 +2,7 @@
   "id": "mount-desert-island-01",
   "regionId": "coastal-maine",
   "regionName": "Coastal Maine",
+  "timeZone": "America/New_York",
   "title": "Mount Desert Island",
   "caption": "Mount Desert Island, Maine",
   "description": "Contour study of Mount Desert Island, Maine: glacially sculpted granite domes divided by the Somes Sound fjord, with ponds, coves and surrounding islands. Drawn from USGS lidar-derived elevation data; the sea is left as quiet negative space with no invented bathymetry.",
@@ -48,7 +49,6 @@
       "land-only (normalized) gaussian smoothing, sigma=1.6 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
-      "hillshade rings (sun az 315°, alt 45°, VE 1.6, extra smoothing sigma 1.4 cells) at land-area quantiles 26%, 16%, 8%",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
     "waterBodies": [

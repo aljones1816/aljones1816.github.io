@@ -2,6 +2,7 @@
   "id": "santa-ynez-crest-01",
   "regionId": "santa-barbara",
   "regionName": "Santa Barbara",
+  "timeZone": "America/Los_Angeles",
   "title": "Santa Ynez Mountains",
   "caption": "Santa Ynez Mountains, California",
   "description": "Contour study of the crest of the Santa Ynez Mountains above Santa Barbara, California, around La Cumbre Peak: steep south-facing canyons and the long east–west ridge. Drawn from USGS lidar-derived elevation data.",
@@ -45,7 +46,6 @@
       "land-only (normalized) gaussian smoothing, sigma=2.0 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
-      "hillshade rings (sun az 315°, alt 45°, VE 1, extra smoothing sigma 1.4 cells) at land-area quantiles 26%, 16%, 8%",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
     "waterBodies": [],

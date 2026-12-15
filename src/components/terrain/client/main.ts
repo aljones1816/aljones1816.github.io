@@ -3,7 +3,9 @@
  *
  * Owns the study selector, crossfades, the pause control and the scheduling of the ambient
  * drift. Everything heavier is imported on demand:
- *   ./live     contours.json → live SVG + drift   (after load, when idle; never for reduced motion)
+ *   ./live     contours.json + elevation.bin → the plate lit by the real sun or moon (worker),
+ *              its two-minute light clock, the sky caption, and the drift (after load, when
+ *              idle; no drift for reduced motion, no elevation download for Save-Data)
  *   ./explore  survey point, pan/zoom, elevation   (on Explore)
  *   ./relief   layered relief                      (on Relief, from inside ./explore)
  */
@@ -67,6 +69,21 @@ function init(fig: HTMLElement) {
     return l.livePromise;
   }
 
+  /** Light the plate for the real sky over the place, keep it current, then drift. */
+  async function startLight(l: Layer) {
+    let m: typeof import("./live");
+    try {
+      m = await live();
+    } catch {
+      return;
+    }
+    if (l !== layer) return;
+    m.showSky(fig, l.study);
+    if (!(await ensureLive(l)) || l !== layer) return;
+    l.stopClock ??= m.startClock(l, fig);
+    startAmbient(l);
+  }
+
   async function startAmbient(l: Layer) {
     if (!motionAllowed() || explorer?.active || !(await ensureLive(l))) return;
     if (l !== layer || l.anim || explorer?.active) return;
@@ -88,7 +105,7 @@ function init(fig: HTMLElement) {
   }
 
   function scheduleAmbient() {
-    const go = () => startAmbient(layer);
+    const go = () => startLight(layer);
     const idle = (cb: () => void) =>
       "requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1200);
     if (document.readyState === "complete") idle(go);
@@ -141,7 +158,6 @@ function init(fig: HTMLElement) {
     stage.style.setProperty("--vh", String(s.view.h));
     marker.style.setProperty("--mx", `${s.mk[0]}%`);
     marker.style.setProperty("--my", `${s.mk[1]}%`);
-    marker.classList.toggle("is-off", !s.restDot);
     marker.querySelector('[data-t="spot"]')!.textContent = s.spot;
     const img = new Image();
     img.className = "terrain__static";
@@ -166,6 +182,9 @@ function init(fig: HTMLElement) {
     sessionStorage_set(KEY_STUDY, s.id);
     fig.dataset.index = String(j);
     applyText(s);
+    live()
+      .then((m) => m.showSky(fig, s))
+      .catch(() => {});
     announce(`Study ${pad(s.n)} of ${pad(S.length)}: ${s.caption}`);
 
     const next = createLayer(s);
@@ -180,6 +199,7 @@ function init(fig: HTMLElement) {
     const old = layer;
     layer = next;
     old.anim?.pause();
+    old.stopClock?.();
     // Drop anything older still fading out from rapid clicks.
     art.querySelectorAll<HTMLElement>('[data-t="layer"]').forEach((n) => {
       if (n !== old.el && n !== next.el) n.remove();
@@ -189,8 +209,12 @@ function init(fig: HTMLElement) {
     old.el.style.opacity = "0";
     setTimeout(() => old.el.remove(), reduce.matches ? 0 : 800);
 
-    if (explorer?.active) explorer.setLayer(next);
-    else startAmbient(next);
+    if (explorer?.active) {
+      explorer.setLayer(next);
+      live()
+        .then((m) => (next.stopClock ??= m.startClock(next, fig)))
+        .catch(() => {});
+    } else startLight(next);
   }
 
   const prefetch = (j: number) => {
@@ -225,7 +249,7 @@ function init(fig: HTMLElement) {
         getLayer: () => layer,
         ensureLive,
         stopAmbient,
-        resumeAmbient: () => startAmbient(layer),
+        resumeAmbient: () => startLight(layer),
         announce,
         restoreLabel: () => art.setAttribute("aria-label", layer.study.label),
       });
