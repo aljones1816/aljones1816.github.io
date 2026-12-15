@@ -161,7 +161,9 @@ export interface RasterStyle {
   lines: { primary: LineSpec; intermediate: LineSpec };
 }
 
-const WATER = { daylight: DAYLIGHT[5], golden: DAYLIGHT[5], dusk: DUSK[4], moonlight: MOONLIGHT[0] };
+/** Flat matte water, a step off the paper so the plate keeps its edge by day (round 9 A/B:
+ * day and golden adopted; dusk and night kept, the alternatives being no improvement). */
+const WATER = { daylight: "#DCE3D9", golden: "#D8DFD4", dusk: DUSK[4], moonlight: MOONLIGHT[0] };
 
 /** B — sage / limestone: the token ramps as given. */
 const sage: RasterStyle = {
