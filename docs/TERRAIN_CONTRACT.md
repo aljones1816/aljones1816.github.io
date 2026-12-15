@@ -87,7 +87,8 @@ The **render layer** (`src/components/terrain/render/`) owns the art direction:
 
 In the browser, `client/live.ts` computes the sky for the frame centre, has
 `client/sun-worker.ts` (a same-origin module worker; CSP `script-src 'self'` covers it) light
-`elevation.bin`, and crossfades the lit plate over the static one; it recomputes every two
+`elevation.bin`, and fades the lit plate up from the paper (with JS, the static plate is held back
+until then, or for at most 3 s; a new study waits up to 2.5 s for its lit plate before showing it); it recomputes every two
 minutes while visible (no animated transition under reduced motion). `?sun=<ISO instant>` fixes
 the instant (sun and moon) for tests and screenshots; `?preset=sage|relief|graphic|aquatint`
 switches the preset. For the continuous presets the worker paints the plate at twice the grid's

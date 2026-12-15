@@ -4,7 +4,8 @@
  * at this moment. The light is computed from elevation.bin in a Web Worker (./sun-worker.ts):
  * for the continuous treatments an image of the light printed through the sky's tonal ramp
  * (../render/palette.ts), placed under the vector water and contours; for "aquatint" traced tone
- * rings. It crossfades in over the time-neutral static plate and is recomputed every two
+ * rings. It fades up from the paper on first paint (the time-neutral static plate is held back
+ * unless lighting fails or is slow), then is recomputed every two
  * minutes as the sky moves; dusk and night are part of the same continuous palette. The
  * drawing covers the whole processing grid, so the composition can drift and Explore can pan
  * and zoom across real terrain; hairlines and the survey grid are drawn too, hidden until
@@ -157,9 +158,9 @@ function encodeHere(rgba: Uint8ClampedArray, w: number, h: number): string {
   return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.9);
 }
 
-/** Pixels per grid cell of the lit image: twice the grid, so the browser's own smoothing never
+/** Pixels per grid cell of the lit image: three times the grid, so the browser's own smoothing never
  * shows cells, even on a large plate. */
-const SCALE = 2;
+const SCALE = 3;
 
 /** The continuous plate for this sky: from the worker, normally the finished SVG markup (so the
  * main thread only parses and inserts it); else its image and tone grid (worker, else main
@@ -274,6 +275,30 @@ function crossfade(layer: Layer, next: SVGSVGElement, prev: Element | null) {
   }, FADE_MS + 50);
 }
 
+/** Set on a layer (by the pre-paint script, or for a new study) while its placeholder is held
+ * back: the first plate shown is then the lit one, faded up from the paper. */
+export const WAITING = "terrain__layer--waiting";
+const REVEAL_MS = 600;
+
+/** Show the first lit plate of a layer whose placeholder was never shown. A layer that is itself
+ * fading in (a new study) needs no fade of its own. */
+function reveal(layer: Layer, next: SVGSVGElement, img: Element | null) {
+  img?.remove();
+  const fade = !reduced() && layer.el.style.opacity !== "0";
+  if (fade) next.style.opacity = "0";
+  layer.stage.insertBefore(next, layer.marker);
+  layer.live = next;
+  layer.el.classList.remove(WAITING);
+  if (!fade) return;
+  next.getBoundingClientRect();
+  next.style.transition = `opacity ${REVEAL_MS}ms cubic-bezier(0.37, 0, 0.63, 1)`;
+  next.style.opacity = "1";
+  setTimeout(() => {
+    next.style.removeProperty("transition");
+    next.style.removeProperty("opacity");
+  }, REVEAL_MS + 50);
+}
+
 export async function attachLive(layer: Layer): Promise<void> {
   if (layer.live) return;
   const s = layer.study;
@@ -288,7 +313,8 @@ export async function attachLive(layer: Layer): Promise<void> {
   const svg = build(c, s, lit);
   const img = layer.img;
   layer.img = null;
-  crossfade(layer, svg, img);
+  if (layer.el.classList.contains(WAITING)) reveal(layer, svg, img);
+  else crossfade(layer, svg, img);
   lightState.sky = sky;
   layer.sky = sky;
   const fig = layer.el.closest<HTMLElement>("[data-terrain]");

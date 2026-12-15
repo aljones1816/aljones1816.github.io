@@ -130,33 +130,33 @@ const studies: Record<string, Override> = {
   // hills around it lit in fine detail. Low relief (220 m) needs VE 2.5 for the light to bite.
   // Inked: 240 and 280 m, bench levels of the hills (not 210: that would ink the 208 m shore).
   "lake-travis-01": {
-    frame: { cx: 212, cy: 146, w: 196 },
+    frame: { cx: 191, cy: 146, w: 300 },
     light: { ve: 2.5, sigma: 1 },
     dominant: [240, 280],
   },
   // The scarp: one long crest across the plate, its steep south-facing canyons throwing long
   // shadows whenever the sun is low. Real relief, no exaggeration.
   "santa-ynez-crest-01": {
-    frame: { cx: 172, cy: 190, w: 186 },
+    frame: { cx: 172, cy: 178, w: 300 },
     light: { ve: 1, sigma: 0.9 },
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
   },
-  // Granite domes, close: whalebacks scoured north–south, ponds as paper between them.
+  // Granite domes: whalebacks scoured north–south, ponds as paper between them.
   "mount-desert-island-01": {
-    frame: { cx: 224, cy: 150, w: 150 },
+    frame: { cx: 191, cy: 150, w: 300 },
     light: { ve: 1.6, sigma: 0.9 },
     dominant: [100, 300],
   },
   // The meander: the incised loop of the river and the side canyons cutting the escarpment.
   "colorado-river-01": {
-    frame: { cx: 198, cy: 196, w: 210 },
+    frame: { cx: 191, cy: 176, w: 300 },
     light: { ve: 2.5, sigma: 1 },
     dominant: [200, 250],
   },
   // Crest to coast: parallel canyons falling to a bare-paper sea along the bottom edge.
   "gaviota-coast-01": {
-    frame: { cx: 200, cy: 158, w: 206 },
+    frame: { cx: 191, cy: 158, w: 300 },
     light: { ve: 1, sigma: 1.3 }, // the canyon walls are finely ribbed: light them as masses
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
@@ -165,7 +165,7 @@ const studies: Record<string, Override> = {
   // Parallel glaciated fingers, partly drowned: the rhythm is the subject. 60 m of relief,
   // so VE 3 and the 20 m and 40 m levels inked.
   "casco-bay-01": {
-    frame: { cx: 196, cy: 178, w: 196 },
+    frame: { cx: 191, cy: 178, w: 300 },
     light: { ve: 3, sigma: 1 },
     dominant: [20, 40],
     shore: { opacity: 0.55 },
