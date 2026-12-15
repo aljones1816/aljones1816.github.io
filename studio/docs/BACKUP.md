@@ -1,8 +1,8 @@
 # Backups
 
-Spec §21 asks for backups that are independent of the provider. Nothing here has been
-provisioned. The private backup repository and its workflow are **not** created yet; creating
-them needs Alan's approval and a Cloudflare API token (see `docs/INFRA_RESEARCH.md` §2.7).
+Spec §21 asks for backups that are independent of the provider. The nightly backup runs in the
+private repository `aljones1816/studio-backups` (set up 2026-12-15); its README covers secrets,
+what each night writes, and restore.
 
 ## What can be exported
 
@@ -29,7 +29,7 @@ The Worker endpoints are for on-demand downloads (Settings → Backups). The nig
 * the export runs outside the Worker's 10 ms CPU budget;
 * serializing all history as JSON would not fit in that budget once the history grows.
 
-## Nightly backup (planned, not set up)
+## Nightly backup
 
 A scheduled GitHub Actions workflow in a **separate private repository** (for example
 `aljones1816/studio-backups`). It must never run in, or push to, this public repository.
@@ -37,13 +37,14 @@ A scheduled GitHub Actions workflow in a **separate private repository** (for ex
 1. `npx wrangler d1 export alanjones-studio --remote --output=backup/db.sql`. This needs a Cloudflare API
    token with D1 permission, stored as a secret in the private repo only. Try the Read
    permission first.
-2. Build the Markdown archive from the dump. Start from an empty local D1 and run
-   `wrangler d1 execute --local --file backup/db.sql`. Then use the Worker's export route
-   locally (`wrangler dev` with the dev bypass and a throwaway `STUDIO_DEV_TOKEN`, or a small script over the same
-   queries) to produce `backup/markdown/`. A backup is then readable without D1.
-3. Media (Phase E): run `rclone copy` with a read-only R2 token.
-4. Optionally encrypt the backup with `age`.
-5. Commit to the private repo.
+2. `scripts/backup.py` loads the dump into SQLite, checks it (at least one document, every head
+   and published revision present, drafts match their hashes) and writes `backup/markdown/`
+   (drafts, published copies, manifest). A backup is then readable without D1. A failed check
+   fails the run and commits nothing.
+3. Media: new R2 objects are listed through the Cloudflare API and fetched with
+   `wrangler r2 object get` (objects are immutable, so each is downloaded once).
+4. Commit to the private repo; git history keeps every night. Not encrypted: the repository's
+   privacy is the boundary (add `age` later if wanted).
 
 At one 2–3 minute run a day, this stays well inside the free Actions minutes for private repos.
 
