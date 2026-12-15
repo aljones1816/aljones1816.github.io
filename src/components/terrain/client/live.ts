@@ -15,11 +15,11 @@ import type { StudyData } from "./types";
 import { gridToView, type Camera } from "./geom";
 import { loadElevation } from "./elevation";
 import { lightState, now } from "./light-state";
-import { renderSvg, type ContoursV2, type RenderOptions, type ShadeLayer } from "../render/svg";
+import { renderSvg, type ContoursV2, type RenderOptions, type RenderStudy, type ShadeLayer } from "../render/svg";
 import { isRaster, treatmentFor, type RasterPreset } from "../render/treatments";
 import { planPlate, type ToneJob } from "../render/plate";
 import { inks, STYLES, toneSampler, weights } from "../render/ramp";
-import { skyAt, skyCaption, type Sky } from "../render/sun";
+import { localClock, skyAt, skyCaptionAt, skyPhrase, type Sky } from "../render/sun";
 import type { RasterJob, ToneRequest, ToneResponse } from "./sun-worker";
 
 export type Contours = ContoursV2;
@@ -48,12 +48,38 @@ export function skyFor(s: StudyData, at: Date = now()): Sky {
   return skyAt(at, s.lonLat[1], s.lonLat[0]);
 }
 
-/** The caption line under the plate: the sun's (or moon's) real position and local time. */
+let captionSeq = 0;
+
+/** The caption line under the plate: the sun's (or moon's) real position and local time. The
+ * time is formatted in the worker (the first format in a zone loads the browser's time-zone
+ * data, ~45 ms that should stay off the main thread); here only without a worker. A later call
+ * always wins. */
 export function showSky(fig: HTMLElement, s: StudyData, sky: Sky = skyFor(s)) {
   const el = fig.querySelector<HTMLElement>('[data-t="sky"]');
   if (!el) return;
-  el.textContent = skyCaption(sky, s.timeZone);
-  el.classList.add("is-set");
+  const mine = ++captionSeq;
+  const desc = fig.querySelector<HTMLElement>('[data-t="sky-desc"]');
+  const set = (time: string) => {
+    if (mine !== captionSeq) return;
+    el.textContent = skyCaptionAt(sky, time);
+    el.classList.add("is-set");
+    // Read with the figure (aria-describedby), never announced: no live region.
+    if (desc) desc.textContent = skyPhrase(sky, time);
+  };
+  // Save-Data: no worker download just for the clock; format it here.
+  (saveData() ? Promise.reject(new Error("save-data")) : clockInWorker(sky.at, s.timeZone))
+    .then(set)
+    .catch(() => set(localClock(sky.at, s.timeZone)));
+}
+
+function clockInWorker(at: Date, tz: string): Promise<string> {
+  const w = getWorker();
+  if (!w) return Promise.reject(new Error("no worker"));
+  return new Promise<string>((ok, fail) => {
+    const r: ToneRequest = { seq: ++seq, id: "", cols: 0, rows: 0, cell: 0, jobs: [], clock: { at: at.getTime(), tz } };
+    pending.set(r.seq, { ok: (m) => (m.time ? ok(m.time) : fail(new Error("no time"))), fail });
+    w.postMessage(r);
+  });
 }
 
 // ── Light (worker) ────────────────────────────────────────────────────────
@@ -90,7 +116,7 @@ function getWorker(): Worker | null {
 }
 
 /** One request to the worker (the elevation grid goes with the first one for a study). */
-async function ask(s: StudyData, job: Pick<ToneRequest, "jobs" | "raster">): Promise<ToneResponse> {
+async function ask(s: StudyData, job: Pick<ToneRequest, "jobs" | "raster" | "svg">): Promise<ToneResponse> {
   const e = await loadElevation(s);
   const w = getWorker();
   if (!w) throw new Error("no worker");
@@ -126,20 +152,30 @@ function encodeHere(rgba: Uint8ClampedArray, w: number, h: number): string {
   const img = ctx.createImageData(w, h);
   img.data.set(rgba);
   ctx.putImageData(img, 0, 0);
-  return c.toDataURL("image/webp", 0.9); // PNG where WebP encoding is unsupported
+  const webp = c.toDataURL("image/webp", 0.9);
+  // Where WebP cannot be encoded the browser returns PNG; the plate is opaque, so use JPEG.
+  return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.9);
 }
 
 /** Pixels per grid cell of the lit image: twice the grid, so the browser's own smoothing never
  * shows cells, even on a large plate. */
 const SCALE = 2;
 
-/** The continuous plate's image for this sky (worker, else main thread), and its tone grid. */
-async function rasterFor(s: StudyData, preset: RasterPreset, sky: Sky): Promise<{ href: string; tone: Uint8Array; ms: number }> {
+/** The continuous plate for this sky: from the worker, normally the finished SVG markup (so the
+ * main thread only parses and inserts it); else its image and tone grid (worker, else main
+ * thread) for the page to draw. */
+async function rasterFor(
+  s: StudyData,
+  preset: RasterPreset,
+  sky: Sky,
+): Promise<{ markup: string; ms: number } | { href: string; tone: Uint8Array; ms: number }> {
   const t = treatmentFor(s.id, preset);
   const style = STYLES[preset];
   const job: RasterJob = { sky, style: preset, ve: t.light.ve, sigma: t.light.sigma * style.sigma, scale: SCALE };
   try {
-    const r = await ask(s, { jobs: [], raster: job });
+    const svg = { contours: new URL(s.assets.contours, location.href).href, study: renderStudy(s) };
+    const r = await ask(s, { jobs: [], raster: job, svg });
+    if (r.svg) return { markup: r.svg, ms: r.ms ?? 0 };
     if (r.href && r.tone) return { href: r.href, tone: r.tone, ms: r.ms ?? 0 };
     if (r.rgba && r.tone) return { href: encodeHere(r.rgba, r.w!, r.h!), tone: r.tone, ms: r.ms ?? 0 };
   } catch {
@@ -154,8 +190,16 @@ async function rasterFor(s: StudyData, preset: RasterPreset, sky: Sky): Promise<
   return { href: encodeHere(px.rgba, px.w, px.h), tone, ms: performance.now() - t0 };
 }
 
+/** The renderer's view of a study (structured-cloneable, for the worker). */
+function renderStudy(s: StudyData): RenderStudy {
+  const { id, cols, rows, interval, indexInterval, view, rot, originX, originY, cell, gridSpacing } = s;
+  return { id, cols, rows, interval, indexInterval, view, rot, originX, originY, cell, gridSpacing };
+}
+
 interface Lit {
   opts: RenderOptions;
+  /** The finished plate markup, when the worker rendered it. */
+  markup?: string;
   ms: number;
   /** For tests and diagnostics: what lit the plate. */
   kind: string;
@@ -169,9 +213,10 @@ async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
     const k = inks(STYLES[preset], weights(sky));
     if (bare) return { opts: { inks: k }, ms: 0, kind: "none" };
     try {
-      const { href, tone, ms } = await rasterFor(s, preset, sky);
-      const toneAt = toneSampler(tone, s.cols, s.rows);
-      return { opts: { inks: k, toneAt, raster: { href, x: 0, y: 0, w: s.cols, h: s.rows } }, ms, kind: "raster" };
+      const r = await rasterFor(s, preset, sky);
+      if ("markup" in r) return { opts: { inks: k }, markup: r.markup, ms: r.ms, kind: "raster" };
+      const toneAt = toneSampler(r.tone, s.cols, s.rows);
+      return { opts: { inks: k, toneAt, raster: { href: r.href, x: 0, y: 0, w: s.cols, h: s.rows } }, ms: r.ms, kind: "raster" };
     } catch {
       return { opts: { inks: k }, ms: 0, kind: "none" };
     }
@@ -190,8 +235,8 @@ async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
 
 // ── Plate ─────────────────────────────────────────────────────────────────
 
-function build(c: Contours, s: StudyData, lit: Lit): SVGSVGElement {
-  const markup = renderSvg(c, s, treatmentFor(s.id, lightState.preset), { grid: true, secondaries: true, ...lit.opts });
+function build(c: Contours | null, s: StudyData, lit: Lit): SVGSVGElement {
+  const markup = lit.markup ?? renderSvg(c!, s, treatmentFor(s.id, lightState.preset), { grid: true, secondaries: true, ...lit.opts });
   const tpl = document.createElement("template");
   tpl.innerHTML = markup;
   const svg = tpl.content.firstElementChild as SVGSVGElement;
@@ -234,9 +279,11 @@ export async function attachLive(layer: Layer): Promise<void> {
   const s = layer.study;
   const t0 = performance.now();
   const sky = skyFor(s);
-  const contours = loadContours(s);
+  // The continuous treatments normally get finished markup from the worker, which fetches the
+  // contours itself; the page fetches them only to draw the plate on its own.
+  const contours = isRaster(lightState.preset) ? null : loadContours(s);
   const lit = await light(s, sky, saveData());
-  const c = await contours;
+  const c = lit.markup ? null : await (contours ?? loadContours(s));
   if (layer.live) return;
   const svg = build(c, s, lit);
   const img = layer.img;
@@ -271,7 +318,8 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
     if (!moved) return;
     busy = true;
     try {
-      const [c, lit] = await Promise.all([loadContours(s), light(s, sky)]);
+      const lit = await light(s, sky);
+      const c = lit.markup ? null : await loadContours(s);
       if (!layer.el.isConnected || !layer.live) return;
       crossfade(layer, build(c, s, lit), layer.live);
       layer.sky = sky;

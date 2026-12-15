@@ -15,7 +15,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moonPosition, refraction, skyAt, skyCaption, sunPosition } from "./sun.ts";
+import { localClock, moonPosition, refraction, skyAt, skyCaption, skyPhrase, sunPosition } from "./sun.ts";
 
 const OBLIQUITY = 23.436;
 const near = (got: number, want: number, tol: number, what: string) =>
@@ -102,4 +102,27 @@ test("civil twilight crossfade and captions", () => {
   const night = skyAt(new Date("2026-12-16T02:30:00Z"), lat, lon);
   assert.equal(night.night, 1);
   assert.match(skyCaption(night, "America/Chicago"), /^(MOON \d{3}° · \d+° · \d+%|NIGHT · MOON BELOW HORIZON) — 20:30 LOCAL$/);
+});
+
+test("local clock across the 2026 DST changes", () => {
+  // Spring forward (8 Mar) and fall back (1 Nov) at 02:00 local in each study zone.
+  const cases: [string, string, string][] = [
+    ["America/Chicago", "2026-03-08T07:59:00Z", "01:59"],
+    ["America/Chicago", "2026-03-08T08:00:00Z", "03:00"],
+    ["America/Chicago", "2026-11-01T06:59:00Z", "01:59"],
+    ["America/Chicago", "2026-11-01T07:00:00Z", "01:00"],
+    ["America/New_York", "2026-03-08T07:00:00Z", "03:00"],
+    ["America/New_York", "2026-11-01T06:00:00Z", "01:00"],
+    ["America/Los_Angeles", "2026-03-08T09:59:00Z", "01:59"],
+    ["America/Los_Angeles", "2026-03-08T10:00:00Z", "03:00"],
+    ["America/Los_Angeles", "2026-11-01T09:00:00Z", "01:00"],
+  ];
+  for (const [tz, iso, want] of cases) assert.equal(localClock(new Date(iso), tz), want, `${tz} ${iso}`);
+});
+
+test("sky phrase for assistive technology", () => {
+  const lat = 30.42, lon = -97.95;
+  assert.match(skyPhrase(skyAt(new Date("2026-12-15T18:30:00Z"), lat, lon), "12:30"), /^Lit by the sun, 3\d degrees above the horizon in the south, at 12:30 local time\.$/);
+  assert.match(skyPhrase(skyAt(new Date("2026-12-15T23:50:00Z"), lat, lon), "17:50"), /^Twilight: the sun is \d degrees? below the horizon in the southwest, at 17:50 local time\.$/);
+  assert.match(skyPhrase(skyAt(new Date("2026-12-16T05:00:00Z"), lat, lon), "23:00"), /^Night, (lit by the moon, \d+% illuminated, \d+ degrees? above the horizon in the \w+|with the moon below the horizon), at 23:00 local time\.$/);
 });

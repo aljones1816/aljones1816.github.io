@@ -156,12 +156,41 @@ export function skyAt(at: Date, lat: number, lon: number): Sky {
 /** Caption line, e.g. "SUN 214° · 32° — 14:07 LOCAL" by day and through civil twilight; at
  * night the moon ("MOON 132° · 41° · 78% — 02:14 LOCAL") or that it is down. `timeZone` is the
  * place's IANA zone. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+/** "HH:MM" at an instant in an IANA time zone. One formatter per zone: the first costs the
+ * browser's time-zone data load (~45 ms on a throttled phone), later ones are reused. */
+export function localClock(at: Date, timeZone: string): string {
+  let clock = clocks.get(timeZone);
+  if (!clock) clocks.set(timeZone, (clock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
+  return clock.format(at);
+}
+
 export function skyCaption(sky: Sky, timeZone: string): string {
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(sky.at);
+  return skyCaptionAt(sky, localClock(sky.at, timeZone));
+}
+
+/** The caption for a sky, with its local time already formatted. */
+export function skyCaptionAt(sky: Sky, time: string): string {
   const d = (v: number) => `${Math.round(v) < 0 ? "−" : ""}${Math.abs(Math.round(v))}°`;
   const az = (v: number) => `${String(Math.round(v) % 360).padStart(3, "0")}°`;
   if (sky.sun.altitude > NIGHT_ALT) return `SUN ${az(sky.sun.azimuth)} · ${d(sky.sun.altitude)} — ${time} LOCAL`;
   if (sky.moon.altitude > 0)
     return `MOON ${az(sky.moon.azimuth)} · ${d(sky.moon.altitude)} · ${Math.round(sky.moon.fraction * 100)}% — ${time} LOCAL`;
   return `NIGHT · MOON BELOW HORIZON — ${time} LOCAL`;
+}
+
+const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+const toward = (az: number) => COMPASS[Math.round((((az % 360) + 360) % 360) / 45) % 8];
+
+/** The caption's sky in words, for assistive technology (the visible line is terse notation). */
+export function skyPhrase(sky: Sky, time: string): string {
+  const deg = (v: number) => `${Math.abs(Math.round(v))} degree${Math.abs(Math.round(v)) === 1 ? "" : "s"}`;
+  const at = `${time} local time`;
+  const { sun, moon } = sky;
+  if (sun.altitude >= 0) return `Lit by the sun, ${deg(sun.altitude)} above the horizon in the ${toward(sun.azimuth)}, at ${at}.`;
+  if (sun.altitude > NIGHT_ALT) return `Twilight: the sun is ${deg(sun.altitude)} below the horizon in the ${toward(sun.azimuth)}, at ${at}.`;
+  if (moon.altitude > 0)
+    return `Night, lit by the moon, ${Math.round(moon.fraction * 100)}% illuminated, ${deg(moon.altitude)} above the horizon in the ${toward(moon.azimuth)}, at ${at}.`;
+  return `Night, with the moon below the horizon, at ${at}.`;
 }

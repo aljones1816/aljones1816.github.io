@@ -4,12 +4,18 @@
  *    into tone rings (render/shade.ts);
  *  - raster (the continuous treatments): the per-cell light field printed through the active
  *    ramp (render/palette.ts), encoded here to an image data URL when the browser can
- *    (OffscreenCanvas), else returned as pixels for the page to encode.
+ *    (OffscreenCanvas; WebP, or JPEG where WebP cannot be encoded), else returned as pixels for
+ *    the page to encode.
  * The grid arrives once per study and stays here, with its smoothed surfaces and normals.
+ * A raster job may also ask for the finished plate markup (render/svg.ts, the same renderer the
+ * page would run), so the main thread only parses and inserts it: the contours are fetched,
+ * parsed and inked here, never on the main thread.
  */
 import { surface, tones, type Light, type Surface, type ToneStep } from "../render/shade";
-import { lattice, platePixels, STYLES, type Lattice, type StyleName } from "../render/palette";
-import type { Sky } from "../render/sun";
+import { inks, lattice, platePixels, STYLES, toneSampler, weights, type Lattice, type StyleName } from "../render/palette";
+import { renderSvg, type ContoursV2, type RenderStudy } from "../render/svg";
+import { treatmentFor } from "../render/treatments";
+import { localClock, type Sky } from "../render/sun";
 
 export interface RasterJob {
   sky: Sky | null;
@@ -30,6 +36,11 @@ export interface ToneRequest {
   data?: Int16Array;
   jobs: { light: Light; sigma: number; steps: ToneStep[] }[];
   raster?: RasterJob;
+  /** Format a local clock time here instead ("HH:MM" at `at` ms in `tz`): the first time
+   * format loads the time-zone data, ~45 ms that should not land on the main thread. */
+  clock?: { at: number; tz: string };
+  /** With a raster job: also render the live plate's SVG markup here. */
+  svg?: { contours: string; study: RenderStudy };
 }
 
 export interface ToneResponse {
@@ -42,6 +53,10 @@ export interface ToneResponse {
   h?: number;
   /** Raster: tone position per grid cell (0–255), for the contours' ink. */
   tone?: Uint8Array;
+  /** The live plate's markup, when the request asked for it and the image could be encoded. */
+  svg?: string;
+  /** Clock request: the formatted local time. */
+  time?: string;
   ms?: number;
   error?: string;
 }
@@ -49,6 +64,33 @@ export interface ToneResponse {
 const grids = new Map<string, { cols: number; rows: number; data: Int16Array }>();
 const surfaces = new Map<string, Surface>();
 const lattices = new Map<string, Lattice>();
+const contours = new Map<string, Promise<ContoursV2>>();
+
+function loadContours(url: string): Promise<ContoursV2> {
+  let p = contours.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`contours ${r.status}`);
+      return r.json() as Promise<ContoursV2>;
+    });
+    p.catch(() => contours.delete(url));
+    contours.set(url, p);
+  }
+  return p;
+}
+
+/** Derived surfaces and lattices (several MB per study) are kept for the two most recent
+ * studies only; the grids themselves (~230 KB) stay, so a study never needs re-sending. */
+const KEEP = 2;
+const recent: string[] = [];
+function touch(id: string) {
+  const i = recent.indexOf(id);
+  if (i >= 0) recent.splice(i, 1);
+  recent.unshift(id);
+  const keep = new Set(recent.slice(0, KEEP));
+  recent.length = Math.min(recent.length, KEEP);
+  for (const m of [surfaces, lattices] as Map<string, unknown>[]) for (const k of m.keys()) if (!keep.has(k.slice(0, k.indexOf(":")))) m.delete(k);
+}
 
 function surf(id: string, g: { cols: number; rows: number; data: Int16Array }, sigma: number) {
   const key = `${id}:${sigma}`;
@@ -57,7 +99,7 @@ function surf(id: string, g: { cols: number; rows: number; data: Int16Array }, s
   return s;
 }
 
-/** Encode pixels as an image data URL inside the worker (WebP where supported, else PNG). */
+/** Encode pixels as an image data URL inside the worker (WebP where supported, else JPEG). */
 async function encode(rgba: Uint8ClampedArray, w: number, h: number): Promise<string | null> {
   const G = globalThis as unknown as {
     OffscreenCanvas?: typeof OffscreenCanvas;
@@ -71,7 +113,11 @@ async function encode(rgba: Uint8ClampedArray, w: number, h: number): Promise<st
     const img = ctx.createImageData(w, h);
     img.data.set(rgba);
     ctx.putImageData(img, 0, 0);
-    const blob = await c.convertToBlob({ type: "image/webp", quality: 0.9 });
+    let blob = await c.convertToBlob({ type: "image/webp", quality: 0.9 });
+    // Browsers that cannot encode WebP (Safari) silently return PNG, ~10× larger as a data URL
+    // and re-parsed with the plate every two minutes. The plate is opaque, so JPEG at the same
+    // quality is the compact equivalent there.
+    if (blob.type !== "image/webp") blob = await c.convertToBlob({ type: "image/jpeg", quality: 0.9 });
     return new G.FileReaderSync().readAsDataURL(blob);
   } catch {
     return null;
@@ -83,16 +129,36 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
   const t0 = performance.now();
   const post = (m: ToneResponse, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
   try {
+    if (r.clock) return post({ seq: r.seq, time: localClock(new Date(r.clock.at), r.clock.tz) });
     if (r.data) grids.set(r.id, { cols: r.cols, rows: r.rows, data: r.data });
     const g = grids.get(r.id);
     if (!g) throw new Error("no elevation for " + r.id);
+    touch(r.id);
     if (r.raster) {
       const j = r.raster;
+      const c = r.svg ? loadContours(r.svg.contours) : null; // in flight while the plate is lit
       const lk = `${r.id}:${j.sigma}:${j.ve}`;
       let L = lattices.get(lk);
       if (!L) lattices.set(lk, (L = lattice(surf(r.id, g, j.sigma), r.cell, j.ve)));
       const { raster: px, tone } = platePixels(L, j.sky, STYLES[j.style], j.ve, { scale: j.scale });
       const href = await encode(px.rgba, px.w, px.h);
+      if (href && r.svg && c) {
+        try {
+          // Exactly the options the page's own build() would pass (live.ts).
+          const st = STYLES[j.style];
+          const svg = renderSvg(await c, r.svg.study, treatmentFor(r.id, j.style), {
+            grid: true,
+            secondaries: true,
+            inks: inks(st, weights(j.sky)),
+            toneAt: toneSampler(tone, r.cols, r.rows),
+            raster: { href, x: 0, y: 0, w: r.cols, h: r.rows },
+          });
+          post({ seq: r.seq, svg, ms: performance.now() - t0 });
+          return;
+        } catch {
+          /* contours unavailable here: hand back the image, the page draws the plate */
+        }
+      }
       if (href) post({ seq: r.seq, href, w: px.w, h: px.h, tone, ms: performance.now() - t0 }, [tone.buffer]);
       else post({ seq: r.seq, rgba: px.rgba, w: px.w, h: px.h, tone, ms: performance.now() - t0 }, [px.rgba.buffer, tone.buffer]);
       return;

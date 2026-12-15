@@ -91,8 +91,20 @@ In the browser, `client/live.ts` computes the sky for the frame centre, has
 minutes while visible (no animated transition under reduced motion). `?sun=<ISO instant>` fixes
 the instant (sun and moon) for tests and screenshots; `?preset=sage|relief|graphic|aquatint`
 switches the preset. For the continuous presets the worker paints the plate at twice the grid's
-resolution and encodes it (OffscreenCanvas → WebP data URL; the page encodes it if the worker
-cannot); CSP `img-src 'self' data:` covers it. The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, tone
+resolution and encodes it (OffscreenCanvas → WebP data URL, JPEG where WebP cannot be encoded;
+the page encodes it if the worker cannot); CSP `img-src 'self' data:` covers it. The worker also
+fetches `contours.json` and runs `render/svg.ts` itself, returning the finished plate markup, so
+the main thread only parses and inserts it (the same markup the page would build; the page
+builds it only when the worker is unavailable). The worker formats the caption's local time too
+(the first time-zone format costs ~45 ms on a throttled phone). It keeps derived surfaces for
+the two most recent studies.
+
+Delivery: `elevation.bin` is octet-stream, which Cloudflare's static assets do not compress, so
+the build writes `dist/terrain/<id>/elevation.bin.gz` (never committed). `client/elevation.ts`
+reads it through `DecompressionStream` (any failure, or a wrong length, falls back to the raw
+file); live light, Explore and Relief share one fetch per study. `public/_headers` caches
+`/_astro/*` (content-hashed) for a year, immutable, and `/terrain/*` for an hour, then
+stale-while-revalidate for a day (ETag). The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, tone
 steps and light direction (the real sun when it is above 5°) from the same treatment.
 
 The manifest's `composition.viewport` and `drift` remain the pipeline's *data window* (what the

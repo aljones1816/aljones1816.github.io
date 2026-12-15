@@ -7,6 +7,9 @@
  * The render code is TypeScript loaded by Node itself (type stripping), not through Astro's
  * config module runner, which must stay free for the Markdown renderer.
  */
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 /** @returns {import("astro").AstroIntegration} */
@@ -25,6 +28,26 @@ export default function terrainRender() {
             ? `re-rendered static.svg for ${changed.map((o) => `${o.id} (${Math.round(o.bytes / 1024)} KB)`).join(", ")}`
             : "static.svg up to date for every study",
         );
+      },
+      // Cloudflare's static assets compress text types only, so elevation.bin (octet-stream)
+      // would travel uncompressed. Write a gzip copy beside each one in dist/ (never committed:
+      // the pipeline's data stays as published); the page reads it through DecompressionStream
+      // and falls back to the raw file (client/elevation.ts).
+      "astro:build:done": async ({ dir, logger }) => {
+        const root = path.join(fileURLToPath(dir), "terrain");
+        if (!fs.existsSync(root)) return;
+        let raw = 0;
+        let gz = 0;
+        for (const id of fs.readdirSync(root)) {
+          const f = path.join(root, id, "elevation.bin");
+          if (!fs.existsSync(f)) continue;
+          const buf = fs.readFileSync(f);
+          const out = zlib.gzipSync(buf, { level: 9 });
+          fs.writeFileSync(f + ".gz", out);
+          raw += buf.length;
+          gz += out.length;
+        }
+        if (raw) logger.info(`elevation.bin.gz written: ${Math.round(raw / 1024)} KB → ${Math.round(gz / 1024)} KB`);
       },
     },
   };

@@ -61,7 +61,7 @@ const prepaint = `(function (pick) {
   st.insertBefore(img, st.firstChild);
 })(${DAILY_PICK_SOURCE});`;
 ---
-<figure class:list={["terrain", className]} data-terrain data-index={buildIndex}>
+<figure class:list={["terrain", className]} data-terrain data-index={buildIndex} aria-labelledby="terrain-fig terrain-loc" aria-describedby="terrain-sky">
   <script is:inline type="application/json" data-terrain-data set:html={JSON.stringify(studies).replace(/</g, "\\u003c")} />
   <p class="visually-hidden" aria-live="polite" data-t="live"></p>
   <div class="terrain__plate" data-t="plate">
@@ -78,12 +78,12 @@ const prepaint = `(function (pick) {
     </div>
   </div>
   <figcaption class="terrain__caption">
-    <span class="terrain__fig" data-t="fig">{s.fig}</span>
+    <span class="terrain__fig" id="terrain-fig" data-t="fig">{s.fig}</span>
     <button type="button" class="terrain__btn terrain__explore" data-js data-t="explore" aria-pressed="false">
       <span data-t="explore-label">Explore</span>
       <svg viewBox="0 0 10 10" aria-hidden="true"><path class="go" d="M2 8L8 2M3.2 2H8V6.8" /><path class="x" d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" /></svg>
     </button>
-    <span class="terrain__location" data-t="caption">{s.caption}</span>
+    <span class="terrain__location" id="terrain-loc" data-t="caption">{s.caption}</span>
     <span class="terrain__tools" data-js>
       <span class="terrain__stepper" role="group" aria-label="Terrain studies">
         <button type="button" class="terrain__btn terrain__step" data-t="prev" aria-label="Previous study">
@@ -98,7 +98,8 @@ const prepaint = `(function (pick) {
         <svg viewBox="0 0 10 10" aria-hidden="true"><path class="pause" d="M3 2V8M7 2V8" /><path class="play" d="M3 1.8L8.2 5L3 8.2Z" /></svg>
       </button>
     </span>
-    <span class="terrain__sky" data-t="sky" data-js></span>
+    <span class="terrain__sky" data-t="sky" data-js aria-hidden="true"></span>
+    <span class="visually-hidden" id="terrain-sky" data-t="sky-desc"></span>
     <script is:inline set:html={prepaint} />
   </figcaption>
 </figure>
@@ -429,6 +430,12 @@ const prepaint = `(function (pick) {
 
   .terrain__sky:global(.is-set) {
     opacity: 1;
+  }
+
+  /* Its words for assistive technology: sentence case, not the caption's capitals. */
+  .terrain__caption [data-t="sky-desc"] {
+    text-transform: none;
+    letter-spacing: normal;
   }
 
   /* Narrow figures: the location takes its own line, tools drop beneath it. */

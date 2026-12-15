@@ -16,3 +16,16 @@
   X-Frame-Options: DENY
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
+
+# Caching. Cloudflare's default for static assets is `public, max-age=0, must-revalidate`
+# (every use revalidates by ETag). Astro's /_astro/ files carry a content hash in their name, so
+# they never change at a given URL: cache them for a year without revalidation.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Terrain data and first-paint artwork keep their names across deploys (the pipeline and the
+# render layer rewrite them in place). An hour fresh, then served from cache while revalidating
+# by ETag for up to a day, so a returning visitor never waits on them and a new deploy shows
+# within the hour. The page's HTML still revalidates every time (default above).
+/terrain/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -1,5 +1,6 @@
 /**
- * elevation.bin access (lazy; ~230 KB per study, fetched only for exploration and relief).
+ * elevation.bin access (lazy; ~230 KB per study, 60–200 KB as the build's gzip copy; fetched
+ * once per study and shared by the live light, Explore and Relief).
  * Row-major Int16 little-endian decimetres, -32768 = water / nodata. Values belong to cell
  * centres, so grid point (x, y) is interpolated at array position (x − 0.5, y − 0.5).
  */
@@ -17,21 +18,41 @@ export type Sample = { kind: "land"; m: number } | { kind: "water" } | { kind: "
 
 const cache = new Map<string, Promise<Elevation>>();
 
+/** The grid's bytes: the build's gzip copy (elevation.bin.gz, decoded by the browser's own
+ * DecompressionStream) where it can be read, else the raw file. Static hosting serves the .gz
+ * as plain bytes; if a transport has already decoded it, the gzip magic is absent and the
+ * bytes are used as they are. Any failure, or a wrong size, falls back to elevation.bin. */
+async function gridBytes(url: string, size: number): Promise<ArrayBuffer> {
+  if (typeof DecompressionStream === "function") {
+    try {
+      const r = await fetch(url + ".gz");
+      if (r.ok) {
+        let buf = await r.arrayBuffer();
+        const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+        if (head[0] === 0x1f && head[1] === 0x8b) {
+          buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+        }
+        if (buf.byteLength === size) return buf;
+      }
+    } catch {
+      /* fall back to the raw grid */
+    }
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`elevation ${r.status}`);
+  return r.arrayBuffer();
+}
+
 export function loadElevation(s: StudyData): Promise<Elevation> {
   let p = cache.get(s.id);
   if (!p) {
-    p = fetch(s.assets.elevation)
-      .then((r) => {
-        if (!r.ok) throw new Error(`elevation ${r.status}`);
-        return r.arrayBuffer();
-      })
-      .then((buf) => {
-        if (buf.byteLength !== s.cols * s.rows * 2) throw new Error("elevation size mismatch");
-        const dv = new DataView(buf);
-        const data = new Int16Array(s.cols * s.rows);
-        for (let i = 0; i < data.length; i++) data[i] = dv.getInt16(i * 2, true);
-        return { cols: s.cols, rows: s.rows, data };
-      });
+    p = gridBytes(s.assets.elevation, s.cols * s.rows * 2).then((buf) => {
+      if (buf.byteLength !== s.cols * s.rows * 2) throw new Error("elevation size mismatch");
+      const dv = new DataView(buf);
+      const data = new Int16Array(s.cols * s.rows);
+      for (let i = 0; i < data.length; i++) data[i] = dv.getInt16(i * 2, true);
+      return { cols: s.cols, rows: s.rows, data };
+    });
     p.catch(() => cache.delete(s.id));
     cache.set(s.id, p);
   }
