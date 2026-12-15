@@ -114,9 +114,10 @@ the figure on screen and the browser idle, the worker draws the plate every ~15 
 (the step divides it evenly) with the resting plate's treatment, ramp and inks, but lean (no
 survey grid or hairlines; the slider is off in Explore) and at two pixels per cell instead of three:
 one request per keyframe (~50 ms each on a desktop Mac, ~2.3 s for a 44-frame December day),
-nearest now first. Each keyframe's image is decoded (through an `<img>` with the same data URL)
-before it counts as ready: an SVG `<image>` otherwise decodes on first paint, which stalled the
-first drag after load for up to a second. The slider enables as soon as two keyframes bracket now and widens as the rest
+nearest now first. Each keyframe's image is decoded into an `<img>` before it counts as ready,
+and that `<img>` draws the keyframe's image (placed in grid units exactly where the SVG would
+place it, under the keyframe's vector layer): an SVG `<image>` decodes on first paint, so the
+first pass over each keyframe stalled and flashed. The slider enables as soon as two keyframes bracket now and widens as the rest
 arrive (the inked part of the curve). Keyframe markup is kept as strings (~100 KB each, ~4.5 MB for
 a day); at most six are parsed into SVG at once. While in use, the two keyframes either side of
 the slider's time are stacked over the live plate (`.terrain__scrub`, each on its own compositor

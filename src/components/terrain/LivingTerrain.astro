@@ -604,10 +604,21 @@ const prepaint = `(function (pick) {
   .terrain__stage :global(.terrain__kf) {
     position: absolute;
     inset: 0;
+    will-change: opacity;
+  }
+
+  .terrain__stage :global(.terrain__kf-vec) {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     overflow: visible;
-    will-change: opacity;
+  }
+
+  /* The keyframe's lit image, placed in grid units by client/slider.ts. */
+  .terrain__stage :global(.terrain__kf-img) {
+    position: absolute;
+    max-width: none;
   }
 
   /* Narrow figures: the plot takes its own line under the readout. */
