@@ -3,10 +3,12 @@
  *
  * The pipeline publishes truthful data per study (contours split by measured slope class,
  * water, the elevation grid; docs/TERRAIN_CONTRACT.md). A *treatment* decides how it is drawn.
- * Since v3 the plate is shadow-led: the primary mark is the light of the real sun (or moon) over
- * the place at this instant, cast across the real elevation grid and posterised into a few hard
- * tone steps (render/shade.ts, render/sun.ts). A few confident contours are the accents; all
- * other cartography (hairlines, grid, survey marker, spot height) appears only in Explore.
+ * The plate is shadow-led: the primary mark is the light of the real sun (or moon) over the
+ * place at this instant, cast across the real elevation grid (render/shade.ts, render/sun.ts).
+ * Since v4 the default prints that light continuously through a 6-stop tonal ramp whose colours
+ * follow the sky (render/palette.ts); the v3 hard-edged tone steps remain as ?preset=aquatint.
+ * Contours print in three levels (the study's chosen levels, index, fine); the survey grid,
+ * marker and spot height appear only in Explore.
  *
  * The same treatment drives the build-time static.svg (render/static.ts: the time-neutral first
  * paint, lit from overhead), the live plate (client/live.ts + client/sun-worker.ts) and the
@@ -31,9 +33,15 @@ export interface Step {
   above?: boolean;
 }
 
-export type PresetName = "aquatint" | "linocut" | "gesture";
-export const PRESETS: PresetName[] = ["aquatint", "linocut", "gesture"];
-export const DEFAULT_PRESET: PresetName = "aquatint";
+/** Treatments, switchable with ?preset=. "aquatint" is the v3 plate (hard-edged traced tone
+ * steps, ./plate.ts); the others are continuous plates (./palette.ts): the same light printed
+ * through a smooth 6-stop ramp ("sage", the default), a warm/cool relief print ("relief") or a
+ * graphic four-tone cut ("graphic"). */
+export type PresetName = "aquatint" | "sage" | "relief" | "graphic";
+export const PRESETS: PresetName[] = ["sage", "aquatint", "relief", "graphic"];
+export const DEFAULT_PRESET: PresetName = "sage";
+export type RasterPreset = Exclude<PresetName, "aquatint">;
+export const isRaster = (p: PresetName): p is RasterPreset => p !== "aquatint";
 
 export interface Preset {
   /** Daylight: tone steps, lightest first. */
@@ -64,7 +72,8 @@ export const NIGHT = {
   moonSigma: 1.2,
 };
 
-export const PRESET: Record<PresetName, Preset> = {
+/** The traced (v3) treatment's tone steps; the relief model uses them for every preset. */
+export const PRESET: Record<"aquatint", Preset> = {
   // Aquatint plate: three bitten tones, fog, lichen and ink (true shadow), plus the study's few inked contours.
   aquatint: {
     sun: [
@@ -77,18 +86,6 @@ export const PRESET: Record<PresetName, Preset> = {
       { k: 0.9, fill: "#BCC6B9" },
     ],
     lines: { set: "dominant", weights: [1.0, 1.3, 1.75, 2.3], opacity: 0.9 },
-  },
-  // Linocut: one cut. Ink where the light is weak or blocked, bare paper everywhere else.
-  linocut: {
-    sun: [{ k: 0.35, fill: INK }],
-    neutral: [{ k: 0.9, fill: INK }],
-    lines: { set: "dominant", weights: [0, 0, 0, 0], opacity: 0 },
-  },
-  // Ink gesture: weighted index contours carry the form over a single pale shadow tone.
-  gesture: {
-    sun: [{ k: 0.45, fill: "#D2D9CC" }],
-    neutral: [{ k: 0.94, fill: "#D9DED2" }],
-    lines: { set: "index", weights: [1.1, 1.6, 2.4, 3.2], opacity: 0.92 },
   },
 };
 

@@ -134,20 +134,6 @@ const prepaint = `(function (pick) {
     outline-offset: -2px;
   }
 
-  /* Print texture: a fixed, fine grain over the artwork (noise tiles drawn by the browser from
-     two small SVGs; deterministic, no raster download): dark tooth that shows on the paper, and
-     paper-coloured specks that only show on the ink masses (paper on paper is invisible), as
-     ink on a printed plate. It stays still while the terrain drifts beneath it. */
-  .terrain__art::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22%3E%3Cfilter id=%22n%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22 seed=%2211%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.906 0 0 0 0 0.91 0 0 0 0 0.871 0 0 0 2.2 -1.05%22/%3E%3C/filter%3E%3Crect width=%22160%22 height=%22160%22 filter=%22url%28%23n%29%22 opacity=%220.4%22/%3E%3C/svg%3E"),
-      url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22%3E%3Cfilter id=%22n%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.75%22 numOctaves=%222%22 seed=%224%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.15 0 0 0 0 0.24 0 0 0 0 0.25 0 0 0 1.6 -0.72%22/%3E%3C/filter%3E%3Crect width=%22180%22 height=%22180%22 filter=%22url%28%23n%29%22 opacity=%220.32%22/%3E%3C/svg%3E");
-    background-size: 160px 160px, 180px 180px;
-  }
-
   .terrain__layer {
     transition: opacity 650ms var(--ease);
   }

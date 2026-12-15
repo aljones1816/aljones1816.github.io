@@ -1,23 +1,26 @@
 /**
  * The live plate (lazy chunk): the study drawn by the very same renderer and treatment that
  * wrote the build-time static.svg (../render/), but lit by the real sun or moon over the place
- * at this moment. The light is computed from elevation.bin in a Web Worker (./sun-worker.ts)
- * and crossfades in over the time-neutral static plate; it is recomputed every two minutes
- * as the sun moves. Below civil twilight the plate turns to its night form, moonlit when the
- * moon is up. The drawing covers the whole processing grid, so the composition can drift and
- * Explore can pan and zoom across real terrain; hairlines and the survey grid are drawn too,
- * hidden until Explore.
+ * at this moment. The light is computed from elevation.bin in a Web Worker (./sun-worker.ts):
+ * for the continuous treatments an image of the light printed through the sky's tonal ramp
+ * (../render/palette.ts), placed under the vector water and contours; for "aquatint" traced tone
+ * rings. It crossfades in over the time-neutral static plate and is recomputed every two
+ * minutes as the sky moves; dusk and night are part of the same continuous palette. The
+ * drawing covers the whole processing grid, so the composition can drift and Explore can pan
+ * and zoom across real terrain; hairlines and the survey grid are drawn too, hidden until
+ * Explore.
  */
 import type { Layer } from "./layer";
 import type { StudyData } from "./types";
 import { gridToView, type Camera } from "./geom";
 import { loadElevation } from "./elevation";
 import { lightState, now } from "./light-state";
-import { renderSvg, type ContoursV2, type ShadeLayer } from "../render/svg";
-import { treatmentFor } from "../render/treatments";
-import { planPlate, type PlatePlan, type ToneJob } from "../render/plate";
+import { renderSvg, type ContoursV2, type RenderOptions, type ShadeLayer } from "../render/svg";
+import { isRaster, treatmentFor, type RasterPreset } from "../render/treatments";
+import { planPlate, type ToneJob } from "../render/plate";
+import { inks, STYLES, weights } from "../render/ramp";
 import { skyAt, skyCaption, type Sky } from "../render/sun";
-import type { ToneRequest, ToneResponse } from "./sun-worker";
+import type { RasterJob, ToneRequest, ToneResponse } from "./sun-worker";
 
 export type Contours = ContoursV2;
 
@@ -86,56 +89,109 @@ function getWorker(): Worker | null {
   return worker;
 }
 
+/** One request to the worker (the elevation grid goes with the first one for a study). */
+async function ask(s: StudyData, job: Pick<ToneRequest, "jobs" | "raster">): Promise<ToneResponse> {
+  const e = await loadElevation(s);
+  const w = getWorker();
+  if (!w) throw new Error("no worker");
+  return new Promise<ToneResponse>((ok, fail) => {
+    const r: ToneRequest = { seq: ++seq, id: s.id, cols: s.cols, rows: s.rows, cell: s.cell, ...job };
+    if (!sent.has(s.id)) r.data = e.data.slice(); // a copy: Explore keeps reading its own
+    pending.set(r.seq, { ok, fail });
+    w.postMessage(r);
+    sent.add(s.id);
+  });
+}
+
 /** Trace the tone plates of a plan (in the worker, or on the main thread if it is unavailable). */
 async function traceJobs(s: StudyData, jobs: ToneJob[]): Promise<{ paths: string[][]; ms: number }> {
-  const e = await loadElevation(s);
-  const req = (w: Worker) =>
-    new Promise<ToneResponse>((ok, fail) => {
-      const r: ToneRequest = {
-        seq: ++seq,
-        id: s.id,
-        cols: s.cols,
-        rows: s.rows,
-        cell: s.cell,
-        jobs: jobs.map(({ light, sigma, steps }) => ({ light, sigma, steps })),
-      };
-      if (!sent.has(s.id)) r.data = e.data.slice(); // a copy: Explore keeps reading its own
-      pending.set(r.seq, { ok, fail });
-      w.postMessage(r);
-      sent.add(s.id);
-    });
-  const w = getWorker();
-  if (w) {
-    try {
-      const r = await req(w);
-      return { paths: r.paths!, ms: r.ms ?? 0 };
-    } catch {
-      /* fall through to the main thread */
-    }
+  try {
+    const r = await ask(s, { jobs: jobs.map(({ light, sigma, steps }) => ({ light, sigma, steps })) });
+    return { paths: r.paths!, ms: r.ms ?? 0 };
+  } catch {
+    /* fall through to the main thread */
   }
+  const e = await loadElevation(s);
   const t0 = performance.now();
   const { surface, tones } = await import("../render/shade");
   const paths = jobs.map((j) => tones(surface({ cols: s.cols, rows: s.rows, data: e.data }, j.sigma), s.cell, j.light, j.steps));
   return { paths, ms: performance.now() - t0 };
 }
 
-async function shadeFor(s: StudyData, plan: PlatePlan): Promise<{ shade: ShadeLayer[]; ms: number }> {
-  if (!plan.jobs.length) return { shade: [], ms: 0 };
-  const { paths, ms } = await traceJobs(s, plan.jobs);
-  const shade: ShadeLayer[] = [];
-  plan.jobs.forEach((job, j) => paths[j].forEach((d, i) => shade.push({ d, ...job.paint[i] })));
-  return { shade, ms };
+function encodeHere(rgba: Uint8ClampedArray, w: number, h: number): string {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(w, h);
+  img.data.set(rgba);
+  ctx.putImageData(img, 0, 0);
+  return c.toDataURL("image/webp", 0.9); // PNG where WebP encoding is unsupported
+}
+
+/** Pixels per grid cell of the lit image: twice the grid, so the browser's own smoothing never
+ * shows cells, even on a large plate. */
+const SCALE = 2;
+
+/** The continuous plate's image for this sky (worker, else main thread). */
+async function rasterFor(s: StudyData, preset: RasterPreset, sky: Sky): Promise<{ href: string; ms: number }> {
+  const t = treatmentFor(s.id, preset);
+  const style = STYLES[preset];
+  const job: RasterJob = { sky, style: preset, ve: t.light.ve, sigma: t.light.sigma * style.sigma, scale: SCALE };
+  try {
+    const r = await ask(s, { jobs: [], raster: job });
+    if (r.href) return { href: r.href, ms: r.ms ?? 0 };
+    if (r.rgba) return { href: encodeHere(r.rgba, r.w!, r.h!), ms: r.ms ?? 0 };
+  } catch {
+    /* fall through to the main thread */
+  }
+  const e = await loadElevation(s);
+  const t0 = performance.now();
+  const { surface, normals } = await import("../render/shade");
+  const { paint, toneField } = await import("../render/palette");
+  const surf = surface({ cols: s.cols, rows: s.rows, data: e.data }, job.sigma);
+  const N = normals(surf, s.cell, job.ve);
+  const px = paint(surf, toneField(surf, N, s.cell, sky, style, job.ve), sky, style, { scale: SCALE, ve: job.ve });
+  return { href: encodeHere(px.rgba, px.w, px.h), ms: performance.now() - t0 };
+}
+
+interface Lit {
+  opts: RenderOptions;
+  ms: number;
+  /** For tests and diagnostics: what lit the plate. */
+  kind: string;
+}
+
+/** Light the study for this sky, under the current treatment. `bare` = no elevation download
+ * (Save-Data, or it failed): an honest unlit plate in the right colours for the hour. */
+async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
+  const preset = lightState.preset;
+  if (isRaster(preset)) {
+    const k = inks(STYLES[preset], weights(sky));
+    if (bare) return { opts: { inks: k }, ms: 0, kind: "none" };
+    try {
+      const { href, ms } = await rasterFor(s, preset, sky);
+      return { opts: { inks: k, raster: { href, x: 0, y: 0, w: s.cols, h: s.rows } }, ms, kind: "raster" };
+    } catch {
+      return { opts: { inks: k }, ms: 0, kind: "none" };
+    }
+  }
+  const plan = planPlate(treatmentFor(s.id, preset), sky);
+  if (bare || !plan.jobs.length) return { opts: { night: plan.night }, ms: 0, kind: "none" };
+  try {
+    const { paths, ms } = await traceJobs(s, plan.jobs);
+    const shade: ShadeLayer[] = [];
+    plan.jobs.forEach((job, j) => paths[j].forEach((d, i) => shade.push({ d, ...job.paint[i] })));
+    return { opts: { night: plan.night, shade }, ms, kind: plan.jobs.map((j) => j.kind).join(",") };
+  } catch {
+    return { opts: { night: plan.night }, ms: 0, kind: "none" };
+  }
 }
 
 // ── Plate ─────────────────────────────────────────────────────────────────
 
-function build(c: Contours, s: StudyData, plan: PlatePlan, shade: ShadeLayer[]): SVGSVGElement {
-  const markup = renderSvg(c, s, treatmentFor(s.id, lightState.preset), {
-    grid: true,
-    secondaries: true,
-    shade,
-    night: plan.night,
-  });
+function build(c: Contours, s: StudyData, lit: Lit): SVGSVGElement {
+  const markup = renderSvg(c, s, treatmentFor(s.id, lightState.preset), { grid: true, secondaries: true, ...lit.opts });
   const tpl = document.createElement("template");
   tpl.innerHTML = markup;
   const svg = tpl.content.firstElementChild as SVGSVGElement;
@@ -178,19 +234,11 @@ export async function attachLive(layer: Layer): Promise<void> {
   const s = layer.study;
   const t0 = performance.now();
   const sky = skyFor(s);
-  let plan = planPlate(treatmentFor(s.id, lightState.preset), sky);
   const contours = loadContours(s);
-  let lit: { shade: ShadeLayer[]; ms: number } = { shade: [], ms: 0 };
-  try {
-    if (saveData()) throw new Error("save-data: no elevation download for the light");
-    lit = await shadeFor(s, plan);
-  } catch {
-    // No elevation (or Save-Data): an unlit plate, honestly flat, at the right time of day.
-    plan = { night: plan.night, jobs: [] };
-  }
+  const lit = await light(s, sky, saveData());
   const c = await contours;
   if (layer.live) return;
-  const svg = build(c, s, plan, lit.shade);
+  const svg = build(c, s, lit);
   const img = layer.img;
   layer.img = null;
   crossfade(layer, svg, img);
@@ -200,7 +248,7 @@ export async function attachLive(layer: Layer): Promise<void> {
   if (fig) {
     fig.dataset.sunMs = String(Math.round(lit.ms));
     fig.dataset.sunTotalMs = String(Math.round(performance.now() - t0));
-    fig.dataset.sky = plan.jobs.map((j) => j.kind).join(",") || "none";
+    fig.dataset.sky = lit.kind;
   }
 }
 
@@ -223,10 +271,9 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
     if (!moved) return;
     busy = true;
     try {
-      const plan = planPlate(treatmentFor(s.id, lightState.preset), sky);
-      const [c, lit] = await Promise.all([loadContours(s), shadeFor(s, plan)]);
+      const [c, lit] = await Promise.all([loadContours(s), light(s, sky)]);
       if (!layer.el.isConnected || !layer.live) return;
-      crossfade(layer, build(c, s, plan, lit.shade), layer.live);
+      crossfade(layer, build(c, s, lit), layer.live);
       layer.sky = sky;
       lightState.sky = sky;
     } catch {

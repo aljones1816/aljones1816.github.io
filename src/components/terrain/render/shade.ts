@@ -115,7 +115,7 @@ export function illumination(s: Surface, cell: number, light: Light): Float32Arr
 /** Horizon sweep: march across the grid away from the light, carrying the height of the
  * shadow surface (the highest sun ray grazing any terrain upwind). A cell below it is in cast
  * shadow. One pass, O(cells); the upwind value is interpolated along the cross axis. */
-function castShadows(s: Surface, cell: number, light: Light, L: Float32Array) {
+export function castShadows(s: Surface, cell: number, light: Light, L: Float32Array) {
   const { cols, rows, z, land } = s;
   const a = (light.azimuth * Math.PI) / 180;
   const dc = Math.sin(a); // toward the light, in columns
@@ -154,6 +154,52 @@ function castShadows(s: Surface, cell: number, light: Light, L: Float32Array) {
       H[i] = Math.max(h, top);
     }
   }
+}
+
+// ── Fields for the continuous plate (render/palette.ts) ─────────────────
+
+/** Unit surface normals (east, north, up) of every cell under vertical exaggeration `ve`, by
+ * the same central differences as illumination(). */
+export interface Normals {
+  nx: Float32Array;
+  ny: Float32Array;
+  nz: Float32Array;
+}
+
+export function normals(s: Surface, cell: number, ve: number): Normals {
+  const { cols, rows, z } = s;
+  const n = cols * rows;
+  const nx = new Float32Array(n);
+  const ny = new Float32Array(n);
+  const nz = new Float32Array(n);
+  for (let y = 0; y < rows; y++) {
+    const y0 = Math.max(0, y - 1);
+    const y1 = Math.min(rows - 1, y + 1);
+    for (let x = 0; x < cols; x++) {
+      const x0 = Math.max(0, x - 1);
+      const x1 = Math.min(cols - 1, x + 1);
+      const gx = ((z[y * cols + x1] - z[y * cols + x0]) * ve) / ((x1 - x0) * cell);
+      const gy = ((z[y1 * cols + x] - z[y0 * cols + x]) * ve) / ((y1 - y0) * cell);
+      const m = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+      const i = y * cols + x;
+      nx[i] = -gx * m;
+      ny[i] = gy * m;
+      nz[i] = m;
+    }
+  }
+  return { nx, ny, nz };
+}
+
+/** Lambert cosine for a light (no shadows); a flat cell receives sin(altitude). */
+export function lambert(N: Normals, azimuth: number, altitude: number): Float32Array {
+  const a = (azimuth * Math.PI) / 180;
+  const e = (Math.min(90, altitude) * Math.PI) / 180;
+  const lx = Math.sin(a) * Math.cos(e);
+  const ly = Math.cos(a) * Math.cos(e);
+  const lz = Math.sin(e);
+  const out = new Float32Array(N.nz.length);
+  for (let i = 0; i < out.length; i++) out[i] = N.nx[i] * lx + N.ny[i] * ly + N.nz[i] * lz;
+  return out;
 }
 
 // ── Tracing ───────────────────────────────────────────────────────────────

@@ -211,7 +211,7 @@ export function createGLRenderer(canvas: HTMLCanvasElement, surf: Surface, s: St
   const U = (n: string) => gl!.getUniformLocation(prog, n);
   gl.useProgram(prog);
   const t = treatmentFor(s.id, lightState.preset);
-  const preset = PRESET[t.preset];
+  const preset = PRESET.aquatint;
   const paper = hexToRgb(PAPER);
   const [shA, shB] = [preset.sun[0], preset.sun[preset.sun.length - 1]];
   // Lit like the plate: by the real sun when it is well up, else from the conventional

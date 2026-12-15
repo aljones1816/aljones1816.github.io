@@ -9,52 +9,137 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { renderSvg, type ContoursV2, type ShadeLayer } from "./svg.ts";
-import { surface, tones } from "./shade.ts";
+import { createRequire } from "node:module";
+import zlib from "node:zlib";
+import { renderSvg, type ContoursV2, type RenderOptions, type ShadeLayer } from "./svg.ts";
+import { normals, surface, tones } from "./shade.ts";
 import { planPlate } from "./plate.ts";
+import { inks, paint, STYLES, toneField, weights, type PlateRaster } from "./palette.ts";
 import { compose, type ManifestLike } from "./study.ts";
-import { treatmentFor } from "./treatments.ts";
+import { isRaster, treatmentFor } from "./treatments.ts";
+
+/** First-paint image: pixels per grid cell and WebP quality. The plate is smooth tone, which
+ * WebP holds well at a modest quality; the live plate replaces it within a second or two. */
+const STATIC_SCALE = 1.5;
+const STATIC_QUALITY = 64;
+
+type Sharp = (input: Buffer, o: { raw: { width: number; height: number; channels: 4 } }) => {
+  removeAlpha(): { webp(o: { quality: number; effort?: number }): { toBuffer(): Promise<Buffer> } };
+};
+
+/** WebP via sharp (Astro's image dependency) when present, else a PNG written here. */
+async function encode(px: PlateRaster): Promise<string> {
+  try {
+    const sharp = createRequire(import.meta.url)("sharp") as Sharp;
+    const buf = await sharp(Buffer.from(px.rgba.buffer, px.rgba.byteOffset, px.rgba.byteLength), {
+      raw: { width: px.w, height: px.h, channels: 4 },
+    })
+      .removeAlpha()
+      .webp({ quality: STATIC_QUALITY, effort: 6 })
+      .toBuffer();
+    return "data:image/webp;base64," + buf.toString("base64");
+  } catch {
+    return "data:image/png;base64," + png(px).toString("base64");
+  }
+}
+
+function png(px: PlateRaster): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (b: Buffer) => {
+    let c = 0xffffffff;
+    for (const v of b) c = crcTable[(c ^ v) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const raw = Buffer.alloc((px.w * 3 + 1) * px.h);
+  for (let y = 0; y < px.h; y++)
+    for (let x = 0; x < px.w; x++)
+      for (let ch = 0; ch < 3; ch++) raw[y * (px.w * 3 + 1) + 1 + x * 3 + ch] = px.rgba[(y * px.w + x) * 4 + ch];
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(px.w, 0);
+  ihdr.writeUInt32BE(px.h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw, { level: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 interface Manifest extends ManifestLike {
   assets: { staticArtwork: string; contours: string; elevationGrid: string };
 }
 
-export function renderStatics(root: string): { id: string; bytes: number; changed: boolean }[] {
+export async function renderStatics(root: string): Promise<{ id: string; bytes: number; changed: boolean }[]> {
   const index = JSON.parse(fs.readFileSync(path.join(root, "src/data/terrain/index.json"), "utf8")) as { studies: string[] };
-  return index.studies.map((id) => {
-    const m = JSON.parse(fs.readFileSync(path.join(root, "src/data/terrain", `${id}.json`), "utf8")) as Manifest;
-    const t = treatmentFor(id);
-    const c = JSON.parse(fs.readFileSync(path.join(root, "public", m.assets.contours), "utf8")) as ContoursV2;
-    const { view, gridSpacing } = compose(m, t);
-    const buf = fs.readFileSync(path.join(root, "public", m.assets.elevationGrid));
-    const data = new Int16Array(m.grid.cols * m.grid.rows);
-    for (let i = 0; i < data.length; i++) data[i] = buf.readInt16LE(i * 2);
-    const shade: ShadeLayer[] = [];
-    for (const job of planPlate(t, null).jobs) {
-      const surf = surface({ cols: m.grid.cols, rows: m.grid.rows, data }, job.sigma);
-      tones(surf, m.grid.cellSizeMeters, job.light, job.steps).forEach((d, i) => shade.push({ d, ...job.paint[i] }));
-    }
-    const svg = renderSvg(
-      c,
-      {
-        id,
-        cols: m.grid.cols,
-        rows: m.grid.rows,
-        interval: m.elevation.contourInterval,
-        indexInterval: m.elevation.indexContourInterval,
-        view,
-        rot: m.composition.defaultRotation,
-        originX: m.grid.originX,
-        originY: m.grid.originY,
-        cell: m.grid.cellSizeMeters,
-        gridSpacing,
-      },
-      t,
-      { clip: true, shade },
-    );
-    const out = path.join(root, "public", m.assets.staticArtwork);
-    const old = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
-    if (old !== svg) fs.writeFileSync(out, svg);
-    return { id, bytes: svg.length, changed: old !== svg };
-  });
+  return Promise.all(
+    index.studies.map(async (id) => {
+      const m = JSON.parse(fs.readFileSync(path.join(root, "src/data/terrain", `${id}.json`), "utf8")) as Manifest;
+      const t = treatmentFor(id);
+      const c = JSON.parse(fs.readFileSync(path.join(root, "public", m.assets.contours), "utf8")) as ContoursV2;
+      const { view, gridSpacing } = compose(m, t);
+      const buf = fs.readFileSync(path.join(root, "public", m.assets.elevationGrid));
+      const data = new Int16Array(m.grid.cols * m.grid.rows);
+      for (let i = 0; i < data.length; i++) data[i] = buf.readInt16LE(i * 2);
+      const grid = { cols: m.grid.cols, rows: m.grid.rows, data };
+      let opts: RenderOptions;
+      if (isRaster(t.preset)) {
+        // Time-neutral first paint: light from overhead, tone by steepness alone, clipped to the
+        // frame (plus the same margin as the vector clip).
+        const style = STYLES[t.preset];
+        const surf = surface(grid, t.light.sigma * style.sigma);
+        const N = normals(surf, m.grid.cellSizeMeters, t.light.ve);
+        const mg = Math.max(view.w, view.h) * 0.04 + 2;
+        const crop = { x: view.x - mg, y: view.y - mg, w: view.w + 2 * mg, h: view.h + 2 * mg };
+        const px = paint(surf, toneField(surf, N, m.grid.cellSizeMeters, null, style, t.light.ve), null, style, {
+          scale: STATIC_SCALE,
+          crop,
+          ve: t.light.ve,
+        });
+        opts = { raster: { href: await encode(px), x: px.x, y: px.y, w: px.gw, h: px.gh }, inks: inks(style, weights(null)) };
+      } else {
+        const shade: ShadeLayer[] = [];
+        for (const job of planPlate(t, null).jobs) {
+          const surf = surface(grid, job.sigma);
+          tones(surf, m.grid.cellSizeMeters, job.light, job.steps).forEach((d, i) => shade.push({ d, ...job.paint[i] }));
+        }
+        opts = { shade };
+      }
+      const svg = renderSvg(
+        c,
+        {
+          id,
+          cols: m.grid.cols,
+          rows: m.grid.rows,
+          interval: m.elevation.contourInterval,
+          indexInterval: m.elevation.indexContourInterval,
+          view,
+          rot: m.composition.defaultRotation,
+          originX: m.grid.originX,
+          originY: m.grid.originY,
+          cell: m.grid.cellSizeMeters,
+          gridSpacing,
+        },
+        t,
+        { clip: true, ...opts },
+      );
+      const out = path.join(root, "public", m.assets.staticArtwork);
+      const old = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
+      if (old !== svg) fs.writeFileSync(out, svg);
+      return { id, bytes: svg.length, changed: old !== svg };
+    }),
+  );
 }

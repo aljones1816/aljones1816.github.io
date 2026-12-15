@@ -30,9 +30,9 @@ layer's, computed from `elevation.bin` for the real sky at the moment of viewing
 
 The **render layer** (`src/components/terrain/render/`) owns the art direction:
 
-- `treatments.ts` — the presets (`aquatint`, the default; `linocut`; `gesture`: tone steps for
-  the sun, the time-neutral first-paint steps, and which contours are inked and how heavily),
-  the night plate, and one declarative treatment per study: the **frame** (a window into the
+- `treatments.ts` — the presets (v4: `sage`, the default, `relief` and `graphic` are continuous
+  plates printed by `palette.ts`; `aquatint` is the v3 traced plate, with its tone steps, night
+  plate and inked contours), and one declarative treatment per study: the **frame** (a window into the
   study's real grid, by centre and width; height from the 320:284 aspect), drift, lighting
   (vertical exaggeration and smoothing only: the light's *direction* is never chosen), the few
   contour levels inked as accents, hairlines for Explore, water and shoreline.
@@ -44,12 +44,26 @@ The **render layer** (`src/components/terrain/render/`) owns the art direction:
   cast shadows by a one-pass horizon sweep toward the light), posterised at a few thresholds
   relative to the light a flat field receives, traced into closed rings by marching squares,
   simplified. It reads `elevation.bin`; it never changes an elevation value.
-- `plate.ts` — from the sky and the treatment, the tone plates to trace and how to print them:
+- `palette.ts` (v4) — the continuous plate, in two separate layers. *Lighting*: per cell, direct
+  light (Lambert with continuous cast-shadow visibility, from `shade.ts`), sky light (openness,
+  brighter toward the sun) and, at dusk, the glow of the horizon from the sun's azimuth, combined
+  by weights that depend only on the sun's altitude and the moon's altitude and phase into a
+  tone position t ∈ [0, 1]; an exposure window per regime (a moonless night reaches only the
+  bottom of the ramp, a full high moon most of it). *Palette*: t is looked up (Catmull-Rom, no
+  posterising except in `graphic`) in a 6-stop ramp blended from the four token ramps (daylight,
+  golden, dusk, moonlight) by the same sky weights (`BLEND`); golden warmth applies per pixel
+  only as far as the pixel receives direct sun, so shadows stay neutral. Also the contour inks
+  for the sky (dark muted shadow anchor by day, pale silver-sage by moonlight, dimmer with less
+  moon). Unit tests in `palette.test.ts`.
+- `plate.ts` — (`aquatint`) from the sky and the treatment, the tone plates to trace and how to print them:
   sun steps (fading over the last 3° before sunset; lighter steps graded harder under a high
   sun so noon does not print blank, never the true-shadow step), moon steps at night (scaled by
   phase and altitude, softer and lower in contrast), or, with no sky (the build), light from
   directly overhead.
-- `svg.ts` — the renderer: contours + traced tone rings + treatment → SVG markup. Pure, so the
+- `svg.ts` — the renderer: contours + traced tone rings or the continuous plate's image (an
+  `<image>` placed in grid units under the vector water and contours) + treatment → SVG markup.
+  Continuous plates ink contours in three levels: primary (the study's chosen levels, 1.4–1.8 px),
+  secondary (index, 0.9 px) and fine (about one between index contours, gentle ground only, 0.7 px). Pure, so the
   same code writes `static.svg` at build time (clipped to the frame) and draws the live plate in
   the browser (whole grid, plus hairlines and the survey grid, shown only in Explore). It only
   selects, clips and groups geometry; it never moves a vertex. The palette crossfades from the
@@ -63,8 +77,10 @@ In the browser, `client/live.ts` computes the sky for the frame centre, has
 `client/sun-worker.ts` (a same-origin module worker; CSP `script-src 'self'` covers it) light
 `elevation.bin`, and crossfades the lit plate over the static one; it recomputes every two
 minutes while visible (no animated transition under reduced motion). `?sun=<ISO instant>` fixes
-the instant (sun and moon) for tests and screenshots; `?preset=aquatint|linocut|gesture` switches
-the preset. The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, tone
+the instant (sun and moon) for tests and screenshots; `?preset=sage|relief|graphic|aquatint`
+switches the preset. For the continuous presets the worker paints the plate at twice the grid's
+resolution and encodes it (OffscreenCanvas → WebP data URL; the page encodes it if the worker
+cannot); CSP `img-src 'self' data:` covers it. The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, tone
 steps and light direction (the real sun when it is above 5°) from the same treatment.
 
 The manifest's `composition.viewport` and `drift` remain the pipeline's *data window* (what the
@@ -197,10 +213,12 @@ Self-contained SVG with no script and no external references, written by the ren
 frame. The build cannot know when the page will be seen, so the plate is lit from directly
 overhead: tone follows steepness alone, no shadows, nothing pretending to be an hour of the day.
 It is the deliberate first paint (and the no-JS artwork, and the image Survey Studio embeds);
-the browser crossfades the real sun or moon in over it. Site palette only (terrain paper, fog
-and lichen tones, the study's few inked contours, water as near-bare paper). Geometry is
-clipped to the frame (fills exactly, lines one vertex past the edge). No grid, no marker, no
-text, no hairlines: the paper grain is a CSS overlay on the plate. v3 sizes: 25–58 KB.
+the browser crossfades the real sun or moon in over it. v4 (continuous preset): the overhead
+light printed through the daylight ramp as an embedded WebP data URL (2 px per cell, clipped to
+the frame plus a small margin), under vector water and the three contour levels; v3
+(`aquatint`): traced tone rings. Geometry is clipped to the frame (fills exactly, lines one
+vertex past the edge). No grid, no marker, no text, no Explore hairlines, no grain overlay
+(removed in v4). v4 sizes: 34–58 KB (14–30 KB gzip).
 
 ## `index.json`
 

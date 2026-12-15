@@ -49,7 +49,7 @@ export function contrastGain(altitude: number): number {
 const graded = (k: number, gain: number) => (k > 0 ? 1 - (1 - k) / gain : k);
 
 export function planPlate(t: Treatment, sky: Sky | null): PlatePlan {
-  const preset = PRESET[t.preset];
+  const preset = PRESET.aquatint;
   const paint = (steps: { fill: string; opacity?: number }[], k: number) =>
     steps.map((s) => ({ fill: s.fill, opacity: (s.opacity ?? 1) * k }));
   if (!sky) {

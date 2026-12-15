@@ -8,6 +8,7 @@
  * direction lives in which of them are printed, in what tone, weight and opacity.
  */
 import { INK, LICHEN, NIGHT, PAPER, PRESET, type Treatment } from "./treatments.ts";
+import type { Inks } from "./palette.ts";
 
 export interface ContoursV2 {
   version?: number;
@@ -49,6 +50,12 @@ export interface RenderOptions {
   shade?: ShadeLayer[];
   /** 0 = day plate … 1 = night plate: the palette crossfades through civil twilight. */
   night?: number;
+  /** Continuous plate (render/palette.ts): the lit image, placed in grid units, under the
+   * vector water and contours… */
+  raster?: { href: string; x: number; y: number; w: number; h: number };
+  /** …and the colours of the vector layer for this sky. With inks, contours print in three
+   * levels: primary (the study's chosen levels), secondary (index), fine (the rest). */
+  inks?: Inks;
 }
 
 export interface ShadeLayer {
@@ -258,27 +265,39 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     fills = (d) => clipRings(parse(d ?? ""), r);
   }
 
-  const preset = PRESET[t.preset];
+  const preset = PRESET.aquatint;
   const night = o.night ?? 0;
   const lineSet = preset.lines.set;
   const isIndex = (e: number) => near(e % s.indexInterval, 0) || near(e % s.indexInterval, s.indexInterval);
   const secEvery = s.interval * t.secondary.every;
+  const fineEvery = s.interval * Math.max(1, Math.ceil(s.indexInterval / 2 / s.interval));
   const nClass = 4;
   const domByClass: Poly[][] = Array.from({ length: nClass }, () => []);
   const secOpen: Poly[] = [];
   const secCrowd: Poly[] = [];
+  const idxLines: Poly[] = [];
   const inked = preset.lines.opacity > 0;
   for (const lv of c.levels) {
     const runs = lv.runs ?? [lv.d ?? "", "", "", ""];
-    const dominant = inked && (lineSet === "index" ? isIndex(lv.elev) : t.dominant.some((e) => near(e, lv.elev)));
-    const secondary =
-      !!o.secondaries && !dominant && (near(lv.elev % secEvery, 0) || near(lv.elev % secEvery, secEvery));
-    if (!dominant && !secondary) continue;
+    const dominant = o.inks
+      ? t.dominant.some((e) => near(e, lv.elev))
+      : inked && (lineSet === "index" ? isIndex(lv.elev) : t.dominant.some((e) => near(e, lv.elev)));
+    const index = !!o.inks && !dominant && isIndex(lv.elev);
+    const onStep = (e: number, step: number) => near(e % step, 0) || near(e % step, step);
+    const secondary = !!o.secondaries && !dominant && !index && onStep(lv.elev, secEvery);
+    // Continuous plates: fine contours at rest, about one between index contours, on
+    // gentle ground only (crowded steep runs would alias on a small plate).
+    const fine = !!o.inks && !dominant && !index && onStep(lv.elev, fineEvery);
+    if (!dominant && !secondary && !index && !fine) continue;
     runs.forEach((d, k) => {
       if (!d) return;
       const polys = lines(d);
       if (dominant) domByClass[Math.min(k, nClass - 1)].push(...polys);
-      else (k >= t.secondary.crowdFrom ? secCrowd : secOpen).push(...polys);
+      else if (index) idxLines.push(...polys);
+      else if (o.inks) {
+        if (fine && k < t.secondary.crowdFrom) secOpen.push(...polys);
+        else if (secondary) secCrowd.push(...polys);
+      } else (k >= t.secondary.crowdFrom ? secCrowd : secOpen).push(...polys);
     });
   }
 
@@ -293,21 +312,48 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
   const stroke = (col: string, w: number, op: number) =>
     `${LINE}stroke:${col};stroke-width:${w}px;stroke-opacity:${+op.toFixed(3)}`;
 
-  for (const sh of o.shade ?? []) if (sh.opacity > 0.005) path(serialise(fills(sh.d)), fill(sh.fill, sh.opacity));
-  path(serialise(fills(c.water?.d)), fill(mix(t.water, NIGHT.water, night)));
-  const ink = mix(INK, NIGHT.line, night);
-  if (o.grid) path(gridPath(s), `${LINE}stroke:${ink};stroke-width:0.5px;stroke-opacity:0.16`, "lt-grid");
-  path(serialise(secCrowd), stroke(LICHEN, t.secondary.width * 0.85, t.secondary.crowdOpacity), "lt-sec lt-crowd");
-  path(serialise(secOpen), stroke(LICHEN, t.secondary.width, t.secondary.opacity), "lt-sec");
-  const lineOp = preset.lines.opacity * (1 - night) + NIGHT.lineOpacity * night;
-  domByClass.forEach((polys, k) => {
-    const [lo, hi] = splitInk(polys, heavy);
-    const w = preset.lines.weights[k];
-    path(serialise(lo), stroke(ink, w, lineOp * 0.85));
-    path(serialise(hi), stroke(ink, w, lineOp));
-  });
-  const shoreOp = t.shore.opacity * (1 - night) + NIGHT.shoreOpacity * night;
-  path(serialise(lines(c.shoreline?.d)), stroke(ink, t.shore.width, shoreOp));
+  let ground = mix(PAPER, NIGHT.ground, night);
+  if (o.inks) {
+    const k = o.inks;
+    ground = k.ground;
+    const L = k.lines;
+    const sc = k.lineScale;
+    if (o.raster) {
+      const r = o.raster;
+      parts.push(
+        `<image href="${r.href}" x="${f1(r.x)}" y="${f1(r.y)}" width="${f1(r.w)}" height="${f1(r.h)}" preserveAspectRatio="none"/>`,
+      );
+    }
+    path(serialise(fills(c.water?.d)), fill(k.water));
+    if (o.grid) path(gridPath(s), `${LINE}stroke:${k.line};stroke-width:0.5px;stroke-opacity:${+(0.1 * sc).toFixed(3)}`, "lt-grid");
+    path(serialise(secCrowd), stroke(k.line, L.fine.width, L.fine.opacity * sc), "lt-sec lt-crowd");
+    path(serialise(secOpen), stroke(k.line, L.fine.width, L.fine.opacity * sc), "lt-fine");
+    path(serialise(idxLines), stroke(k.line, L.secondary.width, L.secondary.opacity * sc));
+    const weight = [0.9, 1, 1.06, 1.12];
+    domByClass.forEach((polys, j) => {
+      const [lo, hi] = splitInk(polys, heavy);
+      const w = +(L.primary.width * weight[j]).toFixed(2);
+      path(serialise(lo), stroke(k.line, w, L.primary.opacity * sc * 0.88));
+      path(serialise(hi), stroke(k.line, w, L.primary.opacity * sc));
+    });
+    path(serialise(lines(c.shoreline?.d)), stroke(k.line, t.shore.width, t.shore.opacity * sc));
+  } else {
+    for (const sh of o.shade ?? []) if (sh.opacity > 0.005) path(serialise(fills(sh.d)), fill(sh.fill, sh.opacity));
+    path(serialise(fills(c.water?.d)), fill(mix(t.water, NIGHT.water, night)));
+    const ink = mix(INK, NIGHT.line, night);
+    if (o.grid) path(gridPath(s), `${LINE}stroke:${ink};stroke-width:0.5px;stroke-opacity:0.16`, "lt-grid");
+    path(serialise(secCrowd), stroke(LICHEN, t.secondary.width * 0.85, t.secondary.crowdOpacity), "lt-sec lt-crowd");
+    path(serialise(secOpen), stroke(LICHEN, t.secondary.width, t.secondary.opacity), "lt-sec");
+    const lineOp = preset.lines.opacity * (1 - night) + NIGHT.lineOpacity * night;
+    domByClass.forEach((polys, k) => {
+      const [lo, hi] = splitInk(polys, heavy);
+      const w = preset.lines.weights[k];
+      path(serialise(lo), stroke(ink, w, lineOp * 0.85));
+      path(serialise(hi), stroke(ink, w, lineOp));
+    });
+    const shoreOp = t.shore.opacity * (1 - night) + NIGHT.shoreOpacity * night;
+    path(serialise(lines(c.shoreline?.d)), stroke(ink, t.shore.width, shoreOp));
+  }
 
   const cx = v.x + v.w / 2;
   const cy = v.y + v.h / 2;
@@ -317,7 +363,7 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     // Small plates: crowded hairlines would alias into moiré, so they go (media queries in an
     // SVG image apply to the image's own size). The live plate uses a container query instead.
     (o.clip && o.secondaries ? "<style>@media (max-width:480px){.lt-crowd{display:none}}</style>" : "") +
-    `<rect x="${f1(cx - big)}" y="${f1(cy - big)}" width="${f1(2 * big)}" height="${f1(2 * big)}" fill="${mix(PAPER, NIGHT.ground, night)}"/>` +
+    `<rect x="${f1(cx - big)}" y="${f1(cy - big)}" width="${f1(2 * big)}" height="${f1(2 * big)}" fill="${ground}"/>` +
     (s.rot ? `<g transform="rotate(${s.rot} ${f1(cx)} ${f1(cy)})">` : "<g>");
   return head + parts.join("") + "</g></svg>";
 }
