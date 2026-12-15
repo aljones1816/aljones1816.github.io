@@ -5,12 +5,12 @@
   "timeZone": "America/Chicago",
   "title": "Lake Travis",
   "caption": "Lake Travis, Texas Hill Country",
-  "description": "Contour study of Lake Travis on the Colorado River west of Austin, Texas: rolling limestone hills of the Edwards Plateau cut by drowned tributary valleys. Drawn from USGS lidar-derived elevation data; the lake appears as the flat water surface recorded at survey time.",
+  "description": "Contour study of Lake Travis, the reservoir on the Colorado River west of Austin, Texas, winding from Mansfield Dam up into the rolling limestone hills of the Edwards Plateau, its tributary valleys drowned. Drawn from USGS lidar-derived elevation data; the lake appears as the flat water surface recorded at survey time.",
   "bounds": {
-    "west": -98.01927,
-    "south": 30.37481,
-    "east": -97.87947,
-    "north": 30.47987
+    "west": -98.27489,
+    "south": 30.27376,
+    "east": -97.82859,
+    "north": 30.60902
   },
   "projection": "EPSG:26914",
   "verticalDatum": "NAVD88",
@@ -39,16 +39,16 @@
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 36.0,
-    "smoothing": "land-only normalized gaussian, sigma=1.8 cells (64.8 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (10.8 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 115.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (138 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (34.5 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
       "warped from EPSG:4269 to EPSG:26914 (GDAL warper)",
-      "resampled (average) from ~10 m to 36 m",
+      "resampled (average) from ~10 m to 115 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "3 hydro-flattened water surface(s) detected: 207.96 m (3.511 km²), 208.23 m (3.182 km²), 207.96 m (34.409 km²)",
-      "6 cells of land specks (<3 cells) treated as water",
-      "land-only (normalized) gaussian smoothing, sigma=1.8 cells",
+      "2 hydro-flattened water surface(s) detected: 207.77 m (6.97 km²), 207.96 m (46.446 km²)",
+      "2 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
       "elevation.bin holds the resampled, unsmoothed land elevation"
@@ -56,21 +56,15 @@
     "waterBodies": [
       {
         "kind": "lake / river surface",
-        "level": 207.96,
-        "cells": 2709,
-        "areaKm2": 3.511
-      },
-      {
-        "kind": "lake / river surface",
-        "level": 208.23,
-        "cells": 2455,
-        "areaKm2": 3.182
+        "level": 207.77,
+        "cells": 527,
+        "areaKm2": 6.97
       },
       {
         "kind": "lake / river surface",
         "level": 207.96,
-        "cells": 26550,
-        "areaKm2": 34.409
+        "cells": 3512,
+        "areaKm2": 46.446
       }
     ],
     "pipeline": "terrain/pipeline/build.py"
@@ -78,25 +72,25 @@
   "grid": {
     "cols": 370,
     "rows": 320,
-    "cellSizeMeters": 36.0,
-    "originX": 594233.0,
-    "originY": 3372370.0
+    "cellSizeMeters": 115.0,
+    "originX": 569741.0,
+    "originY": 3386498.0
   },
   "geo": {
-    "a": -98.0181911997,
-    "b": 0.0003748127,
-    "c": -3.481e-06,
-    "d": 30.4798778528,
-    "e": -3.0166e-06,
-    "f": -0.0003248099,
-    "maxErrorDeg": 3.69e-05
+    "a": -98.2720517064,
+    "b": 0.0011975303,
+    "c": -1.00386e-05,
+    "d": 30.6091288338,
+    "e": -8.6981e-06,
+    "f": -0.0010376149,
+    "maxErrorDeg": 0.000377
   },
   "elevation": {
-    "min": 147.8,
-    "max": 366.4,
+    "min": 146.9,
+    "max": 466.4,
     "contourInterval": 10,
     "indexContourInterval": 50,
-    "levelCount": 20,
+    "levelCount": 29,
     "maxExaggeration": 8
   },
   "water": {
@@ -117,11 +111,11 @@
     },
     "cycleSeconds": 180,
     "marker": {
-      "x": 130.5,
-      "y": 108.5
+      "x": 228.5,
+      "y": 72.5
     },
     "markerLabel": null,
-    "markerElevation": 323.6,
+    "markerElevation": 396.3,
     "palette": null
   },
   "assets": {

@@ -126,38 +126,41 @@ type Override = Partial<Omit<Treatment, "secondary" | "shore" | "light">> & {
 
 /** Per-study art direction. What each place's geography asked for is noted beside it. */
 const studies: Record<string, Override> = {
-  // Dendritic drowned canyons: the lake a held breath of bare paper, the dissected limestone
-  // hills around it lit in fine detail. Low relief (220 m) needs VE 2.5 for the light to bite.
-  // Inked: 240 and 280 m, bench levels of the hills (not 210: that would ink the 208 m shore).
+  // The whole reservoir: the lake winding up from Mansfield Dam, a held breath of bare paper in
+  // dissected limestone hills. Low relief (300 m) over 115 m cells needs VE 4 for the light to
+  // bite. Inked: 250 and 350 m, bench levels of the hills (clear of the 208 m shore).
   "lake-travis-01": {
-    frame: { cx: 191, cy: 146, w: 300 },
-    light: { ve: 2.5, sigma: 1 },
-    dominant: [240, 280],
+    frame: { cx: 170, cy: 152, w: 320 },
+    light: { ve: 4, sigma: 1.2 },
+    dominant: [250, 350],
   },
-  // The scarp: one long crest across the plate, its steep south-facing canyons throwing long
-  // shadows whenever the sun is low. Real relief, no exaggeration.
+  // The Santa Barbara front range, Goleta to Carpinteria: one long crest across the plate, its
+  // south-facing canyons falling to the coastal plain and a bare-paper sea. VE 1.6 at 120 m.
   "santa-ynez-crest-01": {
-    frame: { cx: 172, cy: 178, w: 300 },
-    light: { ve: 1, sigma: 0.9 },
+    frame: { cx: 170, cy: 160, w: 320 },
+    light: { ve: 1.6, sigma: 1.1 },
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
   },
-  // Granite domes: whalebacks scoured north–south, ponds as paper between them.
+  // The island and its bays: granite domes scoured north–south, Somes Sound, and the islands of
+  // Blue Hill Bay and Frenchman Bay as scattered figures on open water. VE 2.2 at 120 m.
   "mount-desert-island-01": {
-    frame: { cx: 191, cy: 150, w: 300 },
-    light: { ve: 1.6, sigma: 0.9 },
+    frame: { cx: 170, cy: 162, w: 320 },
+    light: { ve: 2.2, sigma: 1.1 },
     dominant: [100, 300],
   },
-  // The meander: the incised loop of the river and the side canyons cutting the escarpment.
+  // The river leaving the hills: Lake Austin's incised meanders in the canyonlands, then the
+  // escarpment giving way to the flat plain at Austin. VE 3.5 at 95 m.
   "colorado-river-01": {
-    frame: { cx: 191, cy: 176, w: 300 },
-    light: { ve: 2.5, sigma: 1 },
+    frame: { cx: 170, cy: 158, w: 320 },
+    light: { ve: 3.5, sigma: 1.2 },
     dominant: [200, 250],
   },
-  // Crest to coast: parallel canyons falling to a bare-paper sea along the bottom edge.
+  // Point Conception east: parallel canyons falling to a bare-paper sea along the bottom edge.
+  // VE 1.6 at 130 m.
   "gaviota-coast-01": {
-    frame: { cx: 191, cy: 158, w: 300 },
-    light: { ve: 1, sigma: 1.3 }, // the canyon walls are finely ribbed: light them as masses
+    frame: { cx: 170, cy: 156, w: 320 },
+    light: { ve: 1.6, sigma: 1.1 },
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
     shore: { width: 0.9, opacity: 0.6 },

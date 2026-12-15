@@ -27,69 +27,79 @@ studies:
     title: Lake Travis
     caption: Lake Travis, Texas Hill Country
     description: >-
-      Contour study of Lake Travis on the Colorado River west of Austin, Texas: rolling limestone
-      hills of the Edwards Plateau cut by drowned tributary valleys. Drawn from USGS lidar-derived
-      elevation data; the lake appears as the flat water surface recorded at survey time.
-    center: [-97.955, 30.43]
-    cell: 36
+      Contour study of Lake Travis, the reservoir on the Colorado River west of Austin, Texas,
+      winding from Mansfield Dam up into the rolling limestone hills of the Edwards Plateau, its
+      tributary valleys drowned. Drawn from USGS lidar-derived elevation data; the lake appears as
+      the flat water surface recorded at survey time.
+    center: [-98.07, 30.45]
+    cell: 115
     interval: 10
-    sigma: 1.8
+    sigma: 1.2
     drift: [30, 16]
     style: {shoreOpacity: 0.35}
     expect: [250, 420]
-    notes: candidate tx-a. Broad lower basin; the lake's arms read as calm negative space against dense dissected hills.
+    notes: >-
+      Regional (2026-12-15): the whole reservoir at 115 m cells, was a 36 m view of the lower basin
+      (candidate tx-a).
 
   - id: santa-ynez-crest-01
     region: santa-barbara
     title: Santa Ynez Mountains
     caption: Santa Ynez Mountains, California
     description: >-
-      Contour study of the crest of the Santa Ynez Mountains above Santa Barbara, California,
-      around La Cumbre Peak: steep south-facing canyons and the long east–west ridge. Drawn from
-      USGS lidar-derived elevation data.
-    center: [-119.72, 34.505]
-    cell: 36
+      Contour study of the Santa Ynez Mountains above Santa Barbara, California, from Goleta to
+      Carpinteria: the long east–west range, around La Cumbre Peak, and its steep canyons falling
+      to the coastal plain and the sea. Drawn from USGS lidar-derived elevation data.
+    center: [-119.70, 34.49]
+    cell: 120
     interval: 40
-    sigma: 2.0
+    sigma: 1.2
     drift: [36, -8]
-    marker: {lonlat: [-119.713, 34.494], snap: max, radius_m: 600, label: La Cumbre Peak}
-    expect: [1150, 1250]
-    notes: candidate sb-b. Crest centred on a strong diagonal; both flanks.
+    marker: {lonlat: [-119.713, 34.494], snap: max, radius_m: 800, label: La Cumbre Peak}
+    expect: [1000, 1250]
+    notes: >-
+      Regional (2026-12-15): the whole Santa Barbara front range at 120 m cells, was a 36 m view of
+      the crest (candidate sb-b).
 
   - id: mount-desert-island-01
     region: coastal-maine
     title: Mount Desert Island
     caption: Mount Desert Island, Maine
     description: >-
-      Contour study of Mount Desert Island, Maine: glacially sculpted granite domes divided by the
-      Somes Sound fjord, with ponds, coves and surrounding islands. Drawn from USGS lidar-derived
-      elevation data; the sea is left as quiet negative space with no invented bathymetry.
-    center: [-68.3, 44.325]
-    cell: 80
+      Contour study of Mount Desert Island, Maine, and the bays around it: glacially sculpted
+      granite domes divided by the Somes Sound fjord, with the islands of Blue Hill Bay to the west
+      and Frenchman Bay to the east. Drawn from USGS lidar-derived elevation data; the sea is left
+      as quiet negative space with no invented bathymetry.
+    center: [-68.28, 44.32]
+    cell: 120
     interval: 20
-    sigma: 1.6
+    sigma: 1.2
     drift: [30, -10]
-    marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 500, label: Cadillac Mountain}
-    expect: [455, 475]
-    notes: candidate me-c. The whole island as a figure on open water; Somes Sound and the Great Ponds read clearly.
+    marker: {lonlat: [-68.2253, 44.3526], snap: max, radius_m: 800, label: Cadillac Mountain}
+    expect: [380, 475]
+    notes: >-
+      Regional (2026-12-15): the island with Blue Hill Bay and Frenchman Bay at 120 m cells, was an
+      80 m view of the island alone (candidate me-c).
 
   - id: colorado-river-01
     region: texas-hill-country
-    title: Colorado River, Balcones Canyonlands
+    title: Colorado River, Balcones Escarpment
     caption: Colorado River, Texas Hill Country
     description: >-
-      Contour study of the Colorado River winding through the Balcones Canyonlands west of Austin,
-      Texas, at the edge of the Balcones Escarpment, where the river (here Lake Austin) is incised
-      into limestone hills and side canyons.
-      Drawn from USGS lidar-derived elevation data.
-    center: [-97.86, 30.35]
-    cell: 28
+      Contour study of the Colorado River leaving the Texas Hill Country at Austin: the river,
+      here Lake Austin, winds in incised meanders through the limestone hills of the Balcones
+      Canyonlands, then crosses the Balcones Escarpment onto the flat coastal plain. Drawn from
+      USGS lidar-derived elevation data.
+    center: [-97.82, 30.33]
+    cell: 95
     interval: 10
-    sigma: 1.8
+    sigma: 1.2
     drift: [36, -6]
     style: {shoreOpacity: 0.4}
-    expect: [250, 400]
-    notes: candidate tx-b. One sinuous river line across a dense escarpment; strong single gesture.
+    expect: [200, 400]
+    notes: >-
+      Regional (2026-12-15): Lake Austin to the escarpment edge at 95 m cells, was a 28 m view of
+      one meander (candidate tx-b). Shifted east of the Lake Travis study so the two do not overlap.
 
   - id: gaviota-coast-01
     region: santa-barbara
@@ -97,16 +107,18 @@ studies:
     caption: Gaviota Coast, California
     description: >-
       Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota
-      Coast, California: Santa Ynez Peak, the crest, and parallel canyons running to the sea.
-      Drawn from USGS lidar-derived elevation data.
-    center: [-119.995, 34.49]
-    cell: 38
+      Coast, California, from Point Conception east: the crest and the parallel canyons running to
+      the sea. Drawn from USGS lidar-derived elevation data.
+    center: [-120.27, 34.53]
+    cell: 130
     interval: 40
-    sigma: 2.0
+    sigma: 1.2
     drift: [40, -4]
-    marker: {lonlat: [-119.9786, 34.5275], snap: max, radius_m: 600, label: Santa Ynez Peak}
-    expect: [1250, 1330]
-    notes: candidate sb-g. Crest-to-coast transect; the ocean edge gives the composition a floor.
+    expect: [500, 1000]
+    notes: >-
+      Regional (2026-12-15): Point Conception to Refugio at 130 m cells, was a 38 m crest-to-coast
+      transect at Santa Ynez Peak (candidate sb-g), which now lies east of the frame. Shifted west
+      of the Santa Ynez study so the two do not overlap; marker = highest land in view.
 
   - id: casco-bay-01
     region: coastal-maine

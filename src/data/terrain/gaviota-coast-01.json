@@ -5,14 +5,14 @@
   "timeZone": "America/Los_Angeles",
   "title": "Santa Ynez Mountains, Gaviota Coast",
   "caption": "Gaviota Coast, California",
-  "description": "Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota Coast, California: Santa Ynez Peak, the crest, and parallel canyons running to the sea. Drawn from USGS lidar-derived elevation data.",
+  "description": "Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota Coast, California, from Point Conception east: the crest and the parallel canyons running to the sea. Drawn from USGS lidar-derived elevation data.",
   "bounds": {
-    "west": -120.06722,
-    "south": 34.43624,
-    "east": -119.9064,
-    "north": 34.54549
+    "west": -120.51586,
+    "south": 34.34504,
+    "east": -119.96627,
+    "north": 34.71785
   },
-  "projection": "EPSG:26911",
+  "projection": "EPSG:26910",
   "verticalDatum": "NAVD88",
   "elevationUnits": "meters",
   "source": {
@@ -39,49 +39,86 @@
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 38.0,
-    "smoothing": "land-only normalized gaussian, sigma=2.0 cells (76 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (11.4 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 130.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (156 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (39 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
-      "warped from EPSG:4269 to EPSG:26911 (GDAL warper)",
-      "resampled (average) from ~10 m to 38 m",
+      "warped from EPSG:4269 to EPSG:26910 (GDAL warper)",
+      "resampled (average) from ~10 m to 130 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "5 hydro-flattened water surface(s) detected: 0.89 m (2.316 km²), 0.42 m (0.692 km²), 0.58 m (1.168 km²), 0.58 m (0.511 km²), 0.07 m (15.715 km²)",
-      "land-only (normalized) gaussian smoothing, sigma=2.0 cells",
+      "11 hydro-flattened water surface(s) detected: 214.16 m (0.693 km²), 1.0 m (8.788 km²), 0.93 m (2.079 km²), 0.96 m (2.214 km²), 0.95 m (6.828 km²), 0.95 m (3.431 km²), 0.89 m (2.873 km²), 0.42 m (1.91 km²), 0.78 m (1.284 km²), 0.83 m (4.546 km²), 1.01 m (1.673 km²)",
+      "20 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
     "waterBodies": [
       {
+        "kind": "lake / river surface",
+        "level": 214.16,
+        "cells": 41,
+        "areaKm2": 0.693
+      },
+      {
+        "kind": "sea surface",
+        "level": 1.0,
+        "cells": 520,
+        "areaKm2": 8.788
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.93,
+        "cells": 123,
+        "areaKm2": 2.079
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.96,
+        "cells": 131,
+        "areaKm2": 2.214
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.95,
+        "cells": 404,
+        "areaKm2": 6.828
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.95,
+        "cells": 203,
+        "areaKm2": 3.431
+      },
+      {
         "kind": "sea surface",
         "level": 0.89,
-        "cells": 1604,
-        "areaKm2": 2.316
+        "cells": 170,
+        "areaKm2": 2.873
       },
       {
         "kind": "sea surface",
         "level": 0.42,
-        "cells": 479,
-        "areaKm2": 0.692
+        "cells": 113,
+        "areaKm2": 1.91
       },
       {
         "kind": "sea surface",
-        "level": 0.58,
-        "cells": 809,
-        "areaKm2": 1.168
+        "level": 0.78,
+        "cells": 76,
+        "areaKm2": 1.284
       },
       {
         "kind": "sea surface",
-        "level": 0.58,
-        "cells": 354,
-        "areaKm2": 0.511
+        "level": 0.83,
+        "cells": 269,
+        "areaKm2": 4.546
       },
       {
-        "kind": "sea surface",
-        "level": 0.07,
-        "cells": 10883,
-        "areaKm2": 15.715
+        "kind": "lake / river surface",
+        "level": 1.01,
+        "cells": 99,
+        "areaKm2": 1.673
       }
     ],
     "pipeline": "terrain/pipeline/build.py"
@@ -89,26 +126,26 @@
   "grid": {
     "cols": 380,
     "rows": 308,
-    "cellSizeMeters": 38.0,
-    "originX": 218511.0,
-    "originY": 3826489.0
+    "cellSizeMeters": 130.0,
+    "originX": 728467.0,
+    "originY": 3844589.0
   },
   "geo": {
-    "a": -120.0671709397,
-    "b": 0.0004133197,
-    "c": 1.2212e-05,
-    "d": 34.5416589635,
-    "e": 1.01115e-05,
-    "f": -0.0003422244,
-    "maxErrorDeg": 5.01e-05
+    "a": -120.504522699,
+    "b": 0.0014149625,
+    "c": -3.86444e-05,
+    "d": 34.718006057,
+    "e": -3.19816e-05,
+    "f": -0.0011709906,
+    "maxErrorDeg": 0.000588
   },
   "elevation": {
-    "min": 0.1,
-    "max": 1306.9,
+    "min": 0.0,
+    "max": 1291.6,
     "contourInterval": 40,
     "indexContourInterval": 200,
-    "levelCount": 32,
-    "maxExaggeration": 2
+    "levelCount": 30,
+    "maxExaggeration": 8
   },
   "water": {
     "present": true,
@@ -128,11 +165,11 @@
     },
     "cycleSeconds": 180,
     "marker": {
-      "x": 213.5,
-      "y": 49.5
+      "x": 241.5,
+      "y": 168.5
     },
-    "markerLabel": "Santa Ynez Peak",
-    "markerElevation": 1306.9,
+    "markerLabel": null,
+    "markerElevation": 855.4,
     "palette": null
   },
   "assets": {

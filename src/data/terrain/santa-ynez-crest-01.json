@@ -5,12 +5,12 @@
   "timeZone": "America/Los_Angeles",
   "title": "Santa Ynez Mountains",
   "caption": "Santa Ynez Mountains, California",
-  "description": "Contour study of the crest of the Santa Ynez Mountains above Santa Barbara, California, around La Cumbre Peak: steep south-facing canyons and the long east–west ridge. Drawn from USGS lidar-derived elevation data.",
+  "description": "Contour study of the Santa Ynez Mountains above Santa Barbara, California, from Goleta to Carpinteria: the long east–west range, around La Cumbre Peak, and its steep canyons falling to the coastal plain and the sea. Drawn from USGS lidar-derived elevation data.",
   "bounds": {
-    "west": -119.78832,
-    "south": 34.45421,
-    "east": -119.63775,
-    "north": 34.55866
+    "west": -119.92798,
+    "south": 34.32061,
+    "east": -119.42627,
+    "north": 34.66864
   },
   "projection": "EPSG:26911",
   "verticalDatum": "NAVD88",
@@ -36,47 +36,122 @@
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 36.0,
-    "smoothing": "land-only normalized gaussian, sigma=2.0 cells (72 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (10.8 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 120.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (144 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (36 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
       "warped from EPSG:4269 to EPSG:26911 (GDAL warper)",
-      "resampled (average) from ~10 m to 36 m",
+      "resampled (average) from ~10 m to 120 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "land-only (normalized) gaussian smoothing, sigma=2.0 cells",
+      "12 hydro-flattened water surface(s) detected: 0.81 m (2.347 km²), 0.89 m (2.146 km²), 0.89 m (3.571 km²), 0.39 m (4.666 km²), 0.17 m (3.485 km²), 0.56 m (1.584 km²), 0.39 m (4.824 km²), 0.23 m (2.318 km²), 0.17 m (3.11 km²), 0.39 m (2.333 km²), 0.5 m (2.03 km²), 0.5 m (2.621 km²)",
+      "18 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
-    "waterBodies": [],
+    "waterBodies": [
+      {
+        "kind": "sea surface",
+        "level": 0.81,
+        "cells": 163,
+        "areaKm2": 2.347
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.89,
+        "cells": 149,
+        "areaKm2": 2.146
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.89,
+        "cells": 248,
+        "areaKm2": 3.571
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.39,
+        "cells": 324,
+        "areaKm2": 4.666
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.17,
+        "cells": 242,
+        "areaKm2": 3.485
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.56,
+        "cells": 110,
+        "areaKm2": 1.584
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.39,
+        "cells": 335,
+        "areaKm2": 4.824
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.23,
+        "cells": 161,
+        "areaKm2": 2.318
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.17,
+        "cells": 216,
+        "areaKm2": 3.11
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.39,
+        "cells": 162,
+        "areaKm2": 2.333
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.5,
+        "cells": 141,
+        "areaKm2": 2.03
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.5,
+        "cells": 182,
+        "areaKm2": 2.621
+      }
+    ],
     "pipeline": "terrain/pipeline/build.py"
   },
   "grid": {
     "cols": 376,
     "rows": 312,
-    "cellSizeMeters": 36.0,
-    "originX": 244156.0,
-    "originY": 3827271.0
+    "cellSizeMeters": 120.0,
+    "originX": 231668.0,
+    "originY": 3838998.0
   },
   "geo": {
-    "a": -119.7882791164,
-    "b": 0.0003917323,
-    "c": 1.05158e-05,
-    "d": 34.5553982255,
-    "e": 8.7053e-06,
-    "f": -0.0003242892,
-    "maxErrorDeg": 4.5e-05
+    "a": -119.9274914343,
+    "b": 0.0013056329,
+    "c": 3.4568e-05,
+    "d": 34.6580076868,
+    "e": 2.86208e-05,
+    "f": -0.001080995,
+    "maxErrorDeg": 0.000501
   },
   "elevation": {
-    "min": 66.3,
-    "max": 1213.3,
+    "min": 0.0,
+    "max": 1820.7,
     "contourInterval": 40,
     "indexContourInterval": 200,
-    "levelCount": 28,
-    "maxExaggeration": 2
+    "levelCount": 44,
+    "maxExaggeration": 4
   },
   "water": {
-    "present": false,
+    "present": true,
     "rule": "elevation <= 0 m or nodata treated as water; hydro-flattened lake/river surfaces detected as water at their surface level; no bathymetry"
   },
   "composition": {
@@ -93,11 +168,11 @@
     },
     "cycleSeconds": 180,
     "marker": {
-      "x": 187.5,
-      "y": 192.5
+      "x": 160.5,
+      "y": 155.5
     },
     "markerLabel": "La Cumbre Peak",
-    "markerElevation": 1213.3,
+    "markerElevation": 1198.4,
     "palette": null
   },
   "assets": {
