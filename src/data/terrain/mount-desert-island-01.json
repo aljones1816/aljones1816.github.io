@@ -5,28 +5,31 @@
   "timeZone": "America/New_York",
   "title": "Mount Desert Island",
   "caption": "Mount Desert Island, Maine",
-  "description": "Contour study of Mount Desert Island, Maine: glacially sculpted granite domes divided by the Somes Sound fjord, with ponds, coves and surrounding islands. Drawn from USGS lidar-derived elevation data; the sea is left as quiet negative space with no invented bathymetry.",
+  "description": "Contour study of Mount Desert Island, Maine, and the bays around it: glacially sculpted granite domes divided by the Somes Sound fjord, with the islands of Blue Hill Bay to the west and Frenchman Bay to the east. Drawn from USGS lidar-derived elevation data; the sea is left as quiet negative space with no invented bathymetry.",
   "bounds": {
-    "west": -68.47153,
-    "south": 44.21413,
-    "east": -68.09756,
-    "north": 44.44259
+    "west": -68.53711,
+    "south": 44.15352,
+    "east": -67.97602,
+    "north": 44.49634
   },
   "projection": "EPSG:26919",
   "verticalDatum": "NAVD88",
   "elevationUnits": "meters",
   "source": {
     "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
-    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n45w069/USGS_13_n45w069.tif",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n45w068/USGS_13_n45w068.tif",
     "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n45w068/USGS_13_n45w068.tif",
       "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n45w069/USGS_13_n45w069.tif"
     ],
     "tiles": [
+      "USGS_13_n45w068",
       "USGS_13_n45w069"
     ],
     "retrievedAt": "2026-12-14",
     "tilePublishedAt": "2026-05-21",
     "tilesPublishedAt": {
+      "USGS_13_n45w068": "2026-05-20",
       "USGS_13_n45w069": "2026-05-21"
     },
     "tilePublishedNote": "HTTP Last-Modified date of each tile in the USGS staged-products bucket, i.e. when the tile was last published. Not an acquisition date: the 1/3 arc-second product mosaics lidar and other source projects collected in different years.",
@@ -36,57 +39,57 @@
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 80.0,
-    "smoothing": "land-only normalized gaussian, sigma=1.6 cells (128 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (24 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 120.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (144 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (36 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
       "warped from EPSG:4269 to EPSG:26919 (GDAL warper)",
-      "resampled (average) from ~10 m to 80 m",
+      "resampled (average) from ~10 m to 120 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "6 hydro-flattened water surface(s) detected: 0.0 m (12.122 km²), 83.77 m (1.811 km²), 82.82 m (0.659 km²), 18.28 m (3.578 km²), 25.35 m (0.858 km²), 0.0 m (71.565 km²)",
-      "14 cells of isolated water specks (<6 cells) reclassified as land",
-      "30 cells of land specks (<3 cells) treated as water",
-      "land-only (normalized) gaussian smoothing, sigma=1.6 cells",
+      "6 hydro-flattened water surface(s) detected: 15.34 m (1.642 km²), 0.0 m (14.832 km²), 6.34 m (0.806 km²), 83.77 m (1.714 km²), 18.28 m (3.182 km²), 0.0 m (210.946 km²)",
+      "41 cells of isolated water specks (<6 cells) reclassified as land",
+      "44 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
     "waterBodies": [
       {
+        "kind": "lake / river surface",
+        "level": 15.34,
+        "cells": 114,
+        "areaKm2": 1.642
+      },
+      {
         "kind": "sea surface",
         "level": 0.0,
-        "cells": 1894,
-        "areaKm2": 12.122
+        "cells": 1030,
+        "areaKm2": 14.832
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 6.34,
+        "cells": 56,
+        "areaKm2": 0.806
       },
       {
         "kind": "lake / river surface",
         "level": 83.77,
-        "cells": 283,
-        "areaKm2": 1.811
-      },
-      {
-        "kind": "lake / river surface",
-        "level": 82.82,
-        "cells": 103,
-        "areaKm2": 0.659
+        "cells": 119,
+        "areaKm2": 1.714
       },
       {
         "kind": "lake / river surface",
         "level": 18.28,
-        "cells": 559,
-        "areaKm2": 3.578
-      },
-      {
-        "kind": "lake / river surface",
-        "level": 25.35,
-        "cells": 134,
-        "areaKm2": 0.858
+        "cells": 221,
+        "areaKm2": 3.182
       },
       {
         "kind": "sea surface",
         "level": 0.0,
-        "cells": 11182,
-        "areaKm2": 71.565
+        "cells": 14649,
+        "areaKm2": 210.946
       }
     ],
     "pipeline": "terrain/pipeline/build.py"
@@ -94,22 +97,22 @@
   "grid": {
     "cols": 370,
     "rows": 314,
-    "cellSizeMeters": 80.0,
-    "originX": 542215.0,
-    "originY": 4921169.0
+    "cellSizeMeters": 120.0,
+    "originX": 537014.0,
+    "originY": 4927108.0
   },
   "geo": {
-    "a": -68.4691411232,
-    "b": 0.0010033032,
-    "c": -8.7504e-06,
-    "d": 44.4426820498,
-    "e": -6.2812e-06,
-    "f": -0.0007201816,
-    "maxErrorDeg": 0.000358
+    "a": -68.5336250479,
+    "b": 0.0015048632,
+    "c": -1.36295e-05,
+    "d": 44.496548682,
+    "e": -9.784e-06,
+    "f": -0.0010802639,
+    "maxErrorDeg": 0.000806
   },
   "elevation": {
     "min": 0.0,
-    "max": 461.3,
+    "max": 461.7,
     "contourInterval": 20,
     "indexContourInterval": 100,
     "levelCount": 22,
@@ -133,11 +136,11 @@
     },
     "cycleSeconds": 180,
     "marker": {
-      "x": 242.5,
-      "y": 124.5
+      "x": 205.5,
+      "y": 132.5
     },
     "markerLabel": "Cadillac Mountain",
-    "markerElevation": 461.3,
+    "markerElevation": 461.7,
     "palette": null
   },
   "assets": {

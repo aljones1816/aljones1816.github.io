@@ -3,14 +3,14 @@
   "regionId": "texas-hill-country",
   "regionName": "Texas Hill Country",
   "timeZone": "America/Chicago",
-  "title": "Colorado River, Balcones Canyonlands",
+  "title": "Colorado River, Balcones Escarpment",
   "caption": "Colorado River, Texas Hill Country",
-  "description": "Contour study of the Colorado River winding through the Balcones Canyonlands west of Austin, Texas, at the edge of the Balcones Escarpment, where the river (here Lake Austin) is incised into limestone hills and side canyons. Drawn from USGS lidar-derived elevation data.",
+  "description": "Contour study of the Colorado River leaving the Texas Hill Country at Austin: the river, here Lake Austin, winds in incised meanders through the limestone hills of the Balcones Canyonlands, then crosses the Balcones Escarpment onto the flat coastal plain. Drawn from USGS lidar-derived elevation data.",
   "bounds": {
-    "west": -97.90994,
-    "south": 30.31106,
-    "east": -97.79951,
-    "north": 30.39034
+    "west": -97.98931,
+    "south": 30.19773,
+    "east": -97.61456,
+    "north": 30.46684
   },
   "projection": "EPSG:26914",
   "verticalDatum": "NAVD88",
@@ -36,15 +36,15 @@
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 28.0,
-    "smoothing": "land-only normalized gaussian, sigma=1.8 cells (50.4 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (8.4 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 95.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (114 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (28.5 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
       "warped from EPSG:4269 to EPSG:26914 (GDAL warper)",
-      "resampled (average) from ~10 m to 28 m",
+      "resampled (average) from ~10 m to 95 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "1 hydro-flattened water surface(s) detected: 149.99 m (2.013 km²)",
-      "land-only (normalized) gaussian smoothing, sigma=1.8 cells",
+      "3 hydro-flattened water surface(s) detected: 208.23 m (2.004 km²), 207.96 m (25.044 km²), 207.96 m (0.93 km²)",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
       "elevation.bin holds the resampled, unsmoothed land elevation"
@@ -52,9 +52,21 @@
     "waterBodies": [
       {
         "kind": "lake / river surface",
-        "level": 149.99,
-        "cells": 2568,
-        "areaKm2": 2.013
+        "level": 208.23,
+        "cells": 222,
+        "areaKm2": 2.004
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 207.96,
+        "cells": 2775,
+        "areaKm2": 25.044
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 207.96,
+        "cells": 103,
+        "areaKm2": 0.93
       }
     ],
     "pipeline": "terrain/pipeline/build.py"
@@ -62,25 +74,25 @@
   "grid": {
     "cols": 376,
     "rows": 310,
-    "cellSizeMeters": 28.0,
-    "originX": 604806.0,
-    "originY": 3362544.0
+    "cellSizeMeters": 95.0,
+    "originX": 597284.0,
+    "originY": 3370953.0
   },
   "geo": {
-    "a": -97.9090540818,
-    "b": 0.0002912843,
-    "c": -2.9424e-06,
-    "d": 30.3903442348,
-    "e": -2.5518e-06,
-    "f": -0.0002526249,
-    "maxErrorDeg": 2.19e-05
+    "a": -97.9863249563,
+    "b": 0.0009880837,
+    "c": -1.04335e-05,
+    "d": 30.4669155651,
+    "e": -9.0505e-06,
+    "f": -0.0008571049,
+    "maxErrorDeg": 0.000253
   },
   "elevation": {
-    "min": 146.9,
-    "max": 336.9,
+    "min": 119.0,
+    "max": 367.3,
     "contourInterval": 10,
     "indexContourInterval": 50,
-    "levelCount": 19,
+    "levelCount": 24,
     "maxExaggeration": 8
   },
   "water": {
@@ -101,11 +113,11 @@
     },
     "cycleSeconds": 180,
     "marker": {
-      "x": 211.5,
-      "y": 59.5
+      "x": 143.5,
+      "y": 83.5
     },
     "markerLabel": null,
-    "markerElevation": 327.9,
+    "markerElevation": 336.3,
     "palette": null
   },
   "assets": {
