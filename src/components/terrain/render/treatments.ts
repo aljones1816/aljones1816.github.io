@@ -162,12 +162,13 @@ const studies: Record<string, Override> = {
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
     shore: { width: 0.9, opacity: 0.6 },
   },
-  // Parallel glaciated fingers, partly drowned: the rhythm is the subject. 60 m of relief,
-  // so VE 3 and the 20 m and 40 m levels inked.
+  // The whole bay, Cape Elizabeth to Harpswell: the land-and-water pattern of parallel drowned
+  // ridges and island chains is the subject, read like a map. 125 m cells flatten the slopes,
+  // so VE 4; the 20 m and 50 m levels inked.
   "casco-bay-01": {
-    frame: { cx: 191, cy: 178, w: 300 },
-    light: { ve: 3, sigma: 1 },
-    dominant: [20, 40],
+    frame: { cx: 170, cy: 174, w: 320 },
+    light: { ve: 4, sigma: 1.4 },
+    dominant: [20, 50],
     shore: { opacity: 0.55 },
   },
 };

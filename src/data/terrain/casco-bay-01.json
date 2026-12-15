@@ -3,14 +3,14 @@
   "regionId": "coastal-maine",
   "regionName": "Coastal Maine",
   "timeZone": "America/New_York",
-  "title": "Casco Bay, Harpswell",
+  "title": "Casco Bay",
   "caption": "Casco Bay, Maine",
-  "description": "Contour study of the Harpswell peninsulas and islands of eastern Casco Bay, Maine: low, glacially streamlined ridges partly drowned by the sea, all running northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented bathymetry.",
+  "description": "Contour study of Casco Bay, Maine, from Cape Elizabeth and Portland to the Harpswell peninsulas: a drowned glacial landscape of parallel ridges and island chains, all running northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented bathymetry.",
   "bounds": {
-    "west": -70.0349,
-    "south": 43.74116,
-    "east": -69.90275,
-    "north": 43.82445
+    "west": -70.32815,
+    "south": 43.56121,
+    "east": -69.73818,
+    "north": 43.93333
   },
   "projection": "EPSG:26919",
   "verticalDatum": "NAVD88",
@@ -39,16 +39,16 @@
     "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
   },
   "processing": {
-    "cellSizeMeters": 28.0,
-    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (33.6 m)",
-    "simplification": "Douglas-Peucker, tolerance 0.4 grid units (11.2 m); rings < 6.0 cells² and fragments < 1.5 cells dropped",
+    "cellSizeMeters": 125.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.0 cells (125 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (37.5 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
     "transformations": [
       "warped from EPSG:4269 to EPSG:26919 (GDAL warper)",
-      "resampled (average) from ~10 m to 28 m",
+      "resampled (average) from ~10 m to 125 m",
       "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
-      "16 cells of isolated water specks (<6 cells) reclassified as land",
-      "39 cells of land specks (<3 cells) treated as water",
-      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
+      "143 cells of isolated water specks (<6 cells) reclassified as land",
+      "71 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.0 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
       "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
       "elevation.bin holds the resampled, unsmoothed land elevation"
@@ -59,26 +59,26 @@
   "grid": {
     "cols": 376,
     "rows": 326,
-    "cellSizeMeters": 28.0,
-    "originX": 416782.0,
-    "originY": 4852772.0
+    "cellSizeMeters": 125.0,
+    "originX": 393388.0,
+    "originY": 4864736.0
   },
   "geo": {
-    "a": -70.0348531076,
-    "b": 0.0003479233,
-    "c": 4.0709e-06,
-    "d": 43.82334977,
-    "e": 2.9494e-06,
-    "f": -0.0002520717,
-    "maxErrorDeg": 4.5e-05
+    "a": -70.3272571212,
+    "b": 0.0015522903,
+    "c": 1.93405e-05,
+    "d": 43.9282822449,
+    "e": 1.40207e-05,
+    "f": -0.0011253004,
+    "maxErrorDeg": 0.000896
   },
   "elevation": {
     "min": 0.0,
-    "max": 59.8,
-    "contourInterval": 2,
-    "indexContourInterval": 10,
+    "max": 150.1,
+    "contourInterval": 5,
+    "indexContourInterval": 25,
     "levelCount": 28,
-    "maxExaggeration": 16
+    "maxExaggeration": 8
   },
   "water": {
     "present": true,
@@ -98,11 +98,11 @@
     },
     "cycleSeconds": 180,
     "marker": {
-      "x": 135.5,
-      "y": 94.5
+      "x": 217.5,
+      "y": 116.5
     },
     "markerLabel": null,
-    "markerElevation": 43.4,
+    "markerElevation": 42.4,
     "palette": null
   },
   "assets": {
