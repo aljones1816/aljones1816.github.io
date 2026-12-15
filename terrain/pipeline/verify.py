@@ -10,6 +10,8 @@ For each study:
      grid -> lon/lat with the manifest `geo`, sample the ORIGINAL 3DEP tile at that lon/lat, and
      compare with elevation.bin (bilinear, as the component does). Tolerance accounts for the
      resampling from ~10 m to the study cell size on sloping ground: 2 m + cell * local slope.
+     A point outside it passes only if elevation.bin is within the same tolerance of the source
+     mean over the bilinear read's footprint (coarse cells are area averages: narrow peaks flatten).
   3. marker plausibility: the marker elevation (elevation.bin and source maximum within 150 m)
      must fall in the study's `expect` range from studies.yaml.
 Writes terrain/pipeline/verification.json.
@@ -58,7 +60,7 @@ def geo_apply(geo, x, y):
     return geo["a"] + geo["b"] * x + geo["c"] * y, geo["d"] + geo["e"] * x + geo["f"] * y
 
 
-def source_sample(lon, lat, radius_m=0.0):
+def source_sample(lon, lat, radius_m=0.0, how="max"):
     t = tiles_for_bounds(lon - 1e-9, lat - 1e-9, lon + 1e-9, lat + 1e-9)[0]
     with rasterio.open(tile_path(t)) as src:
         if radius_m <= 0:
@@ -69,7 +71,7 @@ def source_sample(lon, lat, radius_m=0.0):
         win = rasterio.windows.from_bounds(lon - dlon, lat - dlat, lon + dlon, lat + dlat, src.transform)
         a = src.read(1, window=win.round_offsets().round_lengths(), boundless=True, fill_value=src.nodata)
         a = a[a > -1000]
-        return float(a.max()) if a.size else None
+        return (float(a.max()) if how == "max" else float(a.mean())) if a.size else None
 
 
 def verify(man, study_cfg, rng):
@@ -107,11 +109,18 @@ def verify(man, study_cfg, rng):
         binv = bilinear(z, x, y)
         tol = 2.0 + g["cellSizeMeters"] * float(slope[min(int(y), g["rows"] - 1), min(int(x), g["cols"] - 1)])
         ok = src is not None and abs(binv - src) <= tol
+        # Coarse cells are area averages of the source (dem.warp "average"): a narrow peak or
+        # gully is flattened by design, so also accept the source mean over the footprint of the
+        # bilinear read (the four surrounding cells: one cell out in each direction).
+        mean = source_sample(lo, la, radius_m=g["cellSizeMeters"], how="mean") if not ok else None
+        if mean is not None and abs(binv - mean) <= tol:
+            ok = True
         all_ok &= ok
         out["checks"].append({"point": name, "x": round(x, 2), "y": round(y, 2), "lon": round(lo, 6),
                               "lat": round(la, 6), "source": None if src is None else round(src, 2),
                               "bin": round(binv, 2), "diff": None if src is None else round(binv - src, 2),
-                              "tol": round(tol, 1), "pass": bool(ok)})
+                              "tol": round(tol, 1),
+                              **({} if mean is None else {"sourceCellMean": round(mean, 2)}), "pass": bool(ok)})
     out["roundTripPass"] = bool(all_ok)
 
     # 3. marker plausibility

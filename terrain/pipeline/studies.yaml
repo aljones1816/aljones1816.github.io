@@ -110,24 +110,24 @@ studies:
 
   - id: casco-bay-01
     region: coastal-maine
-    title: Casco Bay, Harpswell
+    title: Casco Bay
     caption: Casco Bay, Maine
     description: >-
-      Contour study of the Harpswell peninsulas and islands of eastern Casco Bay, Maine: low,
-      glacially streamlined ridges partly drowned by the sea, all running northeast–southwest.
-      Drawn from USGS lidar-derived elevation data; open water is left blank, with no invented
-      bathymetry.
-    center: [-69.975, 43.78]
-    cell: 28
-    interval: 2
-    sigma: 1.2
-    simplify: 0.4
-    min_ring_area: 6
+      Contour study of Casco Bay, Maine, from Cape Elizabeth and Portland to the Harpswell
+      peninsulas: a drowned glacial landscape of parallel ridges and island chains, all running
+      northeast–southwest. Drawn from USGS lidar-derived elevation data; open water is left blank,
+      with no invented bathymetry.
+    center: [-70.06, 43.735]
+    cell: 125
+    interval: 5
+    sigma: 1.0
+    simplify: 0.3
+    min_ring_area: 3
     drift: [36, -22]
-    # highest ground on the western finger (Harpswell Neck), kept clear of the plate edges
-    marker: {lonlat: [-69.987, 43.7999], snap: max, radius_m: 400}
-    expect: [35, 55]
+    # highest ground on Harpswell Neck, the western finger of the Harpswell peninsulas
+    marker: {lonlat: [-69.987, 43.7999], snap: max, radius_m: 800}
+    expect: [20, 60]
     notes: >-
-      candidate me-a (was me-i, the scattered outer islands, until the fix round: land and water
-      read alike and the dots were busy). Parallel glaciated fingers give one coherent gesture;
-      2 m interval (index 10 m), light smoothing so contours stay close to the readout.
+      Bay-wide (2026-12-15), was a 28 m study of the Harpswell fingers alone (candidate me-a). The
+      subject is now the whole bay's land-and-water pattern: an abstract but recognisable map.
+      125 m cells; 5 m interval (index 25 m).
