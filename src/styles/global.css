@@ -6,6 +6,39 @@
 
 /* ---------- Tokens ---------------------------------------------------------- */
 
+/* Metric-matched fallbacks for Newsreader, so text keeps its line breaks when the web font
+   swaps in (otherwise the home intro wraps to an extra line in the fallback and everything
+   below it shifts). size-adjust = Newsreader's average glyph width / the local font's
+   (capsize xWidthAvg: Newsreader 857/2000, Georgia 913/2048, Times New Roman and its metric
+   clone Liberation Serif 832/2048, Noto Serif 481/1000); ascent/descent = Newsreader's
+   1470/530 per 2000, divided by size-adjust. A face whose local() font is absent is skipped,
+   so each platform lands on the first one it has (Apple and Windows: Georgia; Linux: Times;
+   Android: Noto Serif). */
+@font-face {
+  font-family: "Newsreader Fallback Georgia";
+  src: local("Georgia");
+  size-adjust: 96.12%;
+  ascent-override: 76.47%;
+  descent-override: 27.57%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Newsreader Fallback Times";
+  src: local("Times New Roman"), local("TimesNewRomanPSMT"), local("Liberation Serif");
+  size-adjust: 105.48%;
+  ascent-override: 69.68%;
+  descent-override: 25.12%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Newsreader Fallback Noto";
+  src: local("Noto Serif"), local("NotoSerif");
+  size-adjust: 89.08%;
+  ascent-override: 82.51%;
+  descent-override: 29.75%;
+  line-gap-override: 0%;
+}
+
 :root {
   /* Palette (SPEC §3.1). Two tones adjusted for WCAG AA, see colophon:
      --color-muted   #65786D → #56685D  (4.09:1 → 5.16:1 on paper)
@@ -24,7 +57,8 @@
   --color-on-ink-muted: #a9b8ac; /* secondary text on ink, 5.55:1 */
 
   /* Type families */
-  --font-serif: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-serif: "Newsreader Variable", "Newsreader Fallback Georgia", "Newsreader Fallback Times",
+    "Newsreader Fallback Noto", Georgia, serif;
   --font-sans: "Bricolage Grotesque Variable", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 

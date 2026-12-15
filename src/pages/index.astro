@@ -229,7 +229,10 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .hero__intro {
-    max-width: 30ch;
+    /* 30ch of Newsreader (its "0" advances 0.5665em), written in em so the measure does not
+       change when the fallback font swaps out; `ch` would follow the fallback's "0" and wrap
+       the intro onto an extra line until the web font arrives. */
+    max-width: 16.99em;
     font-family: var(--font-serif);
     font-size: var(--step-lede);
     line-height: 1.42;
