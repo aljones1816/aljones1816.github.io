@@ -25,7 +25,8 @@ const cache = new Map<string, Promise<Elevation>>();
 async function gridBytes(url: string, size: number): Promise<ArrayBuffer> {
   if (typeof DecompressionStream === "function") {
     try {
-      const r = await fetch(url + ".gz");
+      const q = url.indexOf("?");
+      const r = await fetch(q < 0 ? url + ".gz" : url.slice(0, q) + ".gz" + url.slice(q)); // keep ?v=
       if (r.ok) {
         let buf = await r.arrayBuffer();
         const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
