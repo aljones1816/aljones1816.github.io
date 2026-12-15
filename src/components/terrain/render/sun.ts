@@ -194,3 +194,59 @@ export function skyPhrase(sky: Sky, time: string): string {
     return `Night, lit by the moon, ${Math.round(moon.fraction * 100)}% illuminated, ${deg(moon.altitude)} above the horizon in the ${toward(moon.azimuth)}, at ${at}.`;
   return `Night, with the moon below the horizon, at ${at}.`;
 }
+
+// ── The day's sky, for the sun slider ─────────────────────────────────────
+
+export interface DayWindow {
+  /** Civil dawn and dusk (sun at NIGHT_ALT), ms since epoch: the span the slider covers. */
+  dawn: number;
+  dusk: number;
+  /** Solar noon (highest sun) and the sun's altitude then. */
+  noon: number;
+  peak: number;
+}
+
+const MIN = 60_000;
+
+/** The solar day nearest `at` over (lat, lon): the solar noon within twelve hours of it, and the
+ * civil dawn and dusk either side. In the evening that is the day just ending, after solar
+ * midnight the coming one. Null where the sun never reaches NIGHT_ALT (or never sets below it)
+ * that day: not the case anywhere the studies are, but the slider must not assume it. */
+export function dayWindow(at: Date, lat: number, lon: number): DayWindow | null {
+  const alt = (t: number) => sunPosition(new Date(t), lat, lon).altitude;
+  const t0 = at.getTime();
+  // Highest sun within ±12 h, by 10-minute steps, then refined to the minute.
+  let noon = t0;
+  let peak = -90;
+  for (let t = t0 - 720 * MIN; t <= t0 + 720 * MIN; t += 10 * MIN) {
+    const a = alt(t);
+    if (a > peak) [noon, peak] = [t, a];
+  }
+  for (let t = noon - 10 * MIN; t <= noon + 10 * MIN; t += MIN) {
+    const a = alt(t);
+    if (a > peak) [noon, peak] = [t, a];
+  }
+  if (peak <= NIGHT_ALT) return null;
+  /** The NIGHT_ALT crossing walking from noon in direction `dir`, to the second. */
+  const crossing = (dir: 1 | -1): number | null => {
+    let a = noon;
+    for (let k = 1; k <= 72; k++) {
+      const b = noon + dir * k * 10 * MIN;
+      if (alt(b) <= NIGHT_ALT) {
+        let [hi, lo] = [a, b]; // hi above NIGHT_ALT, lo below
+        for (let i = 0; i < 20; i++) {
+          const m = (hi + lo) / 2;
+          if (alt(m) > NIGHT_ALT) hi = m;
+          else lo = m;
+        }
+        return Math.round((hi + lo) / 2);
+      }
+      a = b;
+    }
+    return null;
+  };
+  const dawn = crossing(-1);
+  const dusk = crossing(1);
+  if (dawn === null || dusk === null) return null;
+  return { dawn, dusk, noon, peak };
+}

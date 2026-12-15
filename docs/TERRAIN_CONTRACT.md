@@ -100,6 +100,29 @@ builds it only when the worker is unavailable). The worker formats the caption's
 (the first time-zone format costs ~45 ms on a throttled phone). It keeps derived surfaces for
 the two most recent studies.
 
+**Sun slider** (`client/slider.ts`, lazy, loaded once the live plate is up; not under Save-Data or
+the `aquatint` preset). The sky line under the plate carries a small almanac plot of the solar day
+nearest now (`sun.ts dayWindow`: the solar noon within ±12 h, civil dawn to civil dusk at −6°):
+the horizon as a hairline with whole-hour ticks, the sun's altitude as a curve scaled to the day's
+peak, dashed below the horizon, and the sun riding it (an open ring below the horizon). It is an
+ARIA slider (`role="slider"`, value in minutes since dawn, value text in words): drag, or arrows
+±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
+the time back to now (520–1280 ms, longer for longer distances) while the keyframes dissolve into
+the live plate over the second half; under reduced motion it jumps, with no fades.
+Lighting takes too long to follow a pointer, so the day is pre-rendered: while the page is visible,
+the figure on screen and the browser idle, the worker draws the plate every ~15 min of the window
+(the step divides it evenly) with the resting plate's treatment, ramp and inks, but lean (no
+survey grid or hairlines; the slider is off in Explore) and at two pixels per cell instead of three:
+one request per keyframe (~50 ms each on a desktop Mac, ~2.3 s for a 44-frame December day),
+nearest now first. The slider enables as soon as two keyframes bracket now and widens as the rest
+arrive (the inked part of the curve). Keyframe markup is kept as strings (~100 KB each, ~4.5 MB for
+a day); at most six are parsed into SVG at once. While in use, the two keyframes either side of
+the slider's time are stacked over the live plate (`.terrain__scrub`, each on its own compositor
+layer), the upper at the fraction between them: an exact linear dissolve, contours included. The
+ambient drift and the two-minute light clock are held (`lightState.scrub`); letting go hands the
+caption back and runs the clock once. Switching study drops the keyframes and starts again for the
+new one; a day that has rolled over is redrawn the next time the slider is used.
+
 Delivery: `elevation.bin` is octet-stream, which Cloudflare's static assets do not compress, so
 the build writes `dist/terrain/<id>/elevation.bin.gz` (never committed). `client/elevation.ts`
 reads it through `DecompressionStream` (any failure, or a wrong length, falls back to the raw

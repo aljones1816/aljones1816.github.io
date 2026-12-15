@@ -18,4 +18,6 @@ export interface Layer {
   /** The sky the live plate is lit for, and the stop for its two-minute light clock. */
   sky?: Sky;
   stopClock?: () => void;
+  /** Run the light clock now (set while it runs): the sun slider calls it when it lets go. */
+  tick?: () => void;
 }

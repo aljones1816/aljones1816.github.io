@@ -56,6 +56,8 @@ let captionSeq = 0;
  * data, ~45 ms that should stay off the main thread); here only without a worker. A later call
  * always wins. */
 export function showSky(fig: HTMLElement, s: StudyData, sky: Sky = skyFor(s)) {
+  // The sun slider owns the line while it is in use; it calls this again when it lets go.
+  if (lightState.scrub) return;
   const el = fig.querySelector<HTMLElement>('[data-t="sky"]');
   if (!el) return;
   const mine = ++captionSeq;
@@ -191,6 +193,36 @@ async function rasterFor(
   return { href: encodeHere(px.rgba, px.w, px.h), tone, ms: performance.now() - t0 };
 }
 
+/** One keyframe for the sun slider (./slider.ts): the plate for this sky, drawn by the worker
+ * exactly as the resting plate is (same treatment, ramp and inks) but lean (no Explore-only
+ * layers) and at `scale` pixels per cell. Null without a worker that can finish the markup: the
+ * slider then stays off rather than loading the main thread. */
+export async function keyframe(s: StudyData, sky: Sky, scale: number): Promise<{ markup: string; ms: number } | null> {
+  const preset = lightState.preset;
+  if (!isRaster(preset) || saveData()) return null;
+  const t = treatmentFor(s.id, preset);
+  const job: RasterJob = { sky, style: preset, ve: t.light.ve, sigma: t.light.sigma * STYLES[preset].sigma, scale };
+  try {
+    const svg = { contours: new URL(s.assets.contours, location.href).href, study: renderStudy(s), lean: true };
+    const r = await ask(s, { jobs: [], raster: job, svg });
+    return r.svg ? { markup: r.svg, ms: r.ms ?? 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Parse plate markup into an SVG element for the stage (as build() does for the live plate). */
+export function parsePlate(markup: string, cls: string): SVGSVGElement {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = markup;
+  const svg = tpl.content.firstElementChild as SVGSVGElement;
+  svg.setAttribute("class", cls);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  return svg;
+}
+
 /** The renderer's view of a study (structured-cloneable, for the worker). */
 function renderStudy(s: StudyData): RenderStudy {
   const { id, cols, rows, interval, indexInterval, view, rot, originX, originY, cell, gridSpacing } = s;
@@ -238,14 +270,7 @@ async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
 
 function build(c: Contours | null, s: StudyData, lit: Lit): SVGSVGElement {
   const markup = lit.markup ?? renderSvg(c!, s, treatmentFor(s.id, lightState.preset), { grid: true, secondaries: true, ...lit.opts });
-  const tpl = document.createElement("template");
-  tpl.innerHTML = markup;
-  const svg = tpl.content.firstElementChild as SVGSVGElement;
-  svg.setAttribute("class", "terrain__live");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  return svg;
+  return parsePlate(markup, "terrain__live");
 }
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -330,7 +355,8 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
   if (lightState.fixed || saveData()) return () => {};
   let busy = false;
   const tick = async () => {
-    if (busy || document.hidden || !layer.live || !layer.el.isConnected) return;
+    // Held while the sun slider is in use: it hands the plate back to the clock when done.
+    if (busy || lightState.scrub || document.hidden || !layer.live || !layer.el.isConnected) return;
     const s = layer.study;
     const sky = skyFor(s);
     showSky(fig, s, sky);
@@ -359,7 +385,9 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
   const id = setInterval(tick, UPDATE_MS);
   const onVis = () => !document.hidden && tick();
   document.addEventListener("visibilitychange", onVis);
+  layer.tick = tick;
   return () => {
+    layer.tick = undefined;
     clearInterval(id);
     document.removeEventListener("visibilitychange", onVis);
   };

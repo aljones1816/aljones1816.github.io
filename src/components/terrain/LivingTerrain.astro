@@ -15,6 +15,8 @@
  *   4. client/live.ts       (lazy, at once)     — the plate lit by the real sun or moon (from
  *                                                elevation.bin, in client/sun-worker.ts), the
  *                                                sky caption, two-minute light clock, drift.
+ *      client/slider.ts     (lazy, after 4)     — the sun slider: the sky line as a plot of the
+ *                                                day's sun; drag it to relight the plate.
  *   5. client/explore.ts    (lazy, on Explore)  — survey point, pan/zoom, elevation.bin.
  *   6. client/relief*.ts    (lazy, on Relief)   — layered relief (WebGL, Canvas 2D fallback).
  */
@@ -102,7 +104,9 @@ const prepaint = `(function (pick) {
         <svg viewBox="0 0 10 10" aria-hidden="true"><path class="pause" d="M3 2V8M7 2V8" /><path class="play" d="M3 1.8L8.2 5L3 8.2Z" /></svg>
       </button>
     </span>
-    <span class="terrain__sky" data-t="sky" data-js aria-hidden="true"></span>
+    <span class="terrain__sky" data-t="sky-row" data-js>
+      <span class="terrain__sky-text" data-t="sky" aria-hidden="true"></span>
+    </span>
     <span class="visually-hidden" id="terrain-sky" data-t="sky-desc"></span>
     <script is:inline set:html={prepaint} />
   </figcaption>
@@ -425,20 +429,201 @@ const prepaint = `(function (pick) {
   }
 
   /* The sky line: where the sun (or moon) that lights the plate stands, and the local time.
-     Its line is reserved from the start so filling it in never moves the page. */
+     Its line is reserved from the start so filling it in never moves the page. Once the day's
+     light is ready it carries the sun slider (client/slider.ts) beside the readout: a small
+     almanac plot of today's sun, horizon as a hairline, twilight dashed below it. */
   .terrain__sky {
     grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
     min-height: 1.4em;
     font-size: var(--step-mono-sm);
     letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;
     color: var(--color-muted);
+  }
+
+  .terrain__sky-text {
+    /* As wide as the longest sun reading ("SUN 000° · −00° — 00:00 LOCAL"), so dragging never
+       nudges the plot beside it. */
+    min-width: calc(29 * (1ch + 0.08em));
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity var(--dur-large) var(--ease), color var(--dur-state) var(--ease);
+  }
+
+  .terrain__sky-text:global(.is-set) {
+    opacity: 1;
+  }
+
+  .terrain:global(.terrain--scrubbing) .terrain__sky-text {
+    color: var(--color-ink);
+  }
+
+  /* The slider: a 32px-tall hit area around an 20px plot, taken back with negative margins so
+     the caption keeps its rhythm. */
+  .terrain :global(.terrain__dial) {
+    position: relative;
+    display: block;
+    min-width: 0;
+    height: 32px;
+    margin-block: -8px;
+    padding-inline: 5px;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
     opacity: 0;
     transition: opacity var(--dur-large) var(--ease);
   }
 
-  .terrain__sky:global(.is-set) {
+  .terrain :global(.terrain__dial.is-on) {
     opacity: 1;
+  }
+
+  .terrain :global(.terrain__dial[hidden]) {
+    display: none;
+  }
+
+  .terrain :global(.terrain__dial.is-ready) {
+    cursor: grab;
+  }
+
+  .terrain :global(.terrain__dial.is-active) {
+    cursor: grabbing;
+  }
+
+  .terrain :global(.terrain__dial:focus-visible) {
+    outline-offset: 0;
+  }
+
+  .terrain :global(.terrain__dial-track) {
+    position: absolute;
+    inset: 6px 5px;
+  }
+
+  .terrain :global(.terrain__dial-plot) {
+    display: block;
+    width: 100%;
+    height: 20px;
+    overflow: visible;
+  }
+
+  .terrain :global(.terrain__dial-plot path) {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1px;
+  }
+
+  .terrain :global(.terrain__dial-plot .hz),
+  .terrain :global(.terrain__dial-plot .tk) {
+    stroke: var(--color-rule);
+  }
+
+  /* The day as a whole in survey rule; the hours already lit for dragging in muted ink. */
+  .terrain :global(.terrain__dial-plot .day),
+  .terrain :global(.terrain__dial-plot .twi) {
+    stroke: var(--color-rule);
+  }
+
+  .terrain :global(.terrain__dial-plot .twi) {
+    stroke-dasharray: 2 2.5;
+  }
+
+  .terrain :global(.terrain__dial-plot .ready path) {
+    stroke: var(--color-muted);
+  }
+
+  /* Where the light will return to: shown while the sun is away from it. */
+  .terrain :global(.terrain__dial-plot .now) {
+    stroke: var(--color-ink);
+    opacity: 0;
+    transition: opacity var(--dur-state) var(--ease);
+  }
+
+  .terrain:global(.terrain--scrubbing) :global(.terrain__dial-plot .now) {
+    opacity: 1;
+  }
+
+  .terrain :global(.terrain__dial-sun) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 7px;
+    height: 7px;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: var(--color-oxide);
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  /* Below the horizon (civil twilight): an open ring. */
+  .terrain :global(.terrain__dial-sun.is-down) {
+    background: var(--color-terrain);
+    border: 1px solid var(--color-oxide);
+  }
+
+  /* Held: the survey marker's ring around it. */
+  .terrain :global(.terrain__dial-sun)::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border: 1px solid var(--color-oxide);
+    border-radius: 50%;
+    opacity: 0;
+    scale: 0.6;
+    transition: opacity var(--dur-state) var(--ease), scale var(--dur-state) var(--ease);
+  }
+
+  .terrain :global(.terrain__dial.is-active .terrain__dial-sun)::after,
+  .terrain :global(.terrain__dial.is-ready:hover .terrain__dial-sun)::after {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .terrain :global(.terrain__dial:not(.is-ready) .terrain__dial-sun) {
+    opacity: 0.55;
+  }
+
+  .terrain--exploring :global(.terrain__dial) {
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  /* Keyframes over the live plate while the slider is in use (client/slider.ts). */
+  .terrain__stage :global(.terrain__scrub) {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    will-change: opacity;
+  }
+
+  /* Each keyframe on its own compositor layer: the dissolve changes opacity only, never paint. */
+  .terrain__stage :global(.terrain__kf) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    will-change: opacity;
+  }
+
+  /* Narrow figures: the plot takes its own line under the readout. */
+  @container terrain (max-width: 26rem) {
+    .terrain__sky {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--space-2);
+    }
+
+    .terrain__sky-text {
+      min-width: 0;
+    }
+
+    .terrain :global(.terrain__dial) {
+      margin-block: -6px -8px;
+    }
   }
 
   /* Its words for assistive technology: sentence case, not the caption's capitals. */
