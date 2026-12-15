@@ -6,7 +6,7 @@ name: Deploy public site (Cloudflare)
 # Push-only: never runs on pull requests, so fork code never sees the Cloudflare token.
 on:
   push:
-    branches: [master, claude/vigilant-lamport-f820gz]
+    branches: [master]
   workflow_dispatch:
 
 concurrency:
