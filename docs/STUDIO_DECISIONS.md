@@ -101,3 +101,17 @@ It was verified that the token has no DNS or route access on other zones.
 **Not created:** Worker-level Access. `workers_dev` and preview URLs are disabled, so the hostname app is the only way in.
 
 **Logged-out checks run from outside:** the shell and all API paths return a 302 to the Access login, including with a forged JWT, a forged cookie, spoofed identity headers, POST, and the `//api` and `%61pi` path variants. The team JWKS serves 2 keys.
+
+## 14. Launch (2026-12-15)
+
+- `master` (the default branch) was fast-forwarded to the new site and studio. The studio publishes to `master` (`GITHUB_BRANCH`), and `site-deploy.yml` and `studio-deploy.yml` deploy from `master`.
+- **DNS cutover.** The four GitHub Pages A records and the `www` CNAME were removed. `alanjones.dev` and `www.alanjones.dev` are now Workers Custom Domains on `alanjones-site`; www redirects to the apex. The site served from Cloudflare about 10 s later, with a valid certificate and the CSP headers.
+- **Rollback.** Remove the two custom domains, then re-add the A records 185.199.108–111.153 and `www` CNAME `aljones1816.github.io` (DNS only). GitHub Pages is still enabled for this purpose.
+- **Studio import.** The 14 published documents were imported into remote D1 next to Alan's existing draft. A safety export was taken first.
+- **Cloudflare Web Analytics.** Cloudflare auto-injects its beacon for browsers on alanjones.dev. The site CSP blocks it, so no data is collected; Alan is to disable it in the dashboard.
+- **Follow-ups after a stable day:**
+  - Set `workers_dev: false` on `alanjones-site`.
+  - Disable GitHub Pages and remove the Pages job from `deploy.yml`.
+  - Set up the backup workflow (`studio/docs/BACKUP.md`).
+  - Make `pages/home.md` publishable from the studio.
+  - Test on real iOS and Android devices.

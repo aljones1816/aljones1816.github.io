@@ -26,11 +26,14 @@ if (!out) {
 }
 const wrangler = path.join(ROOT, "../node_modules/wrangler/bin/wrangler.js");
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
+// Local D1 state is keyed by database_id, so the temp config must use the same id seed.ts writes to.
+const dbId = /"database_id"\s*:\s*"([0-9a-f-]{36})"/.exec(fs.readFileSync(path.join(ROOT, "wrangler.jsonc"), "utf8"))?.[1];
+if (!dbId) throw new Error("no database_id in wrangler.jsonc");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "studio-seed-sql-"));
 try {
   // A minimal config in the temp dir, so `d1 export --local` reads the temp state (it has no --persist-to).
   fs.cpSync(path.join(ROOT, "migrations"), path.join(tmp, "migrations"), { recursive: true });
-  fs.writeFileSync(path.join(tmp, "wrangler.jsonc"), JSON.stringify({ name: "alanjones-studio-seed", compatibility_date: "2026-12-01", d1_databases: [{ binding: "DB", database_name: "alanjones-studio", database_id: "00000000-0000-0000-0000-000000000000", migrations_dir: "migrations" }] }));
+  fs.writeFileSync(path.join(tmp, "wrangler.jsonc"), JSON.stringify({ name: "alanjones-studio-seed", compatibility_date: "2026-12-01", d1_databases: [{ binding: "DB", database_name: "alanjones-studio", database_id: dbId, migrations_dir: "migrations" }] }));
   execFileSync(process.execPath, [path.join(ROOT, "scripts/seed.ts"), "--persist", path.join(tmp, ".wrangler/state")], { cwd: ROOT, env, stdio: "inherit" });
   execFileSync(process.execPath, [wrangler, "d1", "export", "alanjones-studio", "--local", "--no-schema", "--output=seed.sql"], { cwd: tmp, env, stdio: ["ignore", "ignore", "inherit"] });
   const lines = fs.readFileSync(path.join(tmp, "seed.sql"), "utf8").split("\n");
