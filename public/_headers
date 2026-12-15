@@ -24,8 +24,9 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # Terrain data and first-paint artwork keep their names across deploys (the pipeline and the
-# render layer rewrite them in place). An hour fresh, then served from cache while revalidating
-# by ETag for up to a day, so a returning visitor never waits on them and a new deploy shows
-# within the hour. The page's HTML still revalidates every time (default above).
+# render layer rewrite them in place), but the page requests them with a content version
+# (`?v=`, src/components/terrain/studies.ts), so a changed file is a new URL and shows at once.
+# An hour fresh, then served from cache while revalidating by ETag for up to a day. The page's
+# HTML still revalidates every time (default above).
 /terrain/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

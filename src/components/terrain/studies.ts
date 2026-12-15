@@ -6,6 +6,9 @@
  * treatment (a window into the real grid), everything geographic from the manifest. Nothing
  * here ships to the browser except the returned data.
  */
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import indexJson from "../../data/terrain/index.json";
 import type { StudyData } from "./client/types";
 import { markerPercent } from "./client/geom";
@@ -68,6 +71,19 @@ export const dailyIndex: (n: number, date: Date) => number = new Function(
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
+/** A public terrain asset's URL with a content version (`?v=` + the start of its SHA-256).
+ * The files keep their names across deploys and are cached (public/_headers), so a changed file
+ * must get a new URL, or a returning visitor could pair a new manifest with old data. Runs at
+ * build time, after the terrain-render integration has rewritten static.svg. */
+function versioned(url: string): string {
+  try {
+    const buf = fs.readFileSync(path.join(process.cwd(), "public", url));
+    return `${url}?v=${createHash("sha256").update(buf).digest("hex").slice(0, 10)}`;
+  } catch {
+    return url;
+  }
+}
+
 export function loadStudies(): StudyData[] {
   const ids = indexJson.studies;
   return ids.map((id, i) => {
@@ -87,7 +103,7 @@ export function loadStudies(): StudyData[] {
       label: `Figure ${pad2(n)}, terrain study: ${m.description} Real elevation data from the USGS 3D Elevation Program, printed in light and shadow.`,
       title: m.title,
       spot: elev === null ? "" : `${Math.round(elev)} m`,
-      assets: { art: m.assets.staticArtwork, contours: m.assets.contours, elevation: m.assets.elevationGrid },
+      assets: { art: versioned(m.assets.staticArtwork), contours: versioned(m.assets.contours), elevation: versioned(m.assets.elevationGrid) },
       cols: m.grid.cols,
       rows: m.grid.rows,
       cell: m.grid.cellSizeMeters,
