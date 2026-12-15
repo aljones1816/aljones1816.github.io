@@ -130,7 +130,8 @@ How the JS is layered (each step is optional; without JS the build-day study's s
 - `client/main.ts` (the only bundled module that loads up front, ~3 KB gzipped) wires the study
   stepper, pause button and ambient scheduling (paused off-screen, in hidden tabs and for
   `prefers-reduced-motion`);
-- `client/live.ts` loads when idle: draws the study live from `contours.json` and runs the slow
+- `client/live.ts` loads at once: lights the study for the real sky (the pre-paint script holds the
+  static placeholder back, up to 3 s, so the first plate seen is the lit one) and runs the slow
   drift (one out-and-back cycle per manifest `cycleSeconds`);
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
 - `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback. Its interface:

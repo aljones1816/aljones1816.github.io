@@ -5,7 +5,8 @@
  *
  * The build cannot know when the page will be seen, so the static plate is lit from directly
  * overhead (tone by steepness alone, no shadows): a deliberate, time-neutral first paint that
- * the browser crossfades to the real sun or moon once it has lit elevation.bin.
+ * the browser holds back (with JS) until it has lit elevation.bin for the real sun or moon, and
+ * shows only if that fails or is slow.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -20,7 +21,7 @@ import { isRaster, treatmentFor } from "./treatments.ts";
 
 /** First-paint image: pixels per grid cell and WebP quality. The plate is smooth tone, which
  * WebP holds well at a modest quality; the live plate replaces it within a second or two. */
-const STATIC_SCALE = 1.5;
+const STATIC_SCALE = 2;
 const STATIC_QUALITY = 64;
 
 type Sharp = (input: Buffer, o: { raw: { width: number; height: number; channels: 4 } }) => {

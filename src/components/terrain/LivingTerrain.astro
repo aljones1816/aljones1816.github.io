@@ -12,7 +12,7 @@
  *   1. HTML + CSS + static.svg (render layer)   — first paint, works with JS disabled.
  *   2. Inline pre-paint script                 — picks today's study (or the visitor's choice).
  *   3. client/main.ts (bundled module)         — study selector, pause, ambient scheduling.
- *   4. client/live.ts       (lazy, idle)        — the plate lit by the real sun or moon (from
+ *   4. client/live.ts       (lazy, at once)     — the plate lit by the real sun or moon (from
  *                                                elevation.bin, in client/sun-worker.ts), the
  *                                                sky caption, two-minute light clock, drift.
  *   5. client/explore.ts    (lazy, on Explore)  — survey point, pan/zoom, elevation.bin.
@@ -59,6 +59,10 @@ const prepaint = `(function (pick) {
   img.onerror = function () { img.remove(); };
   img.src = s.assets.art;
   st.insertBefore(img, st.firstChild);
+  // Hold the time-neutral placeholder back so the first plate seen is lit by the real sky
+  // (client/live.ts reveals it); show the placeholder anyway if lighting never arrives.
+  var ly = q("layer"); ly.classList.add("terrain__layer--waiting");
+  setTimeout(function () { ly.classList.remove("terrain__layer--waiting"); }, 3000);
 })(${DAILY_PICK_SOURCE});`;
 ---
 <figure class:list={["terrain", className]} data-terrain data-index={buildIndex} aria-labelledby="terrain-fig terrain-loc" aria-describedby="terrain-sky">
@@ -161,6 +165,11 @@ const prepaint = `(function (pick) {
 
   .terrain__stage :global(.terrain__live) {
     overflow: visible;
+  }
+
+  /* Until the plate lit by the real sky is ready, the paper colour shows, not the placeholder. */
+  .terrain__layer:global(.terrain__layer--waiting) :global(.terrain__static) {
+    opacity: 0;
   }
 
   /* Survey marker. At rest only a small oxide point (or nothing, where the frame leaves the

@@ -4,8 +4,9 @@
  * Owns the study selector, crossfades, the pause control and the scheduling of the ambient
  * drift. Everything heavier is imported on demand:
  *   ./live     contours.json + elevation.bin → the plate lit by the real sun or moon (worker),
- *              its two-minute light clock, the sky caption, and the drift (after load, when
- *              idle; no drift for reduced motion, no elevation download for Save-Data)
+ *              its two-minute light clock, the sky caption, and the drift (at once, so the
+ *              first plate seen is already lit; no drift for reduced motion, no elevation
+ *              download for Save-Data)
  *   ./explore  survey point, pan/zoom, elevation   (on Explore)
  *   ./relief   layered relief                      (on Relief, from inside ./explore)
  */
@@ -15,6 +16,10 @@ import type { Explorer } from "./explore";
 
 const KEY_STUDY = "terrain-study";
 const KEY_PAUSED = "terrain-paused";
+/** The layer's placeholder is held back until its lit plate is ready (./live.ts WAITING). */
+const WAITING = "terrain__layer--waiting";
+/** How long a new study waits for its lit plate before showing the placeholder instead. */
+const LIGHT_WAIT_MS = 2500;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 const fig = document.querySelector<HTMLElement>("[data-terrain]");
@@ -65,7 +70,11 @@ function init(fig: HTMLElement) {
     l.livePromise ??= live()
       .then((m) => m.attachLive(l))
       .then(() => true)
-      .catch(() => false); // contours.json failed: the static artwork simply stays
+      .catch(() => false) // contours.json failed: the static artwork simply stays
+      .then((ok) => {
+        l.el.classList.remove(WAITING);
+        return ok;
+      });
     return l.livePromise;
   }
 
@@ -104,13 +113,6 @@ function init(fig: HTMLElement) {
     else if (!run && a.playState === "running") a.pause();
   }
 
-  function scheduleAmbient() {
-    const go = () => startLight(layer);
-    const idle = (cb: () => void) =>
-      "requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1200);
-    if (document.readyState === "complete") idle(go);
-    else addEventListener("load", () => idle(go), { once: true });
-  }
 
   new IntersectionObserver((entries) => {
     onScreen = entries[entries.length - 1].isIntersecting;
@@ -189,8 +191,14 @@ function init(fig: HTMLElement) {
 
     const next = createLayer(s);
     next.el.style.opacity = "0";
+    next.el.classList.add(WAITING);
     art.append(next.el);
-    await whenLoaded(next.img!);
+    // Fade in the lit plate; the placeholder only if lighting is slow or fails.
+    const lit = await Promise.race([ensureLive(next), new Promise<false>((r) => setTimeout(() => r(false), LIGHT_WAIT_MS))]);
+    if (!lit) {
+      next.el.classList.remove(WAITING);
+      await whenLoaded(next.img!);
+    }
     if (explorer?.active) await ensureLive(next);
     if (token !== switchToken) {
       next.el.remove();
@@ -266,7 +274,8 @@ function init(fig: HTMLElement) {
   // Warm the exploration code when someone shows intent.
   exploreBtn.addEventListener("pointerenter", () => import("./explore"), { once: true });
 
-  scheduleAmbient();
+  // Light the plate now rather than when idle: the placeholder is held back until it is ready.
+  startLight(layer);
 }
 
 function sessionStorage_get(k: string): string | null {
