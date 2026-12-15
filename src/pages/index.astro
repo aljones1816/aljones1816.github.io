@@ -379,7 +379,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .work-card__art {
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
   }
 
@@ -460,7 +460,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     }
 
     .work-card__art {
-      aspect-ratio: 5 / 4;
+      aspect-ratio: 4 / 3;
     }
   }
 
@@ -471,6 +471,21 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
 
     .work-card--oxide {
       grid-column: 8 / 13;
+    }
+
+    /* The wide card sets the row height; the narrow one's art fills to match,
+       so both plates end on the same line. */
+    .work-card--ink .work-card__art {
+      aspect-ratio: 2 / 1;
+    }
+
+    .work-card--oxide .work-card__art {
+      flex: 1;
+      aspect-ratio: auto;
+    }
+
+    .work-card--oxide .work-card__body {
+      flex: none;
     }
   }
 
