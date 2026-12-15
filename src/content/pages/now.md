@@ -17,8 +17,7 @@ currently:
     text: "This website, slowly and on purpose."
     href: "/colophon"
   - label: "Reading"
-    text: "[Draft: what you're reading]"
-    draft: true
+    text: "Solid Starts"
   - label: "Learning"
     text: "[Draft: what you're learning]"
     draft: true
@@ -27,4 +26,3 @@ currently:
 A snapshot of what has my attention at the moment, kept by hand and updated when
 something changes. It is not a feed.
 
-[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]
