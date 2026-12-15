@@ -53,8 +53,11 @@ interface Frame {
   t: number;
   sky: Sky;
   markup: string | null;
-  el: SVGSVGElement | null;
+  /** The keyframe as shown: its decoded image under its vector layer (see plate()). */
+  el: HTMLElement | null;
   used: number;
+  /** The keyframe's lit image, decoded ahead of use (see decode()); null until then. */
+  img: HTMLImageElement | null;
 }
 
 const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string> = {}) => {
@@ -262,19 +265,39 @@ export function createSunSlider(host: SliderHost): SunSlider {
         return;
       }
       f.markup = r.markup;
+      f.img = await decode(r.markup);
+      if (g !== gen) return;
       stats.n++;
       stats.ms += r.ms;
       stats.bytes += r.markup.length;
       // Grow the ready run while its neighbours are in.
       if (hi < lo) lo = hi = i;
-      while (lo > 0 && frames[lo - 1].markup) lo--;
-      while (hi < n - 1 && frames[hi + 1].markup) hi++;
+      while (lo > 0 && frames[lo - 1].img) lo--;
+      while (hi < n - 1 && frames[hi + 1].img) hi++;
       drawReady();
       fig.dataset.kf = `${stats.n}/${n}`;
       fig.dataset.kfWorkerMs = String(Math.round(stats.ms));
       fig.dataset.kfWallMs = String(Math.round(performance.now() - stats.t0));
       fig.dataset.kfBytes = String(stats.bytes);
     }
+  }
+
+  /** Decode a keyframe's image before it can be shown. An SVG <image> is decoded the first time
+   * it paints, so without this the first drag over each keyframe flashes its flat ground for a
+   * frame or two. Decoding through an <img> with the same data URL (off the main thread) fills
+   * the browser's image cache the SVG then draws from; the element is kept with the frame so the
+   * decoded image stays wanted while the keyframes exist. */
+  async function decode(markup: string): Promise<HTMLImageElement> {
+    const img = new Image();
+    const m = /<image href="([^"]+)"/.exec(markup);
+    if (!m) return img;
+    img.src = m[1];
+    try {
+      await img.decode();
+    } catch {
+      /* undecodable here: the SVG will still draw it, at worst late */
+    }
+    return img;
   }
 
   function setLayer(l: Layer | null) {
@@ -303,7 +326,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     step = span() / n;
     frames = Array.from({ length: n + 1 }, (_, i) => {
       const t = Math.round(win!.dawn + i * step);
-      return { t, sky: skyAt(new Date(t), lat, lon), markup: null, el: null, used: 0 };
+      return { t, sky: skyAt(new Date(t), lat, lon), markup: null, el: null, used: 0, img: null };
     });
     localClock(new Date(), tz); // warm the zone's formatter before anyone drags
     drawPlot();
@@ -331,12 +354,47 @@ export function createSunSlider(host: SliderHost): SunSlider {
   }
 
   // ── The stack over the live plate ─────────────────────────────────────
-  function plate(f: Frame): SVGSVGElement {
+  /** A keyframe ready to stack. The lit image is drawn by the frame's own <img>, already decoded
+   * (decode()), not by the markup's SVG <image>: an SVG image decodes on first paint, and the
+   * first pass of the slider over each keyframe flashed while it did. The <img> is placed
+   * exactly where the SVG would place the image (grid units through the viewBox); the vector
+   * layer (water, contours, shoreline) stays an SVG above it, and the ground colour, which only
+   * shows outside the grid, goes on the box. A rotated frame keeps the image inside its SVG. */
+  function build(f: Frame): HTMLElement {
+    const svg = parsePlate(f.markup!, "terrain__kf-vec");
+    const live = layer?.live?.getAttribute("viewBox");
+    if (live) svg.setAttribute("viewBox", live);
+    const box = document.createElement("div");
+    box.className = "terrain__kf";
+    const image = svg.querySelector("image");
+    const rotated = !!svg.querySelector("g[transform]");
+    const vb = (svg.getAttribute("viewBox") ?? "").split(/\s+/).map(Number);
+    if (image && f.img?.complete && f.img.naturalWidth && !rotated && vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+      const [vx, vy, vw, vh] = vb;
+      const n = (a: string) => Number(image.getAttribute(a)) || 0;
+      const img = f.img;
+      img.className = "terrain__kf-img";
+      img.alt = "";
+      img.style.left = `${((n("x") - vx) / vw) * 100}%`;
+      img.style.top = `${((n("y") - vy) / vh) * 100}%`;
+      img.style.width = `${(n("width") / vw) * 100}%`;
+      img.style.height = `${(n("height") / vh) * 100}%`;
+      image.remove();
+      const ground = svg.querySelector("rect");
+      if (ground) {
+        box.style.backgroundColor = ground.getAttribute("fill") ?? "";
+        ground.remove();
+      }
+      box.append(img);
+    }
+    box.append(svg);
+    return box;
+  }
+
+  function plate(f: Frame): HTMLElement {
     f.used = ++useClock;
     if (!f.el) {
-      f.el = parsePlate(f.markup!, "terrain__kf");
-      const live = layer?.live?.getAttribute("viewBox");
-      if (live) f.el.setAttribute("viewBox", live);
+      f.el = build(f);
       // Forget the least recently used parsed plates beyond PARSED.
       const parsed = frames.filter((x) => x.el && x !== under && x !== over && x !== f).sort((a, b) => a.used - b.used);
       while (parsed.length > PARSED - 2) parsed.shift()!.el = null;
