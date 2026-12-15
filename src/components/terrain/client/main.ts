@@ -9,10 +9,12 @@
  *              download for Save-Data)
  *   ./explore  survey point, pan/zoom, elevation   (on Explore)
  *   ./relief   layered relief                      (on Relief, from inside ./explore)
+ *   ./slider   the sun slider in the sky line     (once the live plate is up)
  */
 import type { Layer } from "./layer";
 import type { StudyData } from "./types";
 import type { Explorer } from "./explore";
+import type { SunSlider } from "./slider";
 
 const KEY_STUDY = "terrain-study";
 const KEY_PAUSED = "terrain-paused";
@@ -62,6 +64,8 @@ function init(fig: HTMLElement) {
   let onScreen = true;
   let explorer: Explorer | null = null;
   let switchToken = 0;
+  let held = false; // the sun slider is in use
+  let slider: Promise<SunSlider> | null = null;
 
   // ── Live rendering & ambient drift ────────────────────────────────────
   const live = () => import("./live");
@@ -91,6 +95,12 @@ function init(fig: HTMLElement) {
     if (!(await ensureLive(l)) || l !== layer) return;
     l.stopClock ??= m.startClock(l, fig);
     startAmbient(l);
+    if (!conn?.saveData) {
+      slider ??= import("./slider").then((s) =>
+        s.createSunSlider({ fig, reduce, hold: (on) => ((held = on), syncPlay()) }),
+      );
+      slider.then((c) => l === layer && c.setLayer(l)).catch(() => {});
+    }
   }
 
   async function startAmbient(l: Layer) {
@@ -106,7 +116,7 @@ function init(fig: HTMLElement) {
   }
 
   function syncPlay() {
-    const run = !userPaused && onScreen && !document.hidden && !explorer?.active;
+    const run = !userPaused && !held && onScreen && !document.hidden && !explorer?.active;
     const a = layer.anim;
     if (!a) return;
     if (run && a.playState !== "running") a.play();
@@ -180,6 +190,7 @@ function init(fig: HTMLElement) {
     if (j === idx) return;
     idx = j;
     const token = ++switchToken;
+    slider?.then((c) => c.setLayer(null));
     const s = S[j];
     sessionStorage_set(KEY_STUDY, s.id);
     fig.dataset.index = String(j);

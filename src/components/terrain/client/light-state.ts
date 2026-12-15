@@ -23,10 +23,18 @@ function fromQuery(): { preset: PresetName; fixed: Date | null } {
 
 const q = fromQuery();
 
-export const lightState: { preset: PresetName; fixed: Date | null; sky: Sky | null } = {
+export const lightState: {
+  preset: PresetName;
+  fixed: Date | null;
+  sky: Sky | null;
+  /** True while the sun slider (./slider.ts) is in use: the light clock and the sky caption
+   * leave the plate and the caption line to it. */
+  scrub: boolean;
+} = {
   preset: q.preset,
   fixed: q.fixed,
   sky: null,
+  scrub: false,
 };
 
 export const now = () => lightState.fixed ?? new Date();

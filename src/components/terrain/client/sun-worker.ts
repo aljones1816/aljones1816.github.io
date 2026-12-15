@@ -9,7 +9,8 @@
  * The grid arrives once per study and stays here, with its smoothed surfaces and normals.
  * A raster job may also ask for the finished plate markup (render/svg.ts, the same renderer the
  * page would run), so the main thread only parses and inserts it: the contours are fetched,
- * parsed and inked here, never on the main thread.
+ * parsed and inked here, never on the main thread. The sun slider (./slider.ts) asks for the
+ * same plate at other times of the day, lean and at a lower scale, one keyframe per request.
  */
 import { surface, tones, type Light, type Surface, type ToneStep } from "../render/shade";
 import { inks, lattice, platePixels, STYLES, toneSampler, weights, type Lattice, type StyleName } from "../render/palette";
@@ -39,8 +40,9 @@ export interface ToneRequest {
   /** Format a local clock time here instead ("HH:MM" at `at` ms in `tz`): the first time
    * format loads the time-zone data, ~45 ms that should not land on the main thread. */
   clock?: { at: number; tz: string };
-  /** With a raster job: also render the live plate's SVG markup here. */
-  svg?: { contours: string; study: RenderStudy };
+  /** With a raster job: also render the live plate's SVG markup here. `lean`: without the
+   * Explore-only layers (survey grid, hairline contours), for the sun slider's keyframes. */
+  svg?: { contours: string; study: RenderStudy; lean?: boolean };
 }
 
 export interface ToneResponse {
@@ -147,8 +149,8 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
           // Exactly the options the page's own build() would pass (live.ts).
           const st = STYLES[j.style];
           const svg = renderSvg(await c, r.svg.study, treatmentFor(r.id, j.style), {
-            grid: true,
-            secondaries: true,
+            grid: !r.svg.lean,
+            secondaries: !r.svg.lean,
             inks: inks(st, weights(j.sky)),
             toneAt: toneSampler(tone, r.cols, r.rows),
             raster: { href, x: 0, y: 0, w: r.cols, h: r.rows },

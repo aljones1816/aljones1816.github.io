@@ -15,7 +15,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localClock, moonPosition, refraction, skyAt, skyCaption, skyPhrase, sunPosition } from "./sun.ts";
+import { dayWindow, localClock, moonPosition, refraction, skyAt, skyCaption, skyPhrase, sunPosition } from "./sun.ts";
 
 const OBLIQUITY = 23.436;
 const near = (got: number, want: number, tol: number, what: string) =>
@@ -125,4 +125,22 @@ test("sky phrase for assistive technology", () => {
   assert.match(skyPhrase(skyAt(new Date("2026-12-15T18:30:00Z"), lat, lon), "12:30"), /^Lit by the sun, 3\d degrees above the horizon in the south, at 12:30 local time\.$/);
   assert.match(skyPhrase(skyAt(new Date("2026-12-15T23:50:00Z"), lat, lon), "17:50"), /^Twilight: the sun is \d degrees? below the horizon in the southwest, at 17:50 local time\.$/);
   assert.match(skyPhrase(skyAt(new Date("2026-12-16T05:00:00Z"), lat, lon), "23:00"), /^Night, (lit by the moon, \d+% illuminated, \d+ degrees? above the horizon in the \w+|with the moon below the horizon), at 23:00 local time\.$/);
+});
+
+test("dayWindow: civil dawn and dusk bracket solar noon, and the nearest solar day is chosen", () => {
+  // Mount Desert Island, 2026-12-15. Civil twilight (USNO): begins ≈ 06:32, ends ≈ 16:31 EST.
+  const [lat, lon] = [44.35, -68.25];
+  const w = dayWindow(new Date("2026-12-15T17:00:00Z"), lat, lon)!;
+  assert.ok(w, "a window");
+  near(sunPosition(new Date(w.dawn), lat, lon).altitude, -6, 0.01, "altitude at dawn");
+  near(sunPosition(new Date(w.dusk), lat, lon).altitude, -6, 0.01, "altitude at dusk");
+  near((w.dawn - Date.parse("2026-12-15T11:32:00Z")) / 60000, 0, 4, "dawn (min from 06:32 EST)");
+  near((w.dusk - Date.parse("2026-12-15T21:31:00Z")) / 60000, 0, 4, "dusk (min from 16:31 EST)");
+  assert.ok(w.dawn < w.noon && w.noon < w.dusk);
+  near(w.peak, 90 - lat - 23.25, 0.6, "noon altitude");
+  // 22:00 local: still the day just ended; 02:00 local: the coming one.
+  const eve = dayWindow(new Date("2026-12-16T03:00:00Z"), lat, lon)!;
+  const pre = dayWindow(new Date("2026-12-16T07:00:00Z"), lat, lon)!;
+  near((eve.noon - w.noon) / 60000, 0, 2, "evening → same day");
+  near((pre.noon - w.noon) / 3600000, 24, 0.1, "after solar midnight → next day");
 });
