@@ -39,14 +39,14 @@ Publishing needs one secret: a GitHub token that can write this one repository. 
    npx wrangler secret put GITHUB_TOKEN     # paste the token at the prompt
    ```
 3. **Check the vars** in `studio/worker/wrangler.jsonc`: `GITHUB_REPO`
-   (`aljones1816/aljones1816.github.io`), `GITHUB_BRANCH` (`main`), `GITHUB_API_URL`
+   (`aljones1816/aljones1816.github.io`), `GITHUB_BRANCH` (`master`), `GITHUB_API_URL`
    (`https://api.github.com`), `PUBLIC_SITE_URL` (`https://alanjones.dev`).
 4. **Create the private R2 bucket** (with the D1 database; `docs/DEPLOY.md` step 1):
    `npx wrangler r2 bucket create alanjones-studio-media`. Do not enable public access or an r2.dev
    URL on it.
 5. **Apply the migrations**: `npx wrangler d1 migrations apply alanjones-studio --remote` (adds
    `0002_media_publish.sql`: media, publish jobs, published files).
-6. **Branch protection** (recommended): if `main` is protected, allow the token's owner to push,
+6. **Branch protection** (recommended): if `master` is protected, allow the token's owner to push,
    or publishing fails with a 422/403 from GitHub and nothing changes. Do not allow force pushes;
    the studio never needs them.
 
@@ -177,7 +177,7 @@ green corner marker moved from top-left to top-right). SVG and non-images are re
 
 ## 4. The publish commit
 
-**One atomic commit.** Publishing a document writes, in a single commit on `main`:
+**One atomic commit.** Publishing a document writes, in a single commit on `master`:
 
 - `src/content/<collection>/<slug>.md` — the exact working copy that was reviewed;
 - `public/media/<id>/<width>.<ext>` and `public/media/<id>/media.json` for each library image the
@@ -188,7 +188,7 @@ green corner marker moved from top-left to top-right). SVG and non-images are re
 
 It is built with the Git Data API: image blobs first (`POST /git/blobs`), then one tree on top of
 the current head's tree (`POST /git/trees` with `base_tree`; text files inline), one commit with
-the head as its only parent, and a fast-forward-only ref update (`PATCH /git/refs/heads/main`,
+the head as its only parent, and a fast-forward-only ref update (`PATCH /git/refs/heads/master`,
 `force: false`). Until that last call the branch is untouched: blobs and trees that no ref points
 at are invisible and garbage-collected by GitHub. A failure at any step leaves the repository as
 it was (tested at blobs, trees and commits).
@@ -242,7 +242,7 @@ are no chains. If a document is later published again at an old URL, that
 redirect is removed. Workbench entries are anchors on `/workbench/`, so they get no redirect.
 
 **Rebuild status.** The Pages workflow (`.github/workflows/deploy.yml`) runs on every push to
-`main`. After the commit, the dialog shows the commit link at once and, if the token has Actions:
+`master`. After the commit, the dialog shows the commit link at once and, if the token has Actions:
 read, polls `GET /api/publish/:id/deploy` (the newest workflow run for the commit) until it
 succeeds or fails. A failed build leaves the previous version of the site up.
 
@@ -276,7 +276,7 @@ markers.
   `Uint8Array.prototype.toBase64` is available in workerd), a commit at ~8 subrequests per attempt.
   A document can publish at most 60 images at once.
 - **Repository growth:** every published image adds up to four WebP files (typically 30–400 KB
-  each). Deleting media in the studio removes it from `main` but not from git history.
+  each). Deleting media in the studio removes it from `master` but not from git history.
 - **`draft: true` is not publishable.** The repository is public, so a "hidden" file would still be
   readable on GitHub. Two existing repository files are marked `draft: true`
   (`notes/typography-specimen.md`, `pages/now.md`); they can be edited in the studio but not

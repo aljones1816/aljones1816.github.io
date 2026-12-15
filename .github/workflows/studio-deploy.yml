@@ -5,7 +5,7 @@ name: Deploy Survey Studio
 # so code from forks never sees the Cloudflare token.
 on:
   push:
-    branches: [main, claude/vigilant-lamport-f820gz]
+    branches: [master, claude/vigilant-lamport-f820gz]
   workflow_dispatch:
 
 concurrency:
