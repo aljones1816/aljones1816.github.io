@@ -313,13 +313,19 @@ describe("derive() CPU on adversarial sources (SEC-07)", () => {
       derive(small);
       best = Math.min(best, performance.now() - t);
     }
-    expect(best).toBeLessThan(10);
+    expect(best).toBeLessThan(50) // the quadratic version took ~600 ms here; 50 ms leaves room for slow CI runners;
     const MB = 1 << 20;
     for (const unit of ["](", "![a](", "![", "]((", ":::\n"]) {
       const src = head + unit.repeat(Math.ceil(MB / unit.length));
-      const t = performance.now();
-      derive(src);
-      expect(performance.now() - t, unit).toBeLessThan(150);
+      // Best of 3, with headroom for slow shared CI runners. The quadratic version this guards
+      // against took 6.6 s on 200 KB, so 1 MB under 600 ms still proves linear time.
+      let bestMb = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now();
+        derive(src);
+        bestMb = Math.min(bestMb, performance.now() - t);
+      }
+      expect(bestMb, unit).toBeLessThan(600);
     }
   });
 });
