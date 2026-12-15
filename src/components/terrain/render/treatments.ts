@@ -19,6 +19,9 @@ export const INK = "#263D41";
 export const LICHEN = "#84998B";
 export const PAPER = "#E7E8DE"; // terrain paper: the plate
 export const LIMESTONE = "#F1EFE6";
+/** Water: the page itself. The plate has no frame; the page is sea level and the land rises
+ * out of it, so water is the page colour (--color-paper) by day and by night. */
+export const SEA = LIMESTONE;
 
 /** Plate aspect the frame is composed for (width / height), the study viewport's 320 × 284. */
 export const FRAME_ASPECT = 320 / 284;
@@ -59,7 +62,7 @@ export interface Preset {
  * phase; its shadows are softer (more smoothing) and lower in contrast than the sun's. */
 export const NIGHT = {
   ground: INK, // ink becomes the plate
-  water: "#1C2F32", // water stays the quietest field: now the deepest
+  water: SEA, // the page is sea level, night or day
   line: PAPER,
   lineOpacity: 0.62,
   shoreOpacity: 0.4,
@@ -113,7 +116,7 @@ const base: Omit<Treatment, "preset"> = {
   frame: { cx: 0, cy: 0, w: 320 },
   light: { ve: 1, sigma: 1 },
   dominant: [],
-  water: "#EEEEE6",
+  water: SEA,
   shore: { width: 0.8, opacity: 0.5 },
   secondary: { every: 1, width: 0.55, opacity: 0.8, crowdFrom: 3, crowdOpacity: 0.4 },
 };

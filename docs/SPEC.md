@@ -165,7 +165,7 @@ Use larger spacing to establish editorial rhythm. Major section transitions shou
 - Use 1px rules and occasional hairline dividers.
 - Use solid color blocks to create visual hierarchy.
 
-The terrain artwork should feel like a printed figure or a contemporary gallery piece embedded in the editorial composition.
+The terrain artwork should feel like a printed figure or a contemporary gallery piece embedded in the editorial composition. It has no frame: its water is the page colour, so the page reads as sea level with the land rising out of it, and its edges dissolve into a mist of page colour rather than stopping at a box (decided December 2026).
 
 ---
 
@@ -240,7 +240,7 @@ Supporting link: *A little more about me ↗*
 
 The wording is provisional and may be refined, but preserve its understated, conversational quality.
 
-**Right column.** The Living Terrain artwork. This should occupy a substantial visual area, approximately 540–680px wide and 480–580px tall at larger desktop sizes. It should be large enough to feel like the primary visual attraction, not a decorative illustration. The terrain may extend slightly beyond the conventional content grid on wide screens if the composition benefits from it.
+**Right column.** The Living Terrain artwork. This should occupy a substantial visual area, approximately 540–680px wide and 480–580px tall at larger desktop sizes. It should be large enough to feel like the primary visual attraction, not a decorative illustration. As built: the terrain bleeds off the right edge of the screen, rises to the header rule and reaches under the text column, fading to mist on its left, top and bottom edges; the caption sits in the lower mist. On mobile it sits under the intro, bleeding off both screen edges.
 
 Below the artwork, include a small figure caption and location metadata. Example:
 
@@ -337,7 +337,7 @@ Contour intervals should be region-specific. Do not use the same fixed elevation
 
 **Elevation-band fills.** A small number of elevation bands may receive subtle fills. These should add depth without turning the image into a conventional colored elevation map. Use variations of fog, limestone, and lichen. Avoid rainbow elevation palettes.
 
-**Water treatment.** Water should be visually quiet. For coastal Maine and river landscapes, experiment with: unfilled negative space; slightly differentiated background tone; a restrained shoreline stroke; sparse, delicate water texture. Do not fabricate underwater topography from missing terrestrial elevation data. If bathymetry is eventually included, use real bathymetric data and document the relationship between its vertical datum and the terrestrial elevation dataset.
+**Water treatment.** Water is the page colour (`--color-paper`) by day and by night: the page is sea level. Water should be visually quiet. For coastal Maine and river landscapes, experiment with: unfilled negative space; slightly differentiated background tone; a restrained shoreline stroke; sparse, delicate water texture. Do not fabricate underwater topography from missing terrestrial elevation data. If bathymetry is eventually included, use real bathymetric data and document the relationship between its vertical datum and the terrestrial elevation dataset.
 
 **Geographic abstraction.** Permitted artistic transformations: cropping; rotation; uniform scaling; selective smoothing; contour simplification; line-weight variation; elevation-band styling; perspective projection; vertical exaggeration in relief mode. Preserve geographic integrity within the underlying data. If an artistic transformation changes the interpretation of scale or elevation, avoid presenting misleading geographic annotations. The artwork is abstracted geography, not fictional geography.
 

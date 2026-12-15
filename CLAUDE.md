@@ -141,5 +141,8 @@ How the JS is layered (each step is optional; without JS the build-day study's s
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
 - `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback. Its interface:
 `<LivingTerrain class? />`, a root `<figure class="terrain">` that fills its container, plate
-aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure.
+aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure. The plate
+has no frame or fill and water is drawn in the page colour, so the land rises out of the page;
+the page sizes the mist over its edges with `--terrain-mist-top|right|bottom|left` and keeps
+Explore's controls clear of the caption with `--terrain-ui-top|right|bottom|left`.
 Hero layout CSS lives in `src/pages/index.astro`, not in the component.
