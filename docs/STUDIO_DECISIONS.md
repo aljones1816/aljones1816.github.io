@@ -105,8 +105,8 @@ It was verified that the token has no DNS or route access on other zones.
 ## 14. Launch (2026-12-15)
 
 - `master` (the default branch) was fast-forwarded to the new site and studio. The studio publishes to `master` (`GITHUB_BRANCH`), and `site-deploy.yml` and `studio-deploy.yml` deploy from `master`.
-- **DNS cutover.** The four GitHub Pages A records and the `www` CNAME were removed. `alanjones.dev` and `www.alanjones.dev` are now Workers Custom Domains on `alanjones-site`; www redirects to the apex. The site served from Cloudflare about 10 s later, with a valid certificate and the CSP headers.
-- **Rollback.** Remove the two custom domains, then re-add the A records 185.199.108–111.153 and `www` CNAME `aljones1816.github.io` (DNS only). GitHub Pages is still enabled for this purpose.
+- **DNS cutover.** The four GitHub Pages A records and the `www` CNAME were removed. `alanjones.dev` and `www.alanjones.dev` are now Workers Custom Domains on `alanjones-site`. (Correction: www serves the same site with a canonical link to the apex; it does not redirect. A Cloudflare Redirect Rule, www → apex, is the fix.) The site served from Cloudflare about 10 s later, with a valid certificate and the CSP headers.
+- **Rollback.** Remove the two custom domains, then re-add the A records 185.199.108–111.153 and `www` CNAME `aljones1816.github.io` (DNS only). GitHub Pages was unpublished on 2026-12-15 after a stable launch, so rollback now also means re-publishing it.
 - **Studio import.** The 14 published documents were imported into remote D1 next to Alan's existing draft. A safety export was taken first.
 - **Cloudflare Web Analytics.** Cloudflare auto-injects its beacon for browsers on alanjones.dev. The site CSP blocks it, so no data is collected; Alan is to disable it in the dashboard.
 - **Follow-ups after a stable day:**
