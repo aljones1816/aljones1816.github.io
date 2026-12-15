@@ -28,6 +28,7 @@ import yaml  # noqa: E402
 from rasterio.warp import transform as warp_transform  # noqa: E402
 from scipy import ndimage as ndi  # noqa: E402
 
+from tpipe import derive  # noqa: E402
 from tpipe import geometry as G  # noqa: E402
 from tpipe.compose import fit_geo, layout, render_static_svg, view_corners  # noqa: E402
 from tpipe.dem import DATASETS, SOURCE_CRS, Grid, read_grid, tile_url, utm_epsg  # noqa: E402
@@ -168,14 +169,21 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
 
     tol = float(s.get("simplify", 0.35))
     min_area = float(s.get("min_ring_area", 4))
+    # Slope (degrees) of the contour surface: each level is published as runs by slope class
+    # (tpipe/derive.py), so the render layer can weight lines by the ground under them.
+    slope = derive.slope_deg(surf.smooth, cell)
     level_objs = []
     for lv in levels:
         paths = G.simplify(G.iso_lines(surf.smooth, lv), tol, min_area, 1.5)
-        d = G.to_path(paths)
-        if d:
+        runs = derive.contour_runs(paths, slope)
+        if any(runs):
             level_objs.append({"elev": int(lv) if lv.is_integer() else lv,
-                               "index": abs(lv % index_interval) < 1e-6, "d": d})
-    bands_cfg = s.get("bands", "auto")
+                               "index": abs(lv % index_interval) < 1e-6, "runs": runs})
+    shade_ve = float(s.get("shade_ve", 1.0))
+    shade_sigma = float(s.get("shade_sigma", 1.4))
+    shade, _hs = derive.shade_rings(surf.smooth, surf.water, cell, ve=shade_ve, sigma=shade_sigma,
+                                    tol=tol, bounds=(cols, rows))
+    bands_cfg = s.get("bands", [])
     bands = auto_bands([l["elev"] for l in level_objs], index_interval, zmax) if bands_cfg == "auto" else (bands_cfg or [])
     band_objs = []
     for lo, hi in bands:
@@ -183,8 +191,13 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
         if hi is not None:
             rings += G.iso_rings(surf.smooth, hi, (cols, rows))
         band_objs.append({"from": lo, "to": hi, "d": G.to_path(G.simplify(rings, tol, min_area, 1.5))})
-    contours = {"cols": cols, "rows": rows, "interval": interval, "indexInterval": index_interval,
-                "levels": level_objs, "bands": band_objs}
+    contours = {"version": 2, "cols": cols, "rows": rows, "interval": interval, "indexInterval": index_interval,
+                "slopeBreaks": list(derive.SLOPE_BREAKS_DEG),
+                "levels": level_objs,
+                "shade": {"sun": derive.SUN, "verticalExaggeration": shade_ve, "sigma": shade_sigma,
+                          "rings": shade}}
+    if band_objs:
+        contours["bands"] = band_objs
     if surf.water.any():
         wf = G.mask_field(surf.water)
         contours["water"] = {"d": G.to_path(G.simplify(G.iso_rings(wf, 0.5, (cols, rows)), tol, 2, 1.5))}
@@ -237,7 +250,9 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
         if not Path(cs).contains_point((mx, my)):
             problems.append(f"marker outside viewport at drift t={t}")
 
-    svg, sstats = render_static_svg(grid=grid, surface=surf, levels=[l["elev"] for l in level_objs],
+    # The art-directed static.svg belongs to the render layer (src/components/terrain/render);
+    # only the curation candidates still get the pipeline's plain contour render.
+    svg, sstats = ("", {}) if production else render_static_svg(grid=grid, surface=surf, levels=[l["elev"] for l in level_objs],
                                     index_interval=index_interval, bands=bands, vp=vp, deg=deg,
                                     simplify_tol=tol, min_area=min_area, style=s.get("style"))
 
@@ -285,6 +300,8 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
                 "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
                 *surf.notes,
                 "contours by marching squares (scikit-image) on the smoothed surface",
+                f"contours split into runs by surface slope class (breaks {', '.join(f'{b:g}°' for b in derive.SLOPE_BREAKS_DEG)})",
+                f"hillshade rings (sun az {derive.SUN['azimuth']:g}°, alt {derive.SUN['altitude']:g}°, VE {shade_ve:g}, extra smoothing sigma {shade_sigma:g} cells) at land-area quantiles {', '.join(f'{q}%' for q in derive.SHADE_QUANTILES)}",
                 "elevation.bin holds the resampled, unsmoothed land elevation",
             ],
             "waterBodies": surf.lakes,
@@ -332,7 +349,6 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
     if production:
         write(os.path.join(REPO, "public", "terrain", sid, "contours.json"), cj)
         write(os.path.join(REPO, "public", "terrain", sid, "elevation.bin"), eb.tobytes())
-        write(os.path.join(REPO, "public", "terrain", sid, "static.svg"), svg)
         write(os.path.join(REPO, "src", "data", "terrain", f"{sid}.json"), json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     else:
         write(os.path.join(out_root, "svg", f"{sid}.svg"), svg)

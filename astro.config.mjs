@@ -8,6 +8,7 @@ import { studioMarkdown } from "./studio/packages/render/src/astro.ts";
 import { SHOW_DRAFTS } from "./src/lib/drafts.mjs";
 import { buildResolvers } from "./src/lib/render-resolvers.mjs";
 import cspCheck from "./src/integrations/csp-check.mjs";
+import terrainRender from "./src/integrations/terrain-render.mjs";
 
 // Project and article cards, terrain plates and responsive studio images resolve against the
 // repository's own content. The digest is part of the processor options, so a change to what the
@@ -32,6 +33,8 @@ export default defineConfig({
   // placeholders can never leak into a normal production build (and vice versa).
   cacheDir: SHOW_DRAFTS ? "./node_modules/.astro-drafts" : "./node_modules/.astro",
   integrations: [
+    // Writes each terrain study's static.svg from the pipeline's data and its treatment.
+    terrainRender(),
     // Fails the build if an inline script is not allowed by public/_headers' CSP (by hash).
     cspCheck(),
     sitemap({

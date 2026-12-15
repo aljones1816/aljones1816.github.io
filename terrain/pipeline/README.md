@@ -4,9 +4,15 @@ Turns USGS 3DEP elevation data into the contour studies drawn by the homepage's 
 artwork. Output formats are defined in [`docs/TERRAIN_CONTRACT.md`](../../docs/TERRAIN_CONTRACT.md);
 intent in `docs/SPEC.md` §6–7.
 
+The pipeline produces **data only**: truthful geometry and grids with full provenance. How the
+data is drawn (frame, line hierarchy, tone, texture) is the render layer's job, in
+`src/components/terrain/render/` (see the contract's "Data and rendering are separate layers"),
+which also writes each study's `static.svg` when the site builds.
+
 ```
-studies.yaml ──► build.py ──► public/terrain/<id>/{contours.json, elevation.bin, static.svg}
+studies.yaml ──► build.py ──► public/terrain/<id>/{contours.json, elevation.bin}
                           └─► src/data/terrain/<id>.json, src/data/terrain/index.json
+render layer (astro dev / build) ──► public/terrain/<id>/static.svg
 verify.py ──► checks the files on disk against the source rasters ──► verification.json
 candidates.yaml ──► build.py --candidates ──► contact_sheet.py ──► terrain/candidates/contact-sheet.html
 ```
@@ -71,20 +77,24 @@ works out which tiles a study needs and mosaics them (the Gaviota study spans tw
 4. **Smoothing.** Land-only (normalised) gaussian of `sigma` cells, so the sea never drags the
    coast down. Water cells are then filled just above the highest contour level at or below their
    surface, so contours above the water wrap the shore once instead of stacking on it.
-5. **Contours.** Marching squares (scikit-image) at `interval`, every `index_every`-th is an index
-   contour; Douglas-Peucker simplification (`simplify`, grid units) and removal of rings smaller
-   than `min_ring_area` cells². Bands (`auto` = two upper tiers) are closed rings combined
-   with the even-odd rule. Water polygons and the shoreline come from the 0.5 isoline of a lightly
-   blurred water mask.
-6. **Assets.** `contours.json` (whole grid), `elevation.bin` (unsmoothed resampled elevation,
-   Int16 decimetres, water = −32768), `static.svg` (default viewport only, recomputed from a crop
-   so its size tracks what is visible), and the manifest with full provenance (tile URLs,
+5. **Contours.** Marching squares (scikit-image) at `interval` (every level is published; which
+   ones dominate is an art-direction choice); Douglas-Peucker simplification (`simplify`, grid
+   units) and removal of rings smaller than `min_ring_area` cells². Each level is split into runs
+   by the slope of the smoothed surface at its vertices (classes <4°, 4–9°, 9–18°, ≥18°;
+   `tpipe/derive.py`), so the render layer can weight lines by the ground under them. Optional
+   `bands` are closed rings combined with the even-odd rule (none in the current studies). Water
+   polygons and the shoreline come from the 0.5 isoline of a lightly blurred water mask.
+6. **Hillshade rings.** The analytic hillshade of the contour surface (sun azimuth 315°, altitude
+   45°, `shade_ve` vertical exaggeration, `shade_sigma` extra smoothing) is published as closed
+   rings around the darkest 26 %, 16 % and 8 % of the land. Never on water.
+7. **Assets.** `contours.json` (whole grid, version 2), `elevation.bin` (unsmoothed resampled
+   elevation, Int16 decimetres, water = −32768), and the manifest with full provenance (tile URLs,
    `tilePublishedAt` (the tiles' HTTP Last-Modified, i.e. USGS publication, not lidar acquisition:
    the 1/3″ product mosaics projects from several years), the pinned retrieval date, CRS, datum, every transformation, detected water bodies).
-7. **Checks at build time.** The grid→lon/lat affine is fitted by least squares over a 25×25
+8. **Checks at build time.** The grid→lon/lat affine is fitted by least squares over a 25×25
    lattice and must be < 0.001° max error (typically 2×10⁻⁵–4×10⁻⁴°). The viewport must stay inside
    the grid across the drift, and the marker must be visible at both ends of the drift.
-8. **`verify.py`** re-reads the files from disk: exact vs affine lon/lat at random points; marker
+9. **`verify.py`** re-reads the files from disk: exact vs affine lon/lat at random points; marker
    and random land points converted with the manifest `geo`, sampled from the original tiles and
    compared to bilinear `elevation.bin`; marker elevation within the study's `expect` range.
 
@@ -95,7 +105,9 @@ works out which tiles a study needs and mosaics them (the Gaviota study spans tw
 2. Add an entry to `candidates.yaml`, build candidates and look at the contact sheet. Iterate on
    centre, cell, interval, sigma and rotation.
 3. Copy the winner into `studies.yaml` with display text and an `expect` range for the marker,
-   run `python build.py --verify`, and look at `public/terrain/<id>/static.svg`.
+   run `python build.py --verify`, add a treatment (frame etc.) in
+   `src/components/terrain/render/treatments.ts`, run `npm run build` and look at
+   `public/terrain/<id>/static.svg`.
 
 Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the daily rotation).
 
@@ -116,21 +128,21 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 | `interval`, `index_every` | contour interval (m), index every n-th level |
 | `sigma` | smoothing, cells |
 | `simplify`, `min_ring_area` | simplification tolerance (grid units), minimum ring area (cells²) |
-| `bands` | `auto`, `[]`, or up to 4 `[from, to]` in metres (`to: null` = to the top) |
+| `bands` | `[]` (default), `auto`, or up to 4 `[from, to]` in metres (`to: null` = to the top) |
+| `shade_ve`, `shade_sigma` | vertical exaggeration and extra smoothing (cells) of the published hillshade rings |
 | `marker` | `{lonlat, snap: max, radius_m, label}`; omitted = highest land in the viewport |
 | `expect` | `[min, max]` plausible marker elevation, checked by `verify.py` |
 | `flat_lakes`, `lake_min_area_m2` | hydro-flattened water detection |
-| `style` | static.svg overrides: `contour`, `index`, `indexOpacity`, `grid`, `gridOpacity`, `shore`, `shoreOpacity` (px / 0–1) |
+| `style` | candidate-sheet render only (production art direction lives in the render layer) |
 | `dataset` | `"13"` (1/3″, default) or `"1"` (1″) |
 
-## Art direction (static.svg)
+## Art direction
 
-Terrain paper `#E7E8DE` ground; lichen `#84998B` contours at 0.75 px; deep-ink `#263D41` index
-contours at 1.3 px / 0.82 opacity; two quiet bands (fog `#D2D9CB` at 0.55 and 0.95 opacity) on the
-upper tiers; a 0.5 px ink grid at 13 % on the UTM kilometre lines (250 m–2 km depending on scale);
-water a cool step off the paper (`#D3DBD4`) with a 0.9 px ink shoreline at ≤ 0.5 opacity. All
-strokes use `vector-effect: non-scaling-stroke`, so the widths are screen pixels at any display
-size. No marker or text: the component draws annotations.
+Not here. The pipeline's job ends at truthful data; `src/components/terrain/render/treatments.ts`
+holds each study's treatment (frame, dominant contours and their slope-weighted ink, hairlines,
+aquatint tints, water) and `render/svg.ts` draws it, for both the build-time `static.svg` and the
+live plate. `tpipe/compose.render_static_svg` remains only for the curation contact sheet
+(`--candidates`), as a plain contour render.
 
 ## Files
 
@@ -141,5 +153,6 @@ size. No marker or text: the component draws annotations.
 - `tpipe/dem.py` — tiles, range reads, warping, grids
 - `tpipe/surface.py` — water classification, smoothing
 - `tpipe/geometry.py` — marching squares, simplification, path serialisation
-- `tpipe/compose.py` — layout, geo affine fit, static SVG
+- `tpipe/derive.py` — slope classes and hillshade rings (published derivatives)
+- `tpipe/compose.py` — layout, geo affine fit, candidate-sheet SVG
 - `studies.yaml`, `candidates.yaml` — configuration

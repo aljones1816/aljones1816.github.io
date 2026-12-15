@@ -1,15 +1,16 @@
 /**
  * Build-time loader for the Living Terrain studies.
  *
- * Reads the pipeline's manifests (src/data/terrain) and the style block of each study's
- * static.svg, and reduces them to the compact StudyData the client needs. Nothing here
- * ships to the browser except the returned data.
+ * Reads the pipeline's manifests (src/data/terrain) and each study's treatment (render/), and
+ * reduces them to the compact StudyData the client needs: the frame and drift come from the
+ * treatment (a window into the real grid), everything geographic from the manifest. Nothing
+ * here ships to the browser except the returned data.
  */
-import fs from "node:fs";
-import path from "node:path";
 import indexJson from "../../data/terrain/index.json";
-import type { StudyData, StudyStyle } from "./client/types";
+import type { StudyData } from "./client/types";
 import { markerPercent } from "./client/geom";
+import { compose } from "./render/study";
+import { treatmentFor } from "./render/treatments";
 
 interface Manifest {
   id: string;
@@ -66,51 +67,14 @@ export const dailyIndex: (n: number, date: Date) => number = new Function(
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** Pull the class rules and fill styles out of the pipeline's static.svg, so the live
- * renderer draws with exactly the same weights and tones as the first-paint artwork. */
-function readStyle(svgPath: string, water: boolean): { style: StudyStyle; spacing: number | null } {
-  const svg = fs.readFileSync(svgPath, "utf8");
-  const rule = (cls: string, fallback: string) =>
-    svg.match(new RegExp(`\\.${cls}\\{([^}]*)\\}`))?.[1] ?? fallback;
-  const fills = [...svg.matchAll(/style="fill:(#[0-9A-Fa-f]{6})(?:;fill-opacity:([\d.]+))?;fill-rule:evenodd/g)].map(
-    (m) => [m[1], m[2] ? Number(m[2]) : 1] as [string, number],
-  );
-  const waterFill = water && fills.length ? fills.shift()![0] : "#D3DBD4";
-  // Grid spacing: distance between the first two vertical km-grid lines.
-  const g = svg.match(/class="g" d="M([\d.]+) [\d.]+V[\d.]+M([\d.]+) /);
-  return {
-    style: {
-      c: rule("c", "stroke:#84998B;stroke-width:0.75px"),
-      i: rule("i", "stroke:#263D41;stroke-width:1.3px;stroke-opacity:0.82"),
-      g: rule("g", "stroke:#263D41;stroke-width:0.5px;stroke-opacity:0.13"),
-      s: rule("s", "stroke:#263D41;stroke-width:0.9px;stroke-opacity:0.5"),
-      bands: fills,
-      water: waterFill,
-    },
-    spacing: g ? Number(g[2]) - Number(g[1]) : null,
-  };
-}
-
-/** Elevation-band ranges from contours.json (to = null means "to the top"). */
-function readBands(contoursPath: string): [number, number | null][] {
-  const c = JSON.parse(fs.readFileSync(contoursPath, "utf8")) as { bands?: { from: number; to: number | null }[] };
-  return (c.bands ?? []).map((b) => [b.from, b.to]);
-}
-
-function niceSpacing(m: number): number {
-  return [250, 500, 1000, 2000, 5000, 10000].reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
-}
-
 export function loadStudies(): StudyData[] {
   const ids = indexJson.studies;
   return ids.map((id, i) => {
     const m = manifests[`../../data/terrain/${id}.json`];
     if (!m) throw new Error(`Terrain study ${id} is listed in index.json but has no manifest.`);
     const c = m.composition;
-    const { style, spacing } = readStyle(
-      path.join(process.cwd(), "public", m.assets.staticArtwork),
-      m.water.present,
-    );
+    const treatment = treatmentFor(id);
+    const { view, drift, gridSpacing } = compose(m, treatment);
     const sigma = Number(m.processing.smoothing?.match(/sigma=([\d.]+)/)?.[1] ?? 1.5);
     const n = i + 1;
     const elev = c.markerElevation ?? null;
@@ -129,9 +93,9 @@ export function loadStudies(): StudyData[] {
       originX: m.grid.originX,
       originY: m.grid.originY,
       geo: [m.geo.a, m.geo.b, m.geo.c, m.geo.d, m.geo.e, m.geo.f],
-      view: { ...c.viewport },
+      view,
       rot: c.defaultRotation ?? 0,
-      drift: [c.drift.dx, c.drift.dy],
+      drift,
       cycle: c.cycleSeconds,
       marker: [c.marker.x, c.marker.y],
       markerLabel: c.markerLabel ?? null,
@@ -143,13 +107,14 @@ export function loadStudies(): StudyData[] {
       maxVE: m.elevation.maxExaggeration,
       water: m.water.present,
       sigma,
-      gridSpacing: spacing ? niceSpacing(spacing * m.grid.cellSizeMeters) : 1000,
-      style,
-      bandRanges: [],
+      gridSpacing,
       mk: [0, 0],
+      restDot: false,
     };
     study.mk = markerPercent(study).map((v) => Math.round(v * 100) / 100) as [number, number];
-    study.bandRanges = readBands(path.join(process.cwd(), "public", m.assets.contours));
+    // The resting point shows only where the treatment asks for it and the survey point is in
+    // the frame; the ring and spot height wait for interaction either way.
+    study.restDot = treatment.restMarker === "dot" && study.mk.every((v) => v > 4 && v < 96);
     return study;
   });
 }

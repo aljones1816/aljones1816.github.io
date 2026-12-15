@@ -9,7 +9,7 @@
  *   - caption row sits below the plate, inside the figure.
  *
  * Layers of the experience, each loaded only when needed:
- *   1. HTML + CSS + the pipeline's static.svg  — first paint, works with JS disabled.
+ *   1. HTML + CSS + static.svg (render layer)   — first paint, works with JS disabled.
  *   2. Inline pre-paint script                 — picks today's study (or the visitor's choice).
  *   3. client/main.ts (bundled module)         — study selector, pause, ambient scheduling.
  *   4. client/live.ts       (lazy, idle)        — live SVG from contours.json, slow drift.
@@ -52,6 +52,7 @@ const prepaint = `(function (pick) {
   var st = q("stage"), m = q("marker");
   st.style.setProperty("--vw", s.view.w); st.style.setProperty("--vh", s.view.h);
   m.style.setProperty("--mx", s.mk[0] + "%"); m.style.setProperty("--my", s.mk[1] + "%");
+  m.classList.toggle("is-off", !s.restDot);
   var img = new Image();
   img.className = "terrain__static"; img.alt = ""; img.setAttribute("fetchpriority", "high");
   img.onerror = function () { img.remove(); };
@@ -67,8 +68,8 @@ const prepaint = `(function (pick) {
       <div class="terrain__layer" data-t="layer">
         <div class="terrain__stage" data-t="stage" style={`--vw:${s.view.w};--vh:${s.view.h}`}>
           <noscript><img class="terrain__static" src={s.assets.art} alt="" /></noscript>
-          <span class="terrain__marker" data-t="marker" style={`--mx:${s.mk[0]}%;--my:${s.mk[1]}%`} aria-hidden="true">
-            <svg viewBox="-7 -7 14 14"><circle r="4.5" /><circle class="dot" r="1.4" /></svg>
+          <span class:list={["terrain__marker", { "is-off": !s.restDot }]} data-t="marker" style={`--mx:${s.mk[0]}%;--my:${s.mk[1]}%`} aria-hidden="true">
+            <svg viewBox="-7 -7 14 14"><circle r="4.5" /><circle class="dot" r="2" /></svg>
             <span class="terrain__spot" data-t="spot">{s.spot}</span>
           </span>
         </div>
@@ -131,6 +132,18 @@ const prepaint = `(function (pick) {
     outline-offset: -2px;
   }
 
+  /* Print texture: a fixed, fine paper grain over the artwork (a 180 px noise tile drawn by the
+     browser from this small SVG; deterministic, no raster download). It stays still while the
+     terrain drifts beneath it, as paper would. */
+  .terrain__art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22180%22 height=%22180%22%3E%3Cfilter id=%22n%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.75%22 numOctaves=%222%22 seed=%224%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 0.15 0 0 0 0 0.24 0 0 0 0 0.25 0 0 0 1.6 -0.72%22/%3E%3C/filter%3E%3Crect width=%22180%22 height=%22180%22 filter=%22url%28%23n%29%22 opacity=%220.32%22/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+  }
+
   .terrain__layer {
     transition: opacity 650ms var(--ease);
   }
@@ -159,7 +172,9 @@ const prepaint = `(function (pick) {
     overflow: visible;
   }
 
-  /* Resting survey marker: one restrained oxide mark with its spot height. */
+  /* Survey marker. At rest only a small oxide point (or nothing, where the frame leaves the
+     survey point out); the ring and spot height come up on interaction, with the survey grid
+     in Explore. The artwork stays the subject; the instrument shows when asked for. */
   .terrain__marker {
     position: absolute;
     left: var(--mx);
@@ -183,11 +198,44 @@ const prepaint = `(function (pick) {
     fill: none;
     stroke: var(--color-oxide);
     stroke-width: 1.1px;
+    opacity: 0;
+    transition: opacity var(--dur-state) var(--ease);
   }
 
   .terrain__marker circle.dot {
     fill: var(--color-oxide);
     stroke: none;
+    opacity: 1;
+  }
+
+  .terrain__marker.is-off {
+    visibility: hidden;
+  }
+
+  .terrain__plate:hover .terrain__marker circle,
+  .terrain--exploring .terrain__marker circle {
+    opacity: 1;
+  }
+
+  .terrain--exploring .terrain__marker.is-off {
+    visibility: visible;
+  }
+
+  /* Survey grid (drawn by client/live.ts): only while exploring. */
+  .terrain :global(.lt-grid) {
+    opacity: 0;
+    transition: opacity var(--dur-large) var(--ease);
+  }
+
+  .terrain--exploring :global(.lt-grid) {
+    opacity: 1;
+  }
+
+  /* Small plates: crowded hairlines would alias into moiré (static.svg does the same). */
+  @container (max-width: 30rem) {
+    .terrain :global(.lt-crowd) {
+      display: none;
+    }
   }
 
   .terrain__spot {
@@ -204,6 +252,12 @@ const prepaint = `(function (pick) {
     white-space: nowrap;
     color: var(--color-ink);
     background: rgb(231 232 222 / 0.82);
+    opacity: 0;
+    transition: opacity var(--dur-state) var(--ease);
+  }
+
+  .terrain__plate:hover .terrain__spot {
+    opacity: 1;
   }
 
   .terrain__spot:empty {
@@ -404,6 +458,7 @@ const prepaint = `(function (pick) {
   .terrain :global(.tx-ui) {
     position: absolute;
     inset: 0;
+    z-index: 1;
     pointer-events: none;
     font-family: var(--font-mono);
     font-size: var(--step-mono-sm);

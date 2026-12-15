@@ -19,10 +19,13 @@ defaults:
   index_every: 5           # every 5th contour is an index contour
   flat_lakes: true         # detect hydro-flattened lake / river surfaces as water
   lake_min_area_m2: 150000
-  bands: auto              # or a list of [from, to] metres (to: null = open top), at most 4
+  bands: []                # optional elevation bands, list of [from, to] metres (to: null = open top), at most 4
+  shade_ve: 1.0            # vertical exaggeration of the published hillshade rings (low relief needs more)
+  shade_sigma: 1.4         # extra smoothing (cells) of the surface the hillshade is computed from
 
 studies:
   - id: lake-travis-01
+    shade_ve: 2.5
     region: texas-hill-country
     title: Lake Travis
     caption: Lake Travis, Texas Hill Country
@@ -57,6 +60,7 @@ studies:
     notes: candidate sb-b. Crest centred on a strong diagonal; both flanks.
 
   - id: mount-desert-island-01
+    shade_ve: 1.6
     region: coastal-maine
     title: Mount Desert Island
     caption: Mount Desert Island, Maine
@@ -74,6 +78,7 @@ studies:
     notes: candidate me-c. The whole island as a figure on open water; Somes Sound and the Great Ponds read clearly.
 
   - id: colorado-river-01
+    shade_ve: 2.5
     region: texas-hill-country
     title: Colorado River, Balcones Canyonlands
     caption: Colorado River, Texas Hill Country
@@ -109,6 +114,7 @@ studies:
     notes: candidate sb-g. Crest-to-coast transect; the ocean edge gives the composition a floor.
 
   - id: casco-bay-01
+    shade_ve: 3.0
     region: coastal-maine
     title: Casco Bay, Harpswell
     caption: Casco Bay, Maine

@@ -141,6 +141,7 @@ function init(fig: HTMLElement) {
     stage.style.setProperty("--vh", String(s.view.h));
     marker.style.setProperty("--mx", `${s.mk[0]}%`);
     marker.style.setProperty("--my", `${s.mk[1]}%`);
+    marker.classList.toggle("is-off", !s.restDot);
     marker.querySelector('[data-t="spot"]')!.textContent = s.spot;
     const img = new Image();
     img.className = "terrain__static";

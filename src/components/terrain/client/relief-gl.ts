@@ -1,12 +1,14 @@
 /**
  * Relief renderer A (chosen): an orthographic WebGL mesh of the prepared surface, one vertex
- * per cell, with the plinth's cut sides. Contour lines, index contours, elevation bands and
- * the shoreline are computed per pixel from the true elevation, so they stay hairline-crisp
- * at every angle and exaggeration. Shading is a faint, flat tone for form only: no textures,
- * no specular, no dramatic light. Plain WebGL, no library.
+ * per cell, with the plinth's cut sides. Drawn with the study's treatment (../render/), like a
+ * printed paper model rather than a lit 3D scene: dominant and hairline contours computed per
+ * pixel from the true elevation (crisp at every angle and exaggeration), form shown by two flat
+ * aquatint steps of the same tints as the plate (no gradients, no specular), water as bare
+ * paper, and a faint fixed grain. Plain WebGL, no library.
  */
 import type { StudyData } from "./types";
 import { fit, hexToRgb, type Pose, type Renderer, type Surface } from "./relief";
+import { INK, LICHEN, PAPER, treatmentFor } from "../render/treatments";
 
 const VERT = `
 IN vec3 aPos;
@@ -37,10 +39,9 @@ precision highp float;
 VIN float vElev;
 VIN float vKind;
 VIN vec3 vW;
-uniform float uInt, uIdx, uPx, uMin;
-uniform vec3 cPaper, cLichen, cInk, cWater, cWall;
-uniform vec4 uBand[4];
-uniform vec3 uBandCol[4];
+uniform float uInt, uIdx, uPx, uMin, uSecOp, uSecW, uDomW, uDomOp;
+uniform vec3 cPaper, cLichen, cInk, cWater, cWall, cShadeA, cShadeB;
+uniform vec4 uShade;
 uniform vec3 uLight;
 FRAGOUT
 float iso(float v, float iv, float w) {
@@ -48,6 +49,9 @@ float iso(float v, float iv, float w) {
   float d = abs(fract(f + 0.5) - 0.5);
   float px = d / max(fwidth(f), 1e-6);
   return 1.0 - smoothstep(w * 0.5 - 0.5, w * 0.5 + 0.5, px);
+}
+float grain(vec2 p) {
+  return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
 }
 void main() {
   vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
@@ -59,24 +63,24 @@ void main() {
   } else if (vKind > 1.5) {
     col = cWall;
     float c = vElev >= uMin ? iso(vElev, uInt, 0.8 * uPx) : 0.0;
-    float ix = vElev >= uMin ? iso(vElev, uIdx, 1.2 * uPx) : 0.0;
-    col = mix(col, cLichen, c * 0.8);
-    col = mix(col, cInk, ix * 0.55);
+    float ix = vElev >= uMin ? iso(vElev, uIdx, 1.1 * uPx) : 0.0;
+    col = mix(col, cLichen, c * 0.7);
+    col = mix(col, cInk, ix * 0.5);
     float t = (3.0 - vKind) / max(fwidth(vKind), 1e-6);
-    col = mix(col, cInk, (1.0 - smoothstep(0.4 * uPx, 1.2 * uPx, t)) * 0.75);
-    col *= 0.94 + 0.04 * clamp(lam, -1.0, 1.0);
+    col = mix(col, cInk, (1.0 - smoothstep(0.4 * uPx, 1.2 * uPx, t)) * 0.7);
   } else {
+    // Aquatint: two flat steps of shade where the surface turns from the light, softened only
+    // over a pixel or so at their edges, as the plate's hillshade rings are.
+    float e = fwidth(lam) * 1.5 + 1e-4;
     vec3 land = cPaper;
-    for (int i = 0; i < 4; i++) {
-      vec4 b = uBand[i];
-      if (b.w > 0.5 && vElev >= b.x && vElev < b.y) land = mix(land, uBandCol[i], b.z);
-    }
-    land *= 0.88 + 0.16 * clamp(lam, 0.0, 1.0);
-    float c = iso(vElev, uInt, 0.75 * uPx);
-    float ix = iso(vElev, uIdx, 1.3 * uPx);
-    land = mix(land, cLichen, c);
-    col = mix(land, cInk, ix * 0.82);
+    land = mix(land, cShadeA, (1.0 - smoothstep(uShade.x - e, uShade.x + e, lam)) * uShade.z);
+    land = mix(land, cShadeB, (1.0 - smoothstep(uShade.y - e, uShade.y + e, lam)) * uShade.w);
+    float c = iso(vElev, uInt, uSecW * uPx);
+    float ix = iso(vElev, uIdx, uDomW * uPx);
+    land = mix(land, cLichen, c * uSecOp);
+    col = mix(land, cInk, ix * uDomOp);
   }
+  col *= 0.985 + 0.03 * grain(gl_FragCoord.xy / max(uPx, 1.0));
   OUTCOLOR = vec4(col, 1.0);
 }`;
 
@@ -205,24 +209,26 @@ export function createGLRenderer(canvas: HTMLCanvasElement, surf: Surface, s: St
 
   const U = (n: string) => gl!.getUniformLocation(prog, n);
   gl.useProgram(prog);
-  const paper = hexToRgb("#E7E8DE");
+  const t = treatmentFor(s.id);
+  const paper = hexToRgb(PAPER);
+  const [shA, shB] = [t.shade[0], t.shade[t.shade.length - 1]];
   gl.uniform3fv(U("cPaper"), paper);
-  gl.uniform3fv(U("cLichen"), hexToRgb("#84998B"));
-  gl.uniform3fv(U("cInk"), hexToRgb("#263D41"));
-  gl.uniform3fv(U("cWater"), hexToRgb(s.style.water));
+  gl.uniform3fv(U("cLichen"), hexToRgb(LICHEN));
+  gl.uniform3fv(U("cInk"), hexToRgb(INK));
+  gl.uniform3fv(U("cWater"), hexToRgb(t.water));
   gl.uniform3fv(U("cWall"), hexToRgb("#D2D9CB"));
-  gl.uniform1f(U("uInt"), s.interval);
-  gl.uniform1f(U("uIdx"), s.indexInterval);
+  gl.uniform3fv(U("cShadeA"), hexToRgb(shA.fill));
+  gl.uniform3fv(U("cShadeB"), hexToRgb(shB.fill));
+  // Lambert thresholds for the two steps (lit from the north-west, above; flat ground is 0.78,
+  // so only slopes turned from the light are shaded, as on the plate).
+  gl.uniform4f(U("uShade"), 0.7, 0.56, shA.opacity, shB.opacity);
+  gl.uniform1f(U("uInt"), s.interval * t.secondary.every);
+  gl.uniform1f(U("uIdx"), t.dominant.every ?? s.indexInterval);
+  gl.uniform1f(U("uSecOp"), t.secondary.opacity * 0.85);
+  gl.uniform1f(U("uSecW"), t.secondary.width + 0.15);
+  gl.uniform1f(U("uDomW"), t.dominant.weights[1] + 0.2);
+  gl.uniform1f(U("uDomOp"), t.dominant.ink[0]);
   gl.uniform1f(U("uMin"), surf.zmin);
-  const bands = new Float32Array(16);
-  const bandCols = new Float32Array(12);
-  s.bandRanges.slice(0, 4).forEach(([from, to], i) => {
-    const [col, op] = s.style.bands[Math.min(i, s.style.bands.length - 1)] ?? ["#D2D9CB", 0.55];
-    bands.set([from, to ?? 1e9, op, 1], i * 4);
-    bandCols.set(hexToRgb(col), i * 3);
-  });
-  gl.uniform4fv(U("uBand"), bands);
-  gl.uniform3fv(U("uBandCol"), bandCols);
   const L = [-0.45, 0.78, -0.43];
   const ln = Math.hypot(...L);
   gl.uniform3f(U("uLight"), L[0] / ln, L[1] / ln, L[2] / ln);

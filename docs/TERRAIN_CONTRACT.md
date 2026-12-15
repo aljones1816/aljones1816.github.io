@@ -12,11 +12,44 @@ See `docs/SPEC.md` §6–7 for intent.
 |---|---|
 | `terrain/pipeline/**` (scripts, `requirements.txt`, `README.md`) | pipeline |
 | `terrain/candidates/**` (contact sheet, candidate renders; not deployed) | pipeline |
-| `public/terrain/<study-id>/**` (browser assets) | pipeline |
+| `public/terrain/<study-id>/contours.json`, `elevation.bin` (data) | pipeline |
+| `public/terrain/<study-id>/static.svg` (artwork, written by `src/integrations/terrain-render.mjs`) | render layer |
 | `src/data/terrain/<study-id>.json` (one manifest per production study) | pipeline |
 | `src/data/terrain/index.json` (ordered list of production study ids) | pipeline |
-| `src/components/terrain/**` | terrain component |
+| `src/components/terrain/render/**` (treatments + renderer: the art direction) | render layer |
+| `src/components/terrain/**` (everything else) | terrain component |
 | everything else in the site | site |
+
+## Data and rendering are separate layers (v2, 2026-12-15)
+
+The **pipeline** publishes only truthful data: contours at a fine interval, split into runs by
+the measured slope of the ground under them; hillshade rings at fixed land-area quantiles; water;
+the unsmoothed elevation grid; and the manifest with full provenance. It makes no styling
+decisions and no longer writes `static.svg`.
+
+The **render layer** (`src/components/terrain/render/`) owns the art direction:
+
+- `treatments.ts` — one declarative treatment per study (defaults + overrides): the **frame**
+  (a window into the study's real grid, by centre and width; height from the 320:284 aspect),
+  drift, which contours dominate (`dominant.every`, metres) and their stroke weight per slope
+  class, deterministic ink-pressure variation, secondary hairlines (`every` n-th level, lighter
+  and dropped on small plates where they crowd), which hillshade rings to print as aquatint and
+  in what tints, water and shoreline tone, and the resting marker (`dot` or `none`).
+- `svg.ts` — the renderer: data + treatment → SVG markup. Pure, so the same code writes
+  `static.svg` at build time (clipped to the frame) and draws the live plate in the browser
+  (whole grid, plus the survey grid, shown only in Explore). It only selects, clips and groups
+  pipeline geometry; it never moves a vertex.
+- `study.ts` — composition checks: the frame must stay on the grid across the whole drift
+  (the build fails otherwise).
+- `static.ts` + `src/integrations/terrain-render.mjs` — rewrite each `static.svg` when `astro dev`
+  or `astro build` starts, so the committed artwork always matches the treatment.
+
+The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, line hierarchy
+and aquatint steps from the same treatment.
+
+The manifest's `composition.viewport` and `drift` remain the pipeline's *data window* (what the
+grid was sized around). The component shows the treatment's frame instead; Explore can zoom out
+from the frame to the whole grid. `composition.marker` is unchanged and still drives the readout.
 
 ## Coordinate space
 
@@ -101,25 +134,39 @@ can drift through real terrain without running off the data.
 }
 ```
 
-## `contours.json`
+## `contours.json` (version 2)
 
 ```jsonc
 {
+  "version": 2,
   "cols": 400, "rows": 360,
-  "interval": 40, "indexInterval": 200,
+  "interval": 40, "indexInterval": 200,       // indexInterval: the cartographic index, informative
+  "slopeBreaks": [4, 9, 18],                   // degrees: slope classes 0 <4°, 1 4–9°, 2 9–18°, 3 ≥18°
   "levels": [
-    { "elev": 40, "index": false, "d": "M12.3 4.1L13 5.2…Z M…" }  // SVG path data, grid units, 1 decimal
+    // Every level at `interval`. `runs[k]` is the level's contour lines where the smoothed
+    // surface's slope is in class k (SVG path data, grid units, 1 decimal; "" if none). The
+    // runs of a level together are the complete contour; neighbouring runs share an end vertex.
+    { "elev": 40, "index": false, "runs": ["M12.3 4.1L13 5.2…", "M…", "", ""] }
   ],
-  "bands": [                                   // optional subtle fills; from/to in meters, few (≤4)
+  "shade": {                                   // analytic hillshade of the contour surface
+    "sun": { "azimuth": 315, "altitude": 45 }, // degrees
+    "verticalExaggeration": 2.5,               // studies.yaml shade_ve (low relief needs more)
+    "sigma": 1.4,                              // extra smoothing (cells) before shading
+    "rings": [                                 // closed rings (even-odd) around the land whose
+      { "q": 26, "value": 0.61, "d": "…" }     // illumination is below `value`, the q-th land
+    ]                                          // percentile; q ∈ {26, 16, 8}. Never on water.
+  },
+  "bands": [                                   // optional (none in v2 studies); from/to metres
     { "from": 600, "to": 800, "d": "…" }
   ],
   "water": { "d": "…" },                       // optional: polygon(s) of water, grid units
-  "shoreline": { "d": "…" }                    // optional: restrained shoreline stroke
+  "shoreline": { "d": "…" }                    // optional: shoreline stroke
 }
 ```
 
-Paths are ordered low → high elevation. Closed rings end in `Z`; open lines (clipped at the grid
-edge) do not. Target size: ideally ≤ 150 KB gzipped per study.
+Version 1 files had `levels[].d` (the whole level) instead of `runs`; the renderer still accepts
+it as a single class. Closed rings end in `Z`; open lines (clipped at the grid edge, or a run split by slope class) do
+not. Target size: ideally ≤ 150 KB gzipped per study (v2: 34–65 KB).
 
 ## `elevation.bin`
 
@@ -127,12 +174,16 @@ Row-major `Int16` little-endian, `cols × rows` values matching `grid`. Value = 
 **decimeters** (meters × 10, rounded). `-32768` = nodata / water. Used for the survey-point
 readout (bilinear interpolation) and relief mode.
 
-## `static.svg`
+## `static.svg` (render layer)
 
-Self-contained SVG with no script and no external references. `viewBox` equals the default
-viewport (rotation applied). Uses the site palette directly (terrain paper background, lichen
-contours, ink index contours, fog bands). Must look finished on its own: it is the no-JS and
-reduced-motion fallback and the first paint. Target ≤ 150–250 KB uncompressed if practical.
+Self-contained SVG with no script and no external references, written by the render layer from
+`contours.json` and the study's treatment. `viewBox` equals the treatment's frame. Uses the site
+palette directly (terrain paper, ink dominants, lichen hairlines, fog/lichen aquatint, water as
+near-bare paper). Geometry is clipped to the frame (fills exactly, lines one vertex past the
+edge). A `@media (max-width: 480px)` rule in the file drops crowded hairlines (`.lt-crowd`) on
+small plates. No grid, no marker, no text: the component draws annotations, the paper grain is
+a CSS overlay on the plate. Must look finished on its own: it is the no-JS and reduced-motion
+fallback and the first paint (and the image Survey Studio embeds). v2 sizes: 43–96 KB.
 
 ## `index.json`
 
@@ -163,7 +214,7 @@ Additive clarifications from the pipeline side; nothing above changes shape.
   is sized so the rotated viewport stays inside it across the whole drift.
 - **Drift** is in grid axes (unrotated): the viewport moves from `viewport` to
   `viewport + (dx, dy)` over a cycle. The marker lies inside the viewport at both ends.
-- **`static.svg`** has `viewBox="x y w h"` of the viewport, `preserveAspectRatio="xMidYMid slice"`,
+- **`static.svg`** (v1; v2 is described above) has `viewBox="x y w h"` of the viewport, `preserveAspectRatio="xMidYMid slice"`,
   a paper rect large enough for any rotation, and its content in one `<g transform="rotate(…)">`
   in grid units. Strokes use `vector-effect: non-scaling-stroke`, so their widths are screen px at
   any display size. It contains only geometry near the viewport.

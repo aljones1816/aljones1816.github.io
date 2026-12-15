@@ -10,16 +10,6 @@ export interface Rect {
   h: number;
 }
 
-export interface StudyStyle {
-  /** CSS declarations for ordinary contours, index contours, km grid and shoreline. */
-  c: string;
-  i: string;
-  g: string;
-  s: string;
-  /** [fill, opacity] per elevation band, in band order. */
-  bands: [string, number][];
-  water: string;
-}
 
 export interface StudyData {
   id: string;
@@ -37,7 +27,7 @@ export interface StudyData {
   originX: number;
   originY: number;
   geo: [number, number, number, number, number, number]; // a b c d e f
-  view: Rect; // default viewport
+  view: Rect; // default viewport: the treatment's frame, a window into the grid
   rot: number; // degrees clockwise about the viewport centre
   drift: [number, number];
   cycle: number; // seconds for one full ambient cycle (out and back)
@@ -51,10 +41,9 @@ export interface StudyData {
   maxVE: number;
   water: boolean;
   sigma: number; // pipeline smoothing, cells
-  gridSpacing: number; // km grid spacing in metres
-  style: StudyStyle;
-  /** Elevation bands [from, to|null] in metres, as filled in the contour artwork. */
-  bandRanges: [number, number | null][];
+  gridSpacing: number; // survey-grid spacing in metres (Explore only)
   /** Resting marker as [left%, top%] of the default viewport. */
   mk: [number, number];
+  /** Whether the small resting survey point is shown (treatment + in frame). */
+  restDot: boolean;
 }

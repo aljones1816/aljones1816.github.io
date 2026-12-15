@@ -34,6 +34,12 @@ export interface Explorer {
 }
 
 const MAX_ZOOM = 4;
+
+/** Explore can zoom out past the resting frame to the study's whole grid (the frame is a crop:
+ * the context, and the survey grid, live here). Zoom 1 = the frame. */
+function minZoom(s: { view: { w: number; h: number }; cols: number; rows: number }): number {
+  return Math.min(1, s.view.w / Math.min(s.cols, (s.rows * s.view.w) / s.view.h));
+}
 const VE_STEPS = [1, 2, 4, 8, 16]; // 16× only where the manifest allows it (very low relief)
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -137,7 +143,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     drawSurvey();
     const z = study().view.w / cam.w;
     zoomIn.disabled = !canMove || z >= MAX_ZOOM - 1e-6;
-    zoomOut.disabled = !canMove || z <= 1 + 1e-6;
+    zoomOut.disabled = !canMove || z <= minZoom(study()) + 1e-6;
   }
 
   function animateCam(to: Camera, ms: number, done?: () => void) {
@@ -171,7 +177,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     const s = study();
     const r = stageRect();
     const z0 = s.view.w / cam.w;
-    const z1 = Math.min(MAX_ZOOM, Math.max(1, z0 * factor));
+    const z1 = Math.min(MAX_ZOOM, Math.max(minZoom(s), z0 * factor));
     if (Math.abs(z1 - z0) < 1e-6) return;
     const fx = (cx - r.left) / r.width;
     const fy = (cy - r.top) / r.height;
@@ -323,7 +329,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
         const s = study();
         const r = stageRect();
         const z0 = s.view.w / pinch.cam.w;
-        const z1 = Math.min(MAX_ZOOM, Math.max(1, (z0 * m.d) / Math.max(pinch.d, 1)));
+        const z1 = Math.min(MAX_ZOOM, Math.max(minZoom(s), (z0 * m.d) / Math.max(pinch.d, 1)));
         const fx = (pinch.mx - r.left) / r.width;
         const fy = (pinch.my - r.top) / r.height;
         const u = pinch.cam.x + fx * pinch.cam.w;

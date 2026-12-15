@@ -1,23 +1,18 @@
 /**
- * Live contour rendering (lazy chunk). Builds an SVG from contours.json that is drawn exactly
- * like the pipeline's static.svg (same paths, weights and tones, read from it at build time),
- * then swaps it in underneath the marker. Because it covers the whole processing grid, not
- * just the default viewport, the composition can drift through real terrain.
+ * Live contour rendering (lazy chunk). Draws the study from contours.json with the very same
+ * renderer and treatment that wrote the build-time static.svg (../render/), then swaps it in
+ * underneath the marker. It covers the whole processing grid, not just the frame, so the
+ * composition can drift through real terrain and Explore can pan and zoom out across it. The
+ * survey grid is drawn too, hidden until Explore.
  */
 import type { Layer } from "./layer";
 import type { StudyData } from "./types";
-import { gridToView, pivot, type Camera } from "./geom";
+import { gridToView, type Camera } from "./geom";
+import { renderSvg, type ContoursV2 } from "../render/svg";
+import { treatmentFor } from "../render/treatments";
 
-export interface Contours {
-  cols: number;
-  rows: number;
-  levels: { elev: number; index: boolean; d: string }[];
-  bands?: { from: number; to: number | null; d: string }[];
-  water?: { d: string };
-  shoreline?: { d: string };
-}
+export type Contours = ContoursV2;
 
-const NS = "http://www.w3.org/2000/svg";
 const cache = new Map<string, Promise<Contours>>();
 
 export function loadContours(s: StudyData): Promise<Contours> {
@@ -33,55 +28,18 @@ export function loadContours(s: StudyData): Promise<Contours> {
   return p;
 }
 
-/** Projected-grid (UTM) lines across the whole grid, at the static artwork's spacing. */
-function gridPath(s: StudyData): string {
-  const sp = s.gridSpacing;
-  const out: string[] = [];
-  for (let E = Math.ceil(s.originX / sp) * sp; E < s.originX + s.cols * s.cell; E += sp) {
-    out.push(`M${((E - s.originX) / s.cell).toFixed(1)} 0V${s.rows}`);
-  }
-  for (let N = Math.ceil((s.originY - s.rows * s.cell) / sp) * sp; N < s.originY; N += sp) {
-    out.push(`M0 ${((s.originY - N) / s.cell).toFixed(1)}H${s.cols}`);
-  }
-  return out.join("");
-}
-
 export async function attachLive(layer: Layer): Promise<void> {
   if (layer.live) return;
   const s = layer.study;
   const c = await loadContours(s);
-  const svg = document.createElementNS(NS, "svg");
+  const markup = renderSvg(c, s, treatmentFor(s.id), { grid: true });
+  const tpl = document.createElement("template");
+  tpl.innerHTML = markup;
+  const svg = tpl.content.firstElementChild as SVGSVGElement;
   svg.setAttribute("class", "terrain__live");
-  svg.setAttribute("viewBox", `${s.view.x} ${s.view.y} ${s.view.w} ${s.view.h}`);
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
-  const g = document.createElementNS(NS, "g");
-  if (s.rot) {
-    const [cx, cy] = pivot(s);
-    g.setAttribute("transform", `rotate(${s.rot} ${cx} ${cy})`);
-  }
-  svg.append(g);
-
-  const add = (d: string | undefined, style: string) => {
-    if (!d) return;
-    const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", d);
-    p.setAttribute("style", style);
-    g.append(p);
-  };
-  const line = "fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;";
-  const fill = (f: string, o: number) => `fill:${f};fill-opacity:${o};fill-rule:evenodd;stroke:none`;
-
-  add(c.water?.d, fill(s.style.water, 1));
-  (c.bands ?? []).forEach((b, k) => {
-    const [f, o] = s.style.bands[Math.min(k, s.style.bands.length - 1)] ?? ["#D2D9CB", 0.55];
-    add(b.d, fill(f, o));
-  });
-  add(gridPath(s), line + s.style.g);
-  add(c.levels.filter((l) => !l.index).map((l) => l.d).join(""), line + s.style.c);
-  add(c.levels.filter((l) => l.index).map((l) => l.d).join(""), line + s.style.i);
-  add(c.shoreline?.d, line + s.style.s);
 
   layer.stage.insertBefore(svg, layer.marker);
   layer.live = svg;

@@ -48,6 +48,8 @@
       "5 hydro-flattened water surface(s) detected: 0.89 m (2.316 km²), 0.42 m (0.692 km²), 0.58 m (1.168 km²), 0.58 m (0.511 km²), 0.07 m (15.715 km²)",
       "land-only (normalized) gaussian smoothing, sigma=2.0 cells",
       "contours by marching squares (scikit-image) on the smoothed surface",
+      "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
+      "hillshade rings (sun az 315°, alt 45°, VE 1, extra smoothing sigma 1.4 cells) at land-area quantiles 26%, 16%, 8%",
       "elevation.bin holds the resampled, unsmoothed land elevation"
     ],
     "waterBodies": [

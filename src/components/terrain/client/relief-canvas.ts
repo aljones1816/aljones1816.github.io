@@ -6,6 +6,7 @@
  */
 import type { StudyData } from "./types";
 import { fit, type Pose, type Renderer, type Surface } from "./relief";
+import { PAPER, treatmentFor } from "../render/treatments";
 
 const SS = 2; // sub-cells per cell for smoother slab edges
 
@@ -75,16 +76,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement, surf: Surface, s
   }
   slabs.sort((a, b) => a.to - b.to || (a.water ? 1 : 0) - (b.water ? 1 : 0));
 
-  const band = (L: number) => {
-    let col = "#E7E8DE";
-    s.bandRanges.forEach(([from, to], i) => {
-      if (L >= from && (to === null || L < to)) {
-        const [c, o] = s.style.bands[Math.min(i, s.style.bands.length - 1)] ?? ["#D2D9CB", 0.55];
-        col = mixHex("#E7E8DE", c, o);
-      }
-    });
-    return col;
-  };
+  const waterFill = treatmentFor(s.id).water;
 
   return {
     kind: "canvas",
@@ -117,12 +109,12 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement, surf: Surface, s
       };
       const liftPx = k * sc * ce;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = "#E7E8DE";
+      ctx.fillStyle = PAPER;
       ctx.fillRect(0, 0, Wp, Hp);
       for (const sl of slabs) {
         if (sl.water) {
           place(sl.to);
-          ctx.fillStyle = s.style.water;
+          ctx.fillStyle = waterFill;
           ctx.fill(sl.path);
           continue;
         }
@@ -134,7 +126,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement, surf: Surface, s
           ctx.fill(sl.path);
         }
         place(sl.to);
-        ctx.fillStyle = band(sl.to);
+        ctx.fillStyle = PAPER;
         ctx.fill(sl.path);
       }
     },
@@ -142,11 +134,4 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement, surf: Surface, s
       canvas.width = canvas.height = 0;
     },
   };
-}
-
-function mixHex(a: string, b: string, t: number): string {
-  const pa = parseInt(a.slice(1), 16);
-  const pb = parseInt(b.slice(1), 16);
-  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
-  return `rgb(${ch(16)} ${ch(8)} ${ch(0)})`;
 }
