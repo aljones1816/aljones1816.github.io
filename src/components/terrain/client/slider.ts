@@ -55,6 +55,8 @@ interface Frame {
   markup: string | null;
   el: SVGSVGElement | null;
   used: number;
+  /** The keyframe's lit image, decoded ahead of use (see decode()); null until then. */
+  img: HTMLImageElement | null;
 }
 
 const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string> = {}) => {
@@ -262,19 +264,39 @@ export function createSunSlider(host: SliderHost): SunSlider {
         return;
       }
       f.markup = r.markup;
+      f.img = await decode(r.markup);
+      if (g !== gen) return;
       stats.n++;
       stats.ms += r.ms;
       stats.bytes += r.markup.length;
       // Grow the ready run while its neighbours are in.
       if (hi < lo) lo = hi = i;
-      while (lo > 0 && frames[lo - 1].markup) lo--;
-      while (hi < n - 1 && frames[hi + 1].markup) hi++;
+      while (lo > 0 && frames[lo - 1].img) lo--;
+      while (hi < n - 1 && frames[hi + 1].img) hi++;
       drawReady();
       fig.dataset.kf = `${stats.n}/${n}`;
       fig.dataset.kfWorkerMs = String(Math.round(stats.ms));
       fig.dataset.kfWallMs = String(Math.round(performance.now() - stats.t0));
       fig.dataset.kfBytes = String(stats.bytes);
     }
+  }
+
+  /** Decode a keyframe's image before it can be shown. An SVG <image> is decoded the first time
+   * it paints, so without this the first drag over each keyframe flashes its flat ground for a
+   * frame or two. Decoding through an <img> with the same data URL (off the main thread) fills
+   * the browser's image cache the SVG then draws from; the element is kept with the frame so the
+   * decoded image stays wanted while the keyframes exist. */
+  async function decode(markup: string): Promise<HTMLImageElement> {
+    const img = new Image();
+    const m = /<image href="([^"]+)"/.exec(markup);
+    if (!m) return img;
+    img.src = m[1];
+    try {
+      await img.decode();
+    } catch {
+      /* undecodable here: the SVG will still draw it, at worst late */
+    }
+    return img;
   }
 
   function setLayer(l: Layer | null) {
@@ -303,7 +325,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     step = span() / n;
     frames = Array.from({ length: n + 1 }, (_, i) => {
       const t = Math.round(win!.dawn + i * step);
-      return { t, sky: skyAt(new Date(t), lat, lon), markup: null, el: null, used: 0 };
+      return { t, sky: skyAt(new Date(t), lat, lon), markup: null, el: null, used: 0, img: null };
     });
     localClock(new Date(), tz); // warm the zone's formatter before anyone drags
     drawPlot();
