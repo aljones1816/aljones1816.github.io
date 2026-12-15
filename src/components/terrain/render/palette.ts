@@ -18,10 +18,10 @@
  * Shadow geometry is identical in every palette: it comes from layer 1 only. Pure (no DOM, no
  * Node APIs): used by the build (time-neutral first paint), the sheets and the browser worker.
  */
-import { castShadows, lambert, type Normals, type Surface } from "./shade.ts";
+import { castShadows, lambert, normals, refine, type Normals, type Surface } from "./shade.ts";
 import type { Sky } from "./sun.ts";
 import { contrastGain } from "./plate.ts";
-import { activeRamp, rampLut, smoothstep, weights, type RasterStyle } from "./ramp.ts";
+import { skyLut, smoothstep, weights, type RasterStyle } from "./ramp.ts";
 
 export * from "./ramp.ts";
 
@@ -78,17 +78,22 @@ export function toneField(s: Surface, N: Normals, cell: number, sky: Sky | null,
     const alt = sky ? sky.sun.altitude : 90;
     const L = lambert(N, sky ? az : 0, alt);
     if (sky && alt > 0 && alt < 89) castShadowsSoft(s, cell, { azimuth: az, altitude: alt, ve, cast: true }, L);
-    const flat = Math.sin((Math.min(90, Math.max(0.5, alt)) * Math.PI) / 180);
+    // Light is measured against what open flat ground receives, but never against less than a
+    // 14° sun: under a low sun flat ground is grazed, and the faces turned to the sun keep a
+    // range of tones (modelling) instead of all clipping to the highlight.
+    const flat = Math.sin((Math.min(90, Math.max(14, alt)) * Math.PI) / 180);
     // No sky (the time-neutral first paint, lit from overhead): a gentler grade, tone by steepness.
     const gain = sky ? Math.max(1, contrastGain(alt) * style.contrast) : 2.6;
+    // Highlight range: wider as the sun gets low, for the same reason.
+    const span = 0.45 + 0.5 * smoothstep(14, 4, alt);
     const { shade, lit: litT } = style.day;
     for (let i = 0; i < n; i++) {
-      const r = Math.max(0, L[i]) / flat; // 1 = open flat ground
+      const r = Math.max(0, L[i]) / flat; // 1 = open flat ground (high sun)
       const rg = r > 0 ? Math.max(0, 1 + (r - 1) * gain) : 0;
       const ts = shade * amb[i] * amb[i];
       lit[i] = daySum * smoothstep(0, 0.35, r);
       // shade → `lit` as the light reaches that of open flat ground; faces turned to it climb to 1
-      t[i] = daySum * Math.min(1, ts + (litT - ts) * Math.min(rg, 1) + (1 - litT) * clamp01((rg - 1) / 0.45));
+      t[i] = daySum * Math.min(1, ts + (litT - ts) * Math.min(rg, 1) + (1 - litT) * clamp01((rg - 1) / span));
     }
   }
   if (restSum > 0) {
@@ -205,8 +210,8 @@ export function paint(s: Surface, f: ToneField, sky: Sky | null, style: RasterSt
   const kx = W / (x1 - x0);
   const ky = H / (y1 - y0);
   const { t, lit } = f;
-  const lutShade = rampLut(activeRamp(style, weights(sky), 0));
-  const lutLit = rampLut(activeRamp(style, weights(sky), 1));
+  const lutShade = skyLut(style, weights(sky), 0);
+  const lutLit = skyLut(style, weights(sky), 1);
   const post = style.posterise;
   // Graphic styles cut the range this sky can reach (a moonless night reaches only the bottom
   // of the ramp), so the four tones stay four tones at every hour.
@@ -236,7 +241,7 @@ export function paint(s: Surface, f: ToneField, sky: Sky | null, style: RasterSt
       const la = lit[r0 * cols + c0] * (1 - fx) + lit[r0 * cols + c1] * fx;
       const lb = lit[r1 * cols + c0] * (1 - fx) + lit[r1 * cols + c1] * fx;
       // warmth belongs to lit surfaces: none in the lower (shaded) part of the ramp
-      const d = (la * (1 - fy) + lb * fy) * smoothstep(0.5, 0.78, v);
+      const d = (la * (1 - fy) + lb * fy) * smoothstep(0.3, 0.62, v);
       const li = Math.round(clamp01(v) * 255) * 3;
       const o = (py * W + px) * 4;
       rgba[o] = lutShade[li] + (lutLit[li] - lutShade[li]) * d;
@@ -247,3 +252,49 @@ export function paint(s: Surface, f: ToneField, sky: Sky | null, style: RasterSt
   }
   return { rgba, w: W, h: H, x: x0, y: y0, gw: x1 - x0, gh: y1 - y0 };
 }
+
+// ── The plate as the browser and the build make it ────────────────────────
+
+/** The surface the light is evaluated on: the smoothed grid refined k× (shade.ts refine), with
+ * its normals. Normals by central differences on the fine lattice span one grid cell instead of
+ * two, which is what keeps small ridges defined (round 8). */
+export interface Lattice {
+  s: Surface;
+  N: Normals;
+  /** Refinement factor and the fine lattice's cell size (m). */
+  k: number;
+  cell: number;
+}
+
+export function lattice(base: Surface, cell: number, ve: number, k = 2): Lattice {
+  const s = k > 1 ? refine(base, k) : base;
+  return { s, N: normals(s, cell / k, ve), k, cell: cell / k };
+}
+
+export interface PlatePixels {
+  /** Placement in grid units of the original grid. */
+  raster: PlateRaster;
+  /** Tone position per original grid cell (0–255), for the contours' ink (RenderOptions.toneAt). */
+  tone: Uint8Array;
+  cols: number;
+  rows: number;
+}
+
+/** Light and print a plate: `scale` pixels per original grid cell, optional crop in grid units. */
+export function platePixels(L: Lattice, sky: Sky | null, style: RasterStyle, ve: number, req: { scale: number; crop?: RasterRequest["crop"] }): PlatePixels {
+  const { s, N, k } = L;
+  const f = toneField(s, N, L.cell, sky, style, ve);
+  const c = req.crop;
+  const r = paint(s, f, sky, style, { scale: req.scale / k, crop: c && { x: c.x * k, y: c.y * k, w: c.w * k, h: c.h * k }, ve });
+  const cols = s.cols / k;
+  const rows = s.rows / k;
+  const tone = new Uint8Array(cols * rows);
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      let a = 0;
+      for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) a += f.t[(y * k + j) * s.cols + x * k + i];
+      tone[y * cols + x] = Math.round(clamp01(a / (k * k)) * 255);
+    }
+  return { raster: { ...r, x: r.x / k, y: r.y / k, gw: r.gw / k, gh: r.gh / k }, tone, cols, rows };
+}
+

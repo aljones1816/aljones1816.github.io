@@ -12,9 +12,9 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import zlib from "node:zlib";
 import { renderSvg, type ContoursV2, type RenderOptions, type ShadeLayer } from "./svg.ts";
-import { normals, surface, tones } from "./shade.ts";
+import { surface, tones } from "./shade.ts";
 import { planPlate } from "./plate.ts";
-import { inks, paint, STYLES, toneField, weights, type PlateRaster } from "./palette.ts";
+import { inks, lattice, platePixels, STYLES, toneSampler, weights, type PlateRaster } from "./palette.ts";
 import { compose, type ManifestLike } from "./study.ts";
 import { isRaster, treatmentFor } from "./treatments.ts";
 
@@ -100,16 +100,15 @@ export async function renderStatics(root: string): Promise<{ id: string; bytes: 
         // Time-neutral first paint: light from overhead, tone by steepness alone, clipped to the
         // frame (plus the same margin as the vector clip).
         const style = STYLES[t.preset];
-        const surf = surface(grid, t.light.sigma * style.sigma);
-        const N = normals(surf, m.grid.cellSizeMeters, t.light.ve);
+        const L = lattice(surface(grid, t.light.sigma * style.sigma), m.grid.cellSizeMeters, t.light.ve);
         const mg = Math.max(view.w, view.h) * 0.04 + 2;
         const crop = { x: view.x - mg, y: view.y - mg, w: view.w + 2 * mg, h: view.h + 2 * mg };
-        const px = paint(surf, toneField(surf, N, m.grid.cellSizeMeters, null, style, t.light.ve), null, style, {
-          scale: STATIC_SCALE,
-          crop,
-          ve: t.light.ve,
-        });
-        opts = { raster: { href: await encode(px), x: px.x, y: px.y, w: px.gw, h: px.gh }, inks: inks(style, weights(null)) };
+        const { raster: px, tone, cols, rows } = platePixels(L, null, style, t.light.ve, { scale: STATIC_SCALE, crop });
+        opts = {
+          raster: { href: await encode(px), x: px.x, y: px.y, w: px.gw, h: px.gh },
+          inks: inks(style, weights(null)),
+          toneAt: toneSampler(tone, cols, rows),
+        };
       } else {
         const shade: ShadeLayer[] = [];
         for (const job of planPlate(t, null).jobs) {

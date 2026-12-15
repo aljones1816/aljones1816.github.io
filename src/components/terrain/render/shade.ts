@@ -190,6 +190,35 @@ export function normals(s: Surface, cell: number, ve: number): Normals {
   return { nx, ny, nz };
 }
 
+/** The smoothed surface resampled k× finer (Catmull-Rom on elevation; land/water by nearest
+ * cell), so light can be evaluated between the grid's cell centres. A smooth interpolant of the
+ * same values: it adds resolution for the lighting, never relief (no new landforms). */
+export function refine(s: Surface, k: number): Surface {
+  const C = s.cols * k;
+  const R = s.rows * k;
+  const z = new Float32Array(C * R);
+  const land = new Uint8Array(C * R);
+  const at = (x: number, y: number) => s.z[Math.min(s.rows - 1, Math.max(0, y)) * s.cols + Math.min(s.cols - 1, Math.max(0, x))];
+  const cr = (p0: number, p1: number, p2: number, p3: number, f: number) =>
+    0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
+  const row = new Float32Array(4);
+  for (let Y = 0; Y < R; Y++) {
+    const gy = (Y + 0.5) / k - 0.5;
+    const y0 = Math.floor(gy);
+    const fy = gy - y0;
+    const ly = Math.min(s.rows - 1, Math.max(0, Math.round(gy)));
+    for (let X = 0; X < C; X++) {
+      const gx = (X + 0.5) / k - 0.5;
+      const x0 = Math.floor(gx);
+      const fx = gx - x0;
+      for (let j = 0; j < 4; j++) row[j] = cr(at(x0 - 1, y0 - 1 + j), at(x0, y0 - 1 + j), at(x0 + 1, y0 - 1 + j), at(x0 + 2, y0 - 1 + j), fx);
+      z[Y * C + X] = cr(row[0], row[1], row[2], row[3], fy);
+      land[Y * C + X] = s.land[ly * s.cols + Math.min(s.cols - 1, Math.max(0, Math.round(gx)))];
+    }
+  }
+  return { cols: C, rows: R, z, land };
+}
+
 /** Lambert cosine for a light (no shadows); a flat cell receives sin(altitude). */
 export function lambert(N: Normals, azimuth: number, altitude: number): Float32Array {
   const a = (azimuth * Math.PI) / 180;

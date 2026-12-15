@@ -53,9 +53,13 @@ export interface RenderOptions {
   /** Continuous plate (render/palette.ts): the lit image, placed in grid units, under the
    * vector water and contours… */
   raster?: { href: string; x: number; y: number; w: number; h: number };
-  /** …and the colours of the vector layer for this sky. With inks, contours print in three
-   * levels: primary (the study's chosen levels), secondary (index), fine (the rest). */
+  /** …and the colours of the vector layer for this sky. With inks, contours print in two levels
+   * at rest: primary (the study's chosen levels) and one intermediate real contour between
+   * adjacent primaries (dropped where it would crowd on screen); every other level is Explore's. */
   inks?: Inks;
+  /** The plate's tone position (0–1) at grid coordinates: contours crossing deep shade take
+   * the pale ink (Inks.lineOnDark), so they keep their contrast against what they cross. */
+  toneAt?: (x: number, y: number) => number;
 }
 
 export interface ShadeLayer {
@@ -212,11 +216,16 @@ export function inkNoise(seed: number, x: number, y: number, scale: number): num
 
 /** Split lines where the ink field crosses the threshold (runs share their end vertex). */
 function splitInk(polys: Poly[], heavy: (p: Pt) => boolean): [Poly[], Poly[]] {
+  return splitRuns(polys, (pts) => pts.map(heavy));
+}
+
+/** Split lines into [false-runs, true-runs] by per-vertex flags. */
+function splitRuns(polys: Poly[], flagsOf: (pts: Pt[]) => boolean[]): [Poly[], Poly[]] {
   const lo: Poly[] = [];
   const hi: Poly[] = [];
   for (const p of polys) {
     const pts = p.closed ? [...p.pts, p.pts[0]] : p.pts;
-    const k = pts.map(heavy);
+    const k = flagsOf(pts);
     if (k.every((v) => v === k[0])) {
       (k[0] ? hi : lo).push(p);
       continue;
@@ -231,6 +240,55 @@ function splitInk(polys: Poly[], heavy: (p: Pt) => boolean): [Poly[], Poly[]] {
     }
   }
   return [lo, hi];
+}
+
+/** Per-vertex "over deep shade" flags for one contour: the ground tone is averaged along the
+ * line (±SMOOTH grid units of arc), switched with hysteresis around `below`, and runs shorter
+ * than MIN_RUN grid units are absorbed by their neighbours, so the ink changes colour once where
+ * a line enters a shadow rather than flickering along its edge. */
+function darkFlags(toneAt: (x: number, y: number) => number, below: number) {
+  const SMOOTH = 2.5;
+  const MIN_RUN = 6;
+  const BAND = 0.04;
+  return (pts: Pt[]): boolean[] => {
+    const n = pts.length;
+    const s = new Float64Array(n);
+    for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const t = pts.map((p) => toneAt(p[0], p[1]));
+    const m = new Float64Array(n);
+    let a = 0;
+    let b = 0;
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      while (b < n && s[b] <= s[i] + SMOOTH) sum += t[b++];
+      while (s[a] < s[i] - SMOOTH) sum -= t[a++];
+      m[i] = sum / (b - a);
+    }
+    const k: boolean[] = new Array(n);
+    let on = m[0] < below;
+    for (let i = 0; i < n; i++) {
+      if (on && m[i] > below + BAND) on = false;
+      else if (!on && m[i] < below - BAND) on = true;
+      k[i] = on;
+    }
+    // Absorb short runs (repeat until stable; each pass merges the shortest offenders).
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      let st = 0;
+      for (let i = 1; i <= n; i++) {
+        if (i === n || k[i] !== k[st]) {
+          const len = s[Math.min(i, n - 1)] - s[st];
+          if (len < MIN_RUN && (st > 0 || i < n)) {
+            for (let j = st; j < i; j++) k[j] = !k[j];
+            changed = true;
+          }
+          st = i;
+        }
+      }
+      if (!changed) break;
+    }
+    return k;
+  };
 }
 
 // ── Survey grid ───────────────────────────────────────────────────────────
@@ -270,34 +328,49 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
   const lineSet = preset.lines.set;
   const isIndex = (e: number) => near(e % s.indexInterval, 0) || near(e % s.indexInterval, s.indexInterval);
   const secEvery = s.interval * t.secondary.every;
-  const fineEvery = s.interval * Math.max(1, Math.ceil(s.indexInterval / 2 / s.interval));
   const nClass = 4;
   const domByClass: Poly[][] = Array.from({ length: nClass }, () => []);
   const secOpen: Poly[] = [];
   const secCrowd: Poly[] = [];
-  const idxLines: Poly[] = [];
   const inked = preset.lines.opacity > 0;
+  // Continuous plates: the intermediate level between each pair of adjacent primaries: the real
+  // contour level nearest their midpoint (ties to the lower), strictly between them.
+  const intermediate = new Map<number, number>(); // level → distance to its primaries (m)
+  if (o.inks) {
+    const prim = [...t.dominant].sort((a, b) => a - b);
+    const have = c.levels.map((l) => l.elev);
+    for (let i = 0; i + 1 < prim.length; i++) {
+      const [a, b] = [prim[i], prim[i + 1]];
+      const mid = (a + b) / 2;
+      let best: number | null = null;
+      for (const e of have) if (e > a + 1e-6 && e < b - 1e-6 && (best === null || Math.abs(e - mid) < Math.abs(best - mid) - 1e-6)) best = e;
+      if (best !== null) intermediate.set(best, Math.min(best - a, b - best));
+    }
+  }
+  // Line spacing on screen between an intermediate and its primaries, per slope class (upper
+  // bound of the class's slope), on the smallest plate (349 CSS px across the frame): runs
+  // where it would fall under MIN_GAP px are left out.
+  const MIN_GAP = 5;
+  const breaks = c.slopeBreaks ?? [4, 9, 18];
+  const classMax = [...breaks, 35];
+  const pxPerUnit = 349 / v.w;
+  const roomy = (dz: number, k: number) => (dz / Math.tan((classMax[Math.min(k, classMax.length - 1)] * Math.PI) / 180) / s.cell) * pxPerUnit >= MIN_GAP;
+  const interLines: Poly[] = [];
   for (const lv of c.levels) {
     const runs = lv.runs ?? [lv.d ?? "", "", "", ""];
     const dominant = o.inks
       ? t.dominant.some((e) => near(e, lv.elev))
       : inked && (lineSet === "index" ? isIndex(lv.elev) : t.dominant.some((e) => near(e, lv.elev)));
-    const index = !!o.inks && !dominant && isIndex(lv.elev);
     const onStep = (e: number, step: number) => near(e % step, 0) || near(e % step, step);
-    const secondary = !!o.secondaries && !dominant && !index && onStep(lv.elev, secEvery);
-    // Continuous plates: fine contours at rest, about one between index contours, on
-    // gentle ground only (crowded steep runs would alias on a small plate).
-    const fine = !!o.inks && !dominant && !index && onStep(lv.elev, fineEvery);
-    if (!dominant && !secondary && !index && !fine) continue;
+    const inter = o.inks && !dominant ? intermediate.get(lv.elev) : undefined;
+    const secondary = !!o.secondaries && !dominant && onStep(lv.elev, secEvery);
+    if (!dominant && !secondary && inter === undefined) continue;
     runs.forEach((d, k) => {
       if (!d) return;
       const polys = lines(d);
       if (dominant) domByClass[Math.min(k, nClass - 1)].push(...polys);
-      else if (index) idxLines.push(...polys);
-      else if (o.inks) {
-        if (fine && k < t.secondary.crowdFrom) secOpen.push(...polys);
-        else if (secondary) secCrowd.push(...polys);
-      } else (k >= t.secondary.crowdFrom ? secCrowd : secOpen).push(...polys);
+      else if (inter !== undefined && roomy(inter, k)) interLines.push(...polys);
+      else if (secondary) (k >= t.secondary.crowdFrom ? secCrowd : secOpen).push(...polys);
     });
   }
 
@@ -326,15 +399,23 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     }
     path(serialise(fills(c.water?.d)), fill(k.water));
     if (o.grid) path(gridPath(s), `${LINE}stroke:${k.line};stroke-width:0.5px;stroke-opacity:${+(0.1 * sc).toFixed(3)}`, "lt-grid");
-    path(serialise(secCrowd), stroke(k.line, L.fine.width, L.fine.opacity * sc), "lt-sec lt-crowd");
-    path(serialise(secOpen), stroke(k.line, L.fine.width, L.fine.opacity * sc), "lt-fine");
-    path(serialise(idxLines), stroke(k.line, L.secondary.width, L.secondary.opacity * sc));
+    // Explore only: every other level as hairlines (crowded steep runs dropped on small plates).
+    path(serialise(secCrowd), stroke(k.line, 0.55, 0.3 * sc), "lt-sec lt-crowd");
+    path(serialise(secOpen), stroke(k.line, 0.55, 0.36 * sc), "lt-sec");
+    // At rest: intermediate, then primary; each split where it crosses deep shade.
+    const dark = o.toneAt ? darkFlags(o.toneAt, k.darkBelow) : null;
+    const inked2 = (polys: Poly[], w: number, op: number) => {
+      const [onLight, onDark] = dark ? splitRuns(polys, dark) : [polys, []];
+      path(serialise(onLight), stroke(k.line, w, op));
+      path(serialise(onDark), stroke(k.lineOnDark, w, op * k.darkOpacity));
+    };
+    inked2(interLines, L.intermediate.width, L.intermediate.opacity * sc);
     const weight = [0.9, 1, 1.06, 1.12];
     domByClass.forEach((polys, j) => {
       const [lo, hi] = splitInk(polys, heavy);
       const w = +(L.primary.width * weight[j]).toFixed(2);
-      path(serialise(lo), stroke(k.line, w, L.primary.opacity * sc * 0.88));
-      path(serialise(hi), stroke(k.line, w, L.primary.opacity * sc));
+      inked2(lo, w, L.primary.opacity * sc * 0.88);
+      inked2(hi, w, L.primary.opacity * sc);
     });
     path(serialise(lines(c.shoreline?.d)), stroke(k.line, t.shore.width, t.shore.opacity * sc));
   } else {

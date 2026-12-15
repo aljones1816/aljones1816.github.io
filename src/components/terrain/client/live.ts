@@ -18,7 +18,7 @@ import { lightState, now } from "./light-state";
 import { renderSvg, type ContoursV2, type RenderOptions, type ShadeLayer } from "../render/svg";
 import { isRaster, treatmentFor, type RasterPreset } from "../render/treatments";
 import { planPlate, type ToneJob } from "../render/plate";
-import { inks, STYLES, weights } from "../render/ramp";
+import { inks, STYLES, toneSampler, weights } from "../render/ramp";
 import { skyAt, skyCaption, type Sky } from "../render/sun";
 import type { RasterJob, ToneRequest, ToneResponse } from "./sun-worker";
 
@@ -133,26 +133,25 @@ function encodeHere(rgba: Uint8ClampedArray, w: number, h: number): string {
  * shows cells, even on a large plate. */
 const SCALE = 2;
 
-/** The continuous plate's image for this sky (worker, else main thread). */
-async function rasterFor(s: StudyData, preset: RasterPreset, sky: Sky): Promise<{ href: string; ms: number }> {
+/** The continuous plate's image for this sky (worker, else main thread), and its tone grid. */
+async function rasterFor(s: StudyData, preset: RasterPreset, sky: Sky): Promise<{ href: string; tone: Uint8Array; ms: number }> {
   const t = treatmentFor(s.id, preset);
   const style = STYLES[preset];
   const job: RasterJob = { sky, style: preset, ve: t.light.ve, sigma: t.light.sigma * style.sigma, scale: SCALE };
   try {
     const r = await ask(s, { jobs: [], raster: job });
-    if (r.href) return { href: r.href, ms: r.ms ?? 0 };
-    if (r.rgba) return { href: encodeHere(r.rgba, r.w!, r.h!), ms: r.ms ?? 0 };
+    if (r.href && r.tone) return { href: r.href, tone: r.tone, ms: r.ms ?? 0 };
+    if (r.rgba && r.tone) return { href: encodeHere(r.rgba, r.w!, r.h!), tone: r.tone, ms: r.ms ?? 0 };
   } catch {
     /* fall through to the main thread */
   }
   const e = await loadElevation(s);
   const t0 = performance.now();
-  const { surface, normals } = await import("../render/shade");
-  const { paint, toneField } = await import("../render/palette");
-  const surf = surface({ cols: s.cols, rows: s.rows, data: e.data }, job.sigma);
-  const N = normals(surf, s.cell, job.ve);
-  const px = paint(surf, toneField(surf, N, s.cell, sky, style, job.ve), sky, style, { scale: SCALE, ve: job.ve });
-  return { href: encodeHere(px.rgba, px.w, px.h), ms: performance.now() - t0 };
+  const { surface } = await import("../render/shade");
+  const { lattice, platePixels } = await import("../render/palette");
+  const L = lattice(surface({ cols: s.cols, rows: s.rows, data: e.data }, job.sigma), s.cell, job.ve);
+  const { raster: px, tone } = platePixels(L, sky, style, job.ve, { scale: SCALE });
+  return { href: encodeHere(px.rgba, px.w, px.h), tone, ms: performance.now() - t0 };
 }
 
 interface Lit {
@@ -170,8 +169,9 @@ async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
     const k = inks(STYLES[preset], weights(sky));
     if (bare) return { opts: { inks: k }, ms: 0, kind: "none" };
     try {
-      const { href, ms } = await rasterFor(s, preset, sky);
-      return { opts: { inks: k, raster: { href, x: 0, y: 0, w: s.cols, h: s.rows } }, ms, kind: "raster" };
+      const { href, tone, ms } = await rasterFor(s, preset, sky);
+      const toneAt = toneSampler(tone, s.cols, s.rows);
+      return { opts: { inks: k, toneAt, raster: { href, x: 0, y: 0, w: s.cols, h: s.rows } }, ms, kind: "raster" };
     } catch {
       return { opts: { inks: k }, ms: 0, kind: "none" };
     }

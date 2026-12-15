@@ -10,17 +10,23 @@ import type { Sky } from "./sun.ts";
 
 export const SITE = { paper: "#F1EFE6", ink: "#293D3E", oxide: "#A4513B" } as const;
 
-/** Shadow → highlight. */
-export type Ramp = [string, string, string, string, string, string];
+/** Shadow → highlight, stops evenly spaced in tone position (any count ≥ 2). */
+export type Ramp = string[];
 
 export const DAYLIGHT: Ramp = ["#344D48", "#587269", "#84998B", "#B3C2B5", "#DCE2D7", "#EEEDE1"];
+/** Round-7 golden token ramp (kept for the "relief" and "graphic" presets' warmth only). */
 export const GOLDEN: Ramp = ["#4A4941", "#716454", "#9B795F", "#BD9875", "#DCC3A0", "#F0E2C9"];
+/** Low-sun ramps (round 8): the sun at about 6° and on the horizon. Five stops each. */
+export const GOLDEN_6: Ramp = ["#304D49", "#597168", "#A4A18A", "#D6BD96", "#F2E2C4"];
+export const GOLDEN_0: Ramp = ["#304549", "#5B6C63", "#AD9A80", "#D4AE88", "#EFD6B2"];
 export const DUSK: Ramp = ["#293E42", "#3E5859", "#637B78", "#899C94", "#B5C1B5", "#D8DCD0"];
 export const MOONLIGHT: Ramp = ["#172C32", "#263F45", "#405C60", "#68817F", "#A2B4AA", "#D1D9CC"];
 
 export interface Ramps {
   daylight: Ramp;
-  golden: Ramp;
+  /** Sunlit surfaces with the sun at about 6° and at 0°. */
+  golden6: Ramp;
+  golden0: Ramp;
   dusk: Ramp;
   moonlight: Ramp;
 }
@@ -36,7 +42,31 @@ export const hex = (c: RGB) =>
   "#" + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("").toUpperCase();
 const lerp3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const mixHex = (a: string, b: string, t: number) => hex(lerp3(rgb(a), rgb(b), Math.min(1, Math.max(0, t))));
-const mixRamp = (a: Ramp, b: Ramp, t: number) => a.map((c, i) => mixHex(c, b[i], t)) as Ramp;
+
+// OKLab (Björn Ottosson), for blending between ramps.
+type Lab = [number, number, number];
+const toLin = (v: number) => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const toSrgb = (c: number) => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+export function oklab(c: RGB): Lab {
+  const r = toLin(c[0]), g = toLin(c[1]), b = toLin(c[2]);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+export function fromOklab(L: Lab): RGB {
+  const l = (L[0] + 0.3963377774 * L[1] + 0.2158037573 * L[2]) ** 3;
+  const m = (L[0] - 0.1055613458 * L[1] - 0.0638541728 * L[2]) ** 3;
+  const s = (L[0] - 0.0894841775 * L[1] - 1.291485548 * L[2]) ** 3;
+  const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const b = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+  return [toSrgb(Math.max(0, r)), toSrgb(Math.max(0, g)), toSrgb(Math.max(0, b))];
+}
+const mixLab = (a: Lab, b: Lab, t: number): Lab => (t <= 0 ? a : t >= 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
 
 // ── Sky → weights (all continuous) ────────────────────────────────────────
 
@@ -49,10 +79,12 @@ export const smoothstep = (a: number, b: number, x: number) => {
 
 /** Thresholds of the regime blend, in degrees of solar altitude. */
 export const BLEND = {
-  /** Daylight ramp above `golden[1]`, fully golden below `golden[0]`. */
-  golden: [3, 15],
-  /** Golden → dusk as the sun crosses the horizon. */
-  dusk: [1, -3],
+  /** Sunlit surfaces: B's daylight ramp at and above 20°, the 6° ramp at 6°… */
+  golden: [20, 6],
+  /** …and the horizon ramp at 0°. */
+  horizon: [6, 0],
+  /** Then to dusk as the sun goes below the horizon. */
+  dusk: [0, -4],
   /** Dusk → moonlight (or near-dark) through nautical twilight. */
   night: [-4, -10],
   /** Direct sun fades over the last degrees above the horizon (long shadows at 3°). */
@@ -66,8 +98,10 @@ export const BLEND = {
 export interface Weights {
   /** Solar altitude (degrees). */
   e: number;
-  /** Ramp blend: golden, dusk and night amounts (each 0…1, applied in that order). */
+  /** Ramp blend, each 0…1 and applied in this order: daylight → 6° ramp (golden), → horizon
+   * ramp (horizon), → dusk, → moonlight (night). */
   golden: number;
+  horizon: number;
   dusk: number;
   night: number;
   /** Lighting: direct sun strength, horizon glow, moonlight (phase × altitude fade). */
@@ -77,11 +111,12 @@ export interface Weights {
 }
 
 export function weights(sky: Sky | null): Weights {
-  if (!sky) return { e: 90, golden: 0, dusk: 0, night: 0, sun: 1, glow: 0, moon: 0 };
+  if (!sky) return { e: 90, golden: 0, horizon: 0, dusk: 0, night: 0, sun: 1, glow: 0, moon: 0 };
   const e = sky.sun.altitude;
   return {
     e,
-    golden: 1 - smoothstep(BLEND.golden[0], BLEND.golden[1], e),
+    golden: smoothstep(BLEND.golden[0], BLEND.golden[1], e),
+    horizon: smoothstep(BLEND.horizon[0], BLEND.horizon[1], e),
     dusk: smoothstep(BLEND.dusk[0], BLEND.dusk[1], e),
     night: smoothstep(BLEND.night[0], BLEND.night[1], e),
     sun: e > 0 ? smoothstep(BLEND.sun[0], BLEND.sun[1], e) : 0,
@@ -121,16 +156,16 @@ export interface RasterStyle {
   contrast: number;
   /** Graphic styles only: quantise t (thresholds → tone positions), edges anti-aliased. */
   posterise?: { at: number[]; to: number[] };
-  /** Contours: primary (the study's chosen levels), secondary (index), fine (the rest, gentle
-   * ground only at rest). CSS px (non-scaling strokes). */
-  lines: { primary: LineSpec; secondary: LineSpec; fine: LineSpec };
+  /** Contours at rest: primary (the study's chosen levels) and one intermediate real contour
+   * between adjacent primaries. CSS px (non-scaling strokes). Every other level is Explore-only. */
+  lines: { primary: LineSpec; intermediate: LineSpec };
 }
 
 const WATER = { daylight: DAYLIGHT[5], golden: DAYLIGHT[5], dusk: DUSK[4], moonlight: MOONLIGHT[0] };
 
 /** B — sage / limestone: the token ramps as given. */
 const sage: RasterStyle = {
-  ramps: { daylight: DAYLIGHT, golden: GOLDEN, dusk: DUSK, moonlight: MOONLIGHT },
+  ramps: { daylight: DAYLIGHT, golden6: GOLDEN_6, golden0: GOLDEN_0, dusk: DUSK, moonlight: MOONLIGHT },
   warmth: 0,
   cool: 0,
   water: WATER,
@@ -139,17 +174,18 @@ const sage: RasterStyle = {
   night: { floor: 0.075, moon: 0.72 },
   sigma: 0.6,
   contrast: 1,
+  // Round 8: primary 70% of round 7's width (1.6 → 1.12 px) and 85% of its opacity (0.82 →
+  // 0.70); intermediate 55% of the primary's width and 35% of its opacity.
   lines: {
-    primary: { width: 1.6, opacity: 0.82 },
-    secondary: { width: 0.9, opacity: 0.45 },
-    fine: { width: 0.7, opacity: 0.25 },
+    primary: { width: 1.12, opacity: 0.7 },
+    intermediate: { width: 0.62, opacity: 0.245 },
   },
 };
 
 /** C — warm/cool relief print: sunlit surfaces carry some golden warmth at every hour, shade
  * leans to the cool dusk tokens; a little more contrast. Same tokens, different weights. */
 const relief: RasterStyle = {
-  ramps: { daylight: DAYLIGHT, golden: GOLDEN, dusk: DUSK, moonlight: MOONLIGHT },
+  ramps: { daylight: DAYLIGHT, golden6: GOLDEN_6, golden0: GOLDEN_0, dusk: DUSK, moonlight: MOONLIGHT },
   warmth: 0.32,
   cool: 0.4,
   water: WATER,
@@ -159,9 +195,8 @@ const relief: RasterStyle = {
   sigma: 0.6,
   contrast: 1.2,
   lines: {
-    primary: { width: 1.5, opacity: 0.78 },
-    secondary: { width: 0.85, opacity: 0.4 },
-    fine: { width: 0.65, opacity: 0.22 },
+    primary: { width: 1.05, opacity: 0.66 },
+    intermediate: { width: 0.58, opacity: 0.23 },
   },
 };
 
@@ -171,9 +206,8 @@ const graphic: RasterStyle = {
   day: { shade: 0.24, lit: 0.8 },
   posterise: { at: [0.3, 0.6, 0.86], to: [0.12, 0.45, 0.8, 1] },
   lines: {
-    primary: { width: 1.8, opacity: 0.9 },
-    secondary: { width: 1.0, opacity: 0.55 },
-    fine: { width: 0.6, opacity: 0.2 },
+    primary: { width: 1.26, opacity: 0.77 },
+    intermediate: { width: 0.7, opacity: 0.27 },
   },
 };
 
@@ -182,40 +216,54 @@ export const STYLES: Record<StyleName, RasterStyle> = { sage, relief, graphic };
 
 // ── Palette layer ─────────────────────────────────────────────────────────
 
-/** The ramp for this sky: daylight → golden → dusk → moonlight by the sky's weights. `lit`
- * = 1 for a surface in full direct sun, 0 in shade (golden warmth is the sun's, not the sky's). */
-export function activeRamp(style: RasterStyle, w: Weights, lit = 1): Ramp {
-  const R = style.ramps;
-  const golden = lit * (w.golden + (1 - w.golden) * style.warmth);
-  const shade = mixRamp(R.daylight, R.dusk, (1 - lit) * style.cool * (1 - w.golden));
-  let r = mixRamp(shade, R.golden, golden);
-  r = mixRamp(r, R.dusk, w.dusk);
-  return mixRamp(r, R.moonlight, w.night);
+/** Colour at tone position u ∈ [0, 1] along one ramp: uniform Catmull-Rom through its stops,
+ * clamped between neighbouring stops (no overshoot rings). Hits every stop exactly. */
+export function sampleRamp(r: Ramp, u: number): RGB {
+  const n = r.length - 1;
+  const x = clamp01(u) * n;
+  const k = Math.min(n - 1, Math.floor(x));
+  const f = x - k;
+  const P = (i: number) => rgb(r[Math.min(n, Math.max(0, i))]);
+  const p0 = P(k - 1), p1 = P(k), p2 = P(k + 1), p3 = P(k + 2);
+  const f2 = f * f, f3 = f2 * f;
+  const out: RGB = [0, 0, 0];
+  for (let ch = 0; ch < 3; ch++) {
+    const v = 0.5 * (2 * p1[ch] + (-p0[ch] + p2[ch]) * f + (2 * p0[ch] - 5 * p1[ch] + 4 * p2[ch] - p3[ch]) * f2 + (-p0[ch] + 3 * p1[ch] - 3 * p2[ch] + p3[ch]) * f3);
+    out[ch] = Math.min(Math.max(p1[ch], p2[ch]), Math.max(Math.min(p1[ch], p2[ch]), v));
+  }
+  return out;
 }
 
-/** 256-entry RGB lookup through the 6 stops (uniform Catmull-Rom, clamped). */
-export function rampLut(r: Ramp): Uint8ClampedArray {
-  const P = r.map(rgb);
-  const lut = new Uint8ClampedArray(256 * 3);
-  for (let i = 0; i < 256; i++) {
-    const u = (i / 255) * 5;
-    const k = Math.min(4, Math.floor(u));
-    const f = u - k;
-    const p0 = P[Math.max(0, k - 1)];
-    const p1 = P[k];
-    const p2 = P[k + 1];
-    const p3 = P[Math.min(5, k + 2)];
-    const f2 = f * f;
-    const f3 = f2 * f;
-    for (let ch = 0; ch < 3; ch++) {
-      const v =
-        0.5 * (2 * p1[ch] + (-p0[ch] + p2[ch]) * f + (2 * p0[ch] - 5 * p1[ch] + 4 * p2[ch] - p3[ch]) * f2 + (-p0[ch] + 3 * p1[ch] - 3 * p2[ch] + p3[ch]) * f3);
-      // keep between the neighbouring stops (no overshoot rings)
-      const lo = Math.min(p1[ch], p2[ch]);
-      const hi = Math.max(p1[ch], p2[ch]);
-      lut[i * 3 + ch] = Math.min(hi, Math.max(lo, v));
-    }
+/** The colour at tone position u for this sky. `lit` = 1 for a surface in full direct sun, 0
+ * in shade: the low-sun warmth is the sun's, so shade keeps the cool daylight/dusk ramps.
+ * Ramps are matched by tone position (6 and 5 stops alike) and blended in OKLab:
+ * daylight → 6° ramp (20° → 6°) → horizon ramp (6° → 0°) → dusk (0° → −4°) → moonlight. */
+export function rampColor(style: RasterStyle, w: Weights, lit: number, u: number): RGB {
+  const R = style.ramps;
+  const day = oklab(sampleRamp(R.daylight, u));
+  const dusk = oklab(sampleRamp(R.dusk, u));
+  let c = mixLab(day, dusk, (1 - lit) * style.cool * (1 - w.golden));
+  const warm = lit * (w.golden + (1 - w.golden) * style.warmth);
+  if (warm > 0) {
+    const g = mixLab(oklab(sampleRamp(R.golden6, u)), oklab(sampleRamp(R.golden0, u)), w.horizon);
+    c = mixLab(c, g, warm);
   }
+  c = mixLab(c, dusk, w.dusk);
+  if (w.night > 0) c = mixLab(c, oklab(sampleRamp(R.moonlight, u)), w.night);
+  return fromOklab(c);
+}
+
+/** 256-entry RGB lookup of rampColor() for one sky and lit share. */
+export function skyLut(style: RasterStyle, w: Weights, lit: number): Uint8ClampedArray {
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) lut.set(rampColor(style, w, lit, i / 255), i * 3);
+  return lut;
+}
+
+/** 256-entry RGB lookup through one ramp's stops. */
+export function rampLut(r: Ramp): Uint8ClampedArray {
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) lut.set(sampleRamp(r, i / 255), i * 3);
   return lut;
 }
 
@@ -223,23 +271,45 @@ export function rampLut(r: Ramp): Uint8ClampedArray {
 export interface Inks {
   ground: string;
   water: string;
+  /** Contour ink over light ground… */
   line: string;
+  /** …and over dark ground (deep shade): a contour keeps its contrast against what it crosses. */
+  lineOnDark: string;
+  /** Tone position below which the ground counts as dark (see RenderOptions.toneAt). */
+  darkBelow: number;
+  /** Opacity factor for lineOnDark: a touch lighter by day (pale on dark reads strong), full at
+   * night, where all ground is dark and the night ink is already the pale one. */
+  darkOpacity: number;
   /** Multiplies every contour opacity (dim on a moonless night). */
   lineScale: number;
   lines: RasterStyle["lines"];
 }
 
 export function inks(style: RasterStyle, w: Weights): Inks {
-  const r = activeRamp(style, w, 0);
   let water = mixHex(style.water.daylight, style.water.golden, w.golden);
   water = mixHex(water, style.water.dusk, w.dusk);
   water = mixHex(water, style.water.moonlight, w.night);
-  // Day and dusk: a dark, muted version of the active shadow anchor (never black). Night: pale
-  // silver-sage, dimmer with less moon.
-  const dark = mixHex(r[0], "#1A2828", 0.45);
+  // Day and dusk: a dark, muted version of the active shadow anchor (never black); over deep
+  // shade a pale sage from the same sky's ramp. Night: pale silver-sage throughout, dimmer with
+  // less moon (unchanged from round 7).
+  const dark = mixHex(hex(rampColor(style, w, 0, 0)), "#1A2828", 0.45);
+  const light = hex(rampColor(style, w, 0, 0.72));
   const pale = mixHex(MOONLIGHT[4], MOONLIGHT[5], 0.5);
   const line = mixHex(dark, pale, w.night);
+  const lineOnDark = mixHex(light, pale, w.night);
   const lineScale = 1 - w.night * (1 - (0.42 + 0.4 * Math.min(1, w.moon)));
-  return { ground: r[2], water, line, lineScale, lines: style.lines };
+  return { ground: hex(rampColor(style, w, 0, 0.4)), water, line, lineOnDark, darkBelow: 0.2, darkOpacity: 0.8 + 0.2 * w.night, lineScale, lines: style.lines };
 }
 
+/** Bilinear lookup of a tone grid at grid coordinates (x, y), 0–1. */
+export function toneSampler(tone: Uint8Array, cols: number, rows: number): (x: number, y: number) => number {
+  return (x, y) => {
+    const gx = Math.min(cols - 1, Math.max(0, x - 0.5));
+    const gy = Math.min(rows - 1, Math.max(0, y - 0.5));
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const x1 = Math.min(cols - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1);
+    const fx = gx - x0, fy = gy - y0;
+    const v = (tone[y0 * cols + x0] * (1 - fx) + tone[y0 * cols + x1] * fx) * (1 - fy) + (tone[y1 * cols + x0] * (1 - fx) + tone[y1 * cols + x1] * fx) * fy;
+    return v / 255;
+  };
+}

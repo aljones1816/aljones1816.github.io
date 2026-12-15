@@ -50,11 +50,19 @@ The **render layer** (`src/components/terrain/render/`) owns the art direction:
   by weights that depend only on the sun's altitude and the moon's altitude and phase into a
   tone position t ∈ [0, 1]; an exposure window per regime (a moonless night reaches only the
   bottom of the ramp, a full high moon most of it). *Palette*: t is looked up (Catmull-Rom, no
-  posterising except in `graphic`) in a 6-stop ramp blended from the four token ramps (daylight,
-  golden, dusk, moonlight) by the same sky weights (`BLEND`); golden warmth applies per pixel
-  only as far as the pixel receives direct sun, so shadows stay neutral. Also the contour inks
-  for the sky (dark muted shadow anchor by day, pale silver-sage by moonlight, dimmer with less
-  moon). Unit tests in `palette.test.ts`.
+  posterising except in `graphic`) in token ramps blended in OKLab by the same sky weights
+  (`BLEND`, in `ramp.ts`): daylight above 20° sun, then toward the 6° golden ramp (20° → 6°) and
+  the 0° horizon ramp (6° → 0°), then dusk (0° → −4°) and moonlight (−4° → −10°). Ramps of
+  different lengths are sampled by tone position. Golden warmth applies per pixel only as far as
+  the pixel receives direct sun, so shadows keep the cool daylight greens. Under a low sun the
+  flat-ground reference is held at 14° and the highlight span widens, so lit slopes keep
+  internal modelling instead of clipping to cream. Lighting is evaluated on a 2× Catmull-Rom
+  refinement of the smoothed grid (`lattice`, `shade.ts refine`): normals then span one cell
+  instead of two, which sharpens ridges and gullies without changing any elevation sample.
+  `platePixels` also returns the tone per cell, which the renderer uses for contour ink. Also the
+  contour inks for the sky (dark muted shadow anchor by day, a pale sage from the same sky over
+  deep shade, pale silver-sage by moonlight, dimmer with less moon). Unit tests in
+  `palette.test.ts`.
 - `plate.ts` — (`aquatint`) from the sky and the treatment, the tone plates to trace and how to print them:
   sun steps (fading over the last 3° before sunset; lighter steps graded harder under a high
   sun so noon does not print blank, never the true-shadow step), moon steps at night (scaled by
@@ -62,8 +70,12 @@ The **render layer** (`src/components/terrain/render/`) owns the art direction:
   directly overhead.
 - `svg.ts` — the renderer: contours + traced tone rings or the continuous plate's image (an
   `<image>` placed in grid units under the vector water and contours) + treatment → SVG markup.
-  Continuous plates ink contours in three levels: primary (the study's chosen levels, 1.4–1.8 px),
-  secondary (index, 0.9 px) and fine (about one between index contours, gentle ground only, 0.7 px). Pure, so the
+  Continuous plates ink contours at rest in two levels: primary (the study's chosen levels, about
+  1.1 px) and one intermediate (the real level nearest the midpoint between adjacent primaries,
+  about 0.6 px at a third of the primary opacity), dropped on runs whose slope class would put
+  lines closer than 5 px on a 349 px plate. Where a line crosses deep shade (tone below
+  `Inks.darkBelow`, smoothed along the line with hysteresis) it is inked in the pale ink. Every
+  other level is an Explore-only hairline. Pure, so the
   same code writes `static.svg` at build time (clipped to the frame) and draws the live plate in
   the browser (whole grid, plus hairlines and the survey grid, shown only in Explore). It only
   selects, clips and groups geometry; it never moves a vertex. The palette crossfades from the
@@ -215,10 +227,10 @@ overhead: tone follows steepness alone, no shadows, nothing pretending to be an 
 It is the deliberate first paint (and the no-JS artwork, and the image Survey Studio embeds);
 the browser crossfades the real sun or moon in over it. v4 (continuous preset): the overhead
 light printed through the daylight ramp as an embedded WebP data URL (2 px per cell, clipped to
-the frame plus a small margin), under vector water and the three contour levels; v3
+the frame plus a small margin), under vector water and the primary and intermediate contours; v3
 (`aquatint`): traced tone rings. Geometry is clipped to the frame (fills exactly, lines one
 vertex past the edge). No grid, no marker, no text, no Explore hairlines, no grain overlay
-(removed in v4). v4 sizes: 34–58 KB (14–30 KB gzip).
+(removed in v4). Sizes: 15–30 KB (6–15 KB gzip).
 
 ## `index.json`
 

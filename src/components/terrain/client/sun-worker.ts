@@ -7,8 +7,8 @@
  *    (OffscreenCanvas), else returned as pixels for the page to encode.
  * The grid arrives once per study and stays here, with its smoothed surfaces and normals.
  */
-import { normals, surface, tones, type Light, type Normals, type Surface, type ToneStep } from "../render/shade";
-import { paint, STYLES, toneField, type StyleName } from "../render/palette";
+import { surface, tones, type Light, type Surface, type ToneStep } from "../render/shade";
+import { lattice, platePixels, STYLES, type Lattice, type StyleName } from "../render/palette";
 import type { Sky } from "../render/sun";
 
 export interface RasterJob {
@@ -40,13 +40,15 @@ export interface ToneResponse {
   rgba?: Uint8ClampedArray;
   w?: number;
   h?: number;
+  /** Raster: tone position per grid cell (0–255), for the contours' ink. */
+  tone?: Uint8Array;
   ms?: number;
   error?: string;
 }
 
 const grids = new Map<string, { cols: number; rows: number; data: Int16Array }>();
 const surfaces = new Map<string, Surface>();
-const norms = new Map<string, Normals>();
+const lattices = new Map<string, Lattice>();
 
 function surf(id: string, g: { cols: number; rows: number; data: Int16Array }, sigma: number) {
   const key = `${id}:${sigma}`;
@@ -86,15 +88,13 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
     if (!g) throw new Error("no elevation for " + r.id);
     if (r.raster) {
       const j = r.raster;
-      const s = surf(r.id, g, j.sigma);
-      const nk = `${r.id}:${j.sigma}:${j.ve}`;
-      let N = norms.get(nk);
-      if (!N) norms.set(nk, (N = normals(s, r.cell, j.ve)));
-      const style = STYLES[j.style];
-      const px = paint(s, toneField(s, N, r.cell, j.sky, style, j.ve), j.sky, style, { scale: j.scale, ve: j.ve });
+      const lk = `${r.id}:${j.sigma}:${j.ve}`;
+      let L = lattices.get(lk);
+      if (!L) lattices.set(lk, (L = lattice(surf(r.id, g, j.sigma), r.cell, j.ve)));
+      const { raster: px, tone } = platePixels(L, j.sky, STYLES[j.style], j.ve, { scale: j.scale });
       const href = await encode(px.rgba, px.w, px.h);
-      if (href) post({ seq: r.seq, href, w: px.w, h: px.h, ms: performance.now() - t0 });
-      else post({ seq: r.seq, rgba: px.rgba, w: px.w, h: px.h, ms: performance.now() - t0 }, [px.rgba.buffer]);
+      if (href) post({ seq: r.seq, href, w: px.w, h: px.h, tone, ms: performance.now() - t0 }, [tone.buffer]);
+      else post({ seq: r.seq, rgba: px.rgba, w: px.w, h: px.h, tone, ms: performance.now() - t0 }, [px.rgba.buffer, tone.buffer]);
       return;
     }
     const paths = r.jobs.map((job) => tones(surf(r.id, g, job.sigma), r.cell, job.light, job.steps));

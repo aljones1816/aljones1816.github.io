@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeRamp, DAYLIGHT, DUSK, GOLDEN, MOONLIGHT, rampLut, STYLES, toneField, weights, rgb } from "./palette.ts";
+import { DAYLIGHT, DUSK, GOLDEN_0, GOLDEN_6, MOONLIGHT, rampColor, rampLut, STYLES, toneField, weights, rgb, sampleRamp, type Ramp } from "./palette.ts";
 import { normals, surface } from "./shade.ts";
 import type { Sky } from "./sun.ts";
 
@@ -15,21 +15,34 @@ test("ramp blend weights are continuous in solar altitude", () => {
   let prev = weights(sky(40));
   for (let e = 40; e >= -20; e -= 0.05) {
     const w = weights(sky(e));
-    for (const k of ["golden", "dusk", "night", "sun", "glow"] as const) {
+    for (const k of ["golden", "horizon", "dusk", "night", "sun", "glow"] as const) {
       assert.ok(Math.abs(w[k] - prev[k]) < 0.03, `${k} jumps at ${e.toFixed(2)}°`);
     }
     prev = w;
   }
 });
 
-test("each regime's ramp is its tokens, exactly", () => {
+test("each regime's ramp is its tokens (within OKLab round-trip rounding)", () => {
   const B = STYLES.sage;
-  assert.deepEqual(activeRamp(B, weights(sky(40))), DAYLIGHT);
-  assert.deepEqual(activeRamp(B, weights(sky(-3.5)), 0), DUSK);
-  assert.deepEqual(activeRamp(B, weights(sky(-20, 40, 1))), MOONLIGHT);
-  // golden warmth is the sun's: lit surfaces at golden hour take the golden tokens, shade does not
-  assert.deepEqual(activeRamp(B, weights(sky(2.5)), 1), GOLDEN);
-  assert.deepEqual(activeRamp(B, weights(sky(2.5)), 0), DAYLIGHT);
+  const at = (k: number, lit: number, r: Ramp) => {
+    r.forEach((hex, i) => {
+      const got = rampColor(B, weights(k as unknown as Sky), lit, i / (r.length - 1));
+      rgb(hex).forEach((v, ch) => assert.ok(Math.abs(got[ch] - v) <= 1.01, `${hex} vs ${got}`));
+    });
+  };
+  const S = (e: number, m = -30, f = 0) => sky(e, m, f) as unknown as number;
+  at(S(40), 1, DAYLIGHT); // daylight kept exactly above 20°
+  at(S(20), 1, DAYLIGHT);
+  at(S(6), 1, GOLDEN_6); // sunlit surfaces at 6°…
+  at(S(0.0001), 1, GOLDEN_0); // …and on the horizon
+  at(S(6), 0, DAYLIGHT); // shade stays the cool daylight ramp
+  at(S(-4), 0, DUSK);
+  at(S(-20, 40, 1), 0, MOONLIGHT);
+});
+
+test("5-stop ramps are sampled by tone position", () => {
+  assert.deepEqual(sampleRamp(GOLDEN_6, 0.5), rgb(GOLDEN_6[2]));
+  assert.deepEqual(sampleRamp(DAYLIGHT, 0.4), rgb(DAYLIGHT[2]));
 });
 
 test("ramp lookup hits the stops and stays between neighbours", () => {
