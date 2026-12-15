@@ -27,7 +27,7 @@ The palette is light, warm and slightly cool, taken from limestone, lichen, deep
 | <span class="swatch" style="background:#84998B"></span> | Lichen | `#84998B` | Contours, secondary graphics |
 | <span class="swatch" style="background:#B74D34"></span> | Oxide | `#B74D34` | Markers and editorial marks |
 | <span class="swatch" style="background:#D2D9CB"></span> | Fog | `#D2D9CB` | Secondary surfaces |
-| <span class="swatch" style="background:#E7E8DE"></span> | Terrain Paper | `#E7E8DE` | Terrain artwork ground |
+| <span class="swatch" style="background:#E7E8DE"></span> | Terrain Paper | `#E7E8DE` | Code blocks and other inset surfaces |
 | <span class="swatch" style="background:#46534F"></span> | Graphite Green | `#46534F` | Body text |
 | <span class="swatch" style="background:#56685D"></span> | Muted Ink | `#56685D` | Annotations |
 | <span class="swatch" style="background:#A8ADA4"></span> | Survey Rule | `#A8ADA4` | Fine rules |

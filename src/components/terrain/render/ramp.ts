@@ -5,6 +5,7 @@
  * layer without the lighting code (which runs in the worker).
  */
 import type { Sky } from "./sun.ts";
+import { SEA } from "./treatments.ts";
 
 // ── Tokens ────────────────────────────────────────────────────────────────
 
@@ -161,9 +162,9 @@ export interface RasterStyle {
   lines: { primary: LineSpec; intermediate: LineSpec };
 }
 
-/** Flat matte water, a step off the paper so the plate keeps its edge by day (round 9 A/B:
- * day and golden adopted; dusk and night kept, the alternatives being no improvement). */
-const WATER = { daylight: "#DCE3D9", golden: "#D8DFD4", dusk: DUSK[4], moonlight: MOONLIGHT[0] };
+/** Water is the page in every regime: the plate has no frame, and the land rises out of the
+ * page as out of the sea (round 10; before it, a matte step off the paper kept a box edge). */
+const WATER = { daylight: SEA, golden: SEA, dusk: SEA, moonlight: SEA };
 
 /** B — sage / limestone: the token ramps as given. */
 const sage: RasterStyle = {

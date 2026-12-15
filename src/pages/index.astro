@@ -170,25 +170,57 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
       </div>
     </section>
   )}
+
 </BaseLayout>
+
 
 <style>
   /* ── Hero ─────────────────────────────────────────────────────────── */
+  /* The terrain has no frame: its water is the page colour, so the land rises out of the page
+     (the page is sea level). The figure bleeds off the screen edge(s) and dissolves into a mist
+     of page colour (LivingTerrain's --terrain-mist-*); the caption sits in the lower mist. */
   .hero {
-    --terrain-aspect: 1 / 1;
-    row-gap: var(--space-7);
+    --terrain-aspect: 1 / 1.05;
+    /* How far the caption rides up into the plate's lower mist. */
+    --hero-caption-lap: var(--space-6);
+    row-gap: 0;
     padding-block: var(--space-7) var(--space-section);
-  }
-
-  /* The hero is not a .section, so draw the rule into Selected work explicitly. */
-  .hero + .section {
-    border-top: var(--hairline);
   }
 
   .hero__text,
   .hero__figure {
     grid-column: 1 / -1;
   }
+
+  /* Text over the mist, never under it. */
+  .hero__text {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Narrow: under the intro, full bleed (off both screen edges), rising a little behind the
+     about link. */
+  .hero__figure {
+    --terrain-mist-top: 34%;
+    --terrain-mist-bottom: 26%;
+    --terrain-ui-top: var(--space-6);
+    --terrain-ui-bottom: var(--hero-caption-lap);
+    --terrain-ui-left: var(--page-margin);
+    --terrain-ui-right: var(--page-margin);
+    margin-top: calc(-1 * var(--space-6));
+    margin-inline: calc(-1 * var(--page-margin));
+  }
+
+  .hero__figure :global(.terrain__caption) {
+    position: relative;
+    z-index: 1;
+    margin-top: calc(-1 * var(--hero-caption-lap));
+    margin-inline: var(--page-margin);
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* No rule between the hero and Selected work: the mist is the transition. */
 
   .hero__text {
     display: flex;
@@ -252,26 +284,47 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     }
   }
 
-  /* Split hero from 900px (SPEC §5.2): text about 44%, artwork about 56% of the content
-     width. A two-track grid rather than the 12 columns, which only split 50/50 or 42/58. */
+  /* Split hero from 900px (SPEC §5.2), text about 40%, terrain about 60%. The terrain bleeds
+     off the right edge of the screen, up to the header rule, and leftward under the text
+     column, fading into mist on the left, top and bottom. */
   @media (min-width: 900px) {
     .hero {
-      --terrain-aspect: 1 / 1;
-      grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
-      padding-top: clamp(3rem, 1rem + 4vw, 5.5rem);
+      --terrain-aspect: 6 / 5;
+      --hero-pad-top: clamp(3rem, 1rem + 4vw, 5.5rem);
+      /* Leftward reach under the text column, and the gap from the wrap to the screen edge. */
+      --hero-reach: var(--space-7);
+      --hero-bleed: calc((100vw - min(100vw - 2 * var(--page-margin), var(--page-max))) / 2);
+      --hero-caption-lap: var(--space-7);
+      grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+      padding-top: var(--hero-pad-top);
+      padding-bottom: var(--space-section);
       align-items: start;
     }
 
     .hero__text {
       grid-column: 1;
       align-self: stretch;
-      /* Bottom of the intro block lines up with the bottom of the plate,
-         leaving the caption to hang below the artwork on its own. */
+      /* Bottom of the intro block lines up with the caption under the terrain. */
       padding-bottom: var(--terrain-caption-height, 3.25rem);
     }
 
     .hero__figure {
+      --terrain-mist-top: 22%;
+      --terrain-mist-bottom: 22%;
+      --terrain-mist-left: 28%;
+      --terrain-ui-top: var(--hero-pad-top);
+      --terrain-ui-left: var(--hero-reach);
+      --terrain-ui-right: var(--hero-bleed);
       grid-column: 2;
+      /* Up to the header rule, never over it. */
+      margin-top: calc(-1 * var(--hero-pad-top));
+      margin-left: calc(-1 * var(--hero-reach));
+      margin-right: calc(-1 * var(--hero-bleed));
+    }
+
+    .hero__figure :global(.terrain__caption) {
+      margin-left: var(--hero-reach);
+      margin-right: var(--hero-bleed);
     }
 
     .hero__foot {
@@ -281,7 +334,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   /* Tablet split: the column is narrow, so the headline steps down to keep the
-     text block no taller than the plate. */
+     text block no taller than the terrain. */
   @media (min-width: 900px) and (max-width: 1099px) {
     .hero__title {
       font-size: 7.4vw;
@@ -289,23 +342,12 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   @media (min-width: 1100px) {
+    .hero {
+      --hero-reach: var(--space-9);
+    }
+
     .hero__title {
       margin-top: var(--space-7);
-    }
-  }
-
-  /* The plate gets shallower as the column widens, so it stays within ~480–600px tall while
-     remaining at least as tall as the text block beside it (the intro's last line sits on the
-     plate's bottom edge). */
-  @media (min-width: 1280px) {
-    .hero {
-      --terrain-aspect: 8 / 7;
-    }
-  }
-
-  @media (min-width: 1440px) {
-    .hero {
-      --terrain-aspect: 5 / 4;
     }
   }
 

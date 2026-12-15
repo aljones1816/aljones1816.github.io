@@ -388,7 +388,8 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
   let ground = mix(PAPER, NIGHT.ground, night);
   if (o.inks) {
     const k = o.inks;
-    ground = k.ground;
+    // Past the edge of the grid (only reachable by panning in Explore) reads as open water.
+    ground = k.water;
     const L = k.lines;
     const sc = k.lineScale;
     if (o.raster) {
