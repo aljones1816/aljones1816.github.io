@@ -6,12 +6,13 @@
  * series of modernist book covers: a 40-unit construction grid, 1-unit and 2-unit
  * strokes, registration marks, concentric forms, rotated squares, and a single accent.
  *
- *   rings — concentric plates seen end-on beside a rising run of bars (Rep Rat)
+ *   rings — concentric plates seen end-on beside a tally of repetitions (Rep Rat)
  *   bench — layered rotated squares and an unfinished construction circle (Workbench)
  *   grid  — generic fallback for future projects: intersecting circles on the grid
  *
  * The colour field (`theme`) decides line and accent colours. On hover of an ancestor
- * `.artwork-host`, one layer turns a few degrees; titles and text stay put.
+ * `.artwork-host`, rings and bench turn their layers in alternate directions (grid turns one
+ * layer a few degrees); titles and text stay put.
  */
 interface Props {
   variant: "rings" | "bench" | "grid";
@@ -21,6 +22,10 @@ interface Props {
 const { variant, theme, class: className } = Astro.props;
 
 const grid = Array.from({ length: 16 }, (_, i) => i * 40);
+
+/** Rest angle, extra turn on hover, start delay and pivot for one `.artwork__spin` layer. */
+const spin = (a: number, d: number, delay: number, origin: string) =>
+  `--spin-rest: ${a}deg; --spin-turn: ${d}deg; --spin-delay: ${delay}ms; transform-origin: ${origin}`;
 ---
 <svg
   class:list={["artwork", `artwork--${theme}`, className]}
@@ -37,15 +42,24 @@ const grid = Array.from({ length: 16 }, (_, i) => i * 40);
 
   {variant === "rings" && (
     <g>
-      <g class="artwork__line">
-        <circle cx="400" cy="200" r="168" />
-        <circle cx="400" cy="200" r="150" />
-        <circle cx="400" cy="200" r="118" />
-        <circle cx="400" cy="200" r="102" />
-        <circle cx="400" cy="200" r="72" />
-      </g>
-      <g class="artwork__turn" style="transform-origin: 400px 200px">
+      <!-- Each layer is a <g class="artwork__spin">: on hover, working inwards, the layers turn
+           in alternate directions, each further than the one outside it, like a dial winding
+           up. A small gap in each solid ring makes its turn visible. -->
+      {[
+        { r: 168, a: -60, d: -24, delay: 40 },
+        { r: 150, a: 110, d: 36, delay: 80 },
+        { r: 118, a: -150, d: 60, delay: 160 },
+        { r: 102, a: 30, d: -72, delay: 200 },
+        { r: 72, a: -100, d: 90, delay: 240 },
+      ].map(({ r, a, d, delay }) => (
+        <g class="artwork__spin" style={spin(a, d, delay, "400px 200px")}>
+          <circle class="artwork__line artwork__gapped" cx="400" cy="200" r={r} pathLength="360" />
+        </g>
+      ))}
+      <g class="artwork__spin" style={spin(0, -48, 120, "400px 200px")}>
         <circle class="artwork__dash" cx="400" cy="200" r="134" />
+      </g>
+      <g class="artwork__spin" style={spin(0, 30, 0, "400px 200px")}>
         {Array.from({ length: 24 }, (_, i) => {
           const a = (i * Math.PI * 2) / 24;
           const r1 = 180, r2 = i % 6 === 0 ? 196 : 188;
@@ -73,13 +87,21 @@ const grid = Array.from({ length: 16 }, (_, i) => i * 40);
 
   {variant === "bench" && (
     <g>
-      <circle class="artwork__dash" cx="300" cy="210" r="150" />
-      <path class="artwork__solid" d="M150 210A150 150 0 0 1 450 210Z" opacity="0.18" />
-      <g class="artwork__turn" style="transform-origin: 300px 210px">
-        <rect class="artwork__heavy" x="210" y="120" width="180" height="180" transform="rotate(45 300 210)" />
+      <!-- On hover the squares turn in alternate directions: the diamond settles square,
+           the small square becomes a diamond, the dashed circle runs against them. -->
+      <g class="artwork__spin" style={spin(0, -30, 0, "300px 210px")}>
+        <circle class="artwork__dash" cx="300" cy="210" r="150" />
       </g>
-      <rect class="artwork__line" x="230" y="140" width="140" height="140" transform="rotate(15 300 210)" />
-      <rect class="artwork__accent" x="282" y="192" width="36" height="36" />
+      <path class="artwork__solid" d="M150 210A150 150 0 0 1 450 210Z" opacity="0.18" />
+      <g class="artwork__spin" style={spin(45, 45, 0, "300px 210px")}>
+        <rect class="artwork__heavy" x="210" y="120" width="180" height="180" />
+      </g>
+      <g class="artwork__spin" style={spin(15, -60, 90, "300px 210px")}>
+        <rect class="artwork__line" x="230" y="140" width="140" height="140" />
+      </g>
+      <g class="artwork__spin" style={spin(0, 45, 180, "300px 210px")}>
+        <rect class="artwork__accent" x="282" y="192" width="36" height="36" />
+      </g>
       <line class="artwork__line" x1="40" y1="210" x2="560" y2="210" />
       <line class="artwork__line" x1="300" y1="20" x2="300" y2="380" />
       <!-- graduated scale -->
@@ -181,6 +203,31 @@ const grid = Array.from({ length: 16 }, (_, i) => i * 40);
   .artwork__accent {
     fill: var(--art-accent);
     stroke: none;
+  }
+
+  /* pathLength (and so the gap) is ignored under non-scaling-stroke, so these scale. */
+  .artwork .artwork__gapped {
+    stroke-dasharray: 352 8;
+    vector-effect: none;
+  }
+
+  .artwork__spin {
+    transform-box: view-box;
+    transform: rotate(var(--spin-rest));
+    transition: transform 1100ms cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+
+  :global(.artwork-host:hover) .artwork__spin,
+  :global(.artwork-host:focus-visible) .artwork__spin {
+    transform: rotate(calc(var(--spin-rest) + var(--spin-turn)));
+    transition-delay: var(--spin-delay);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.artwork-host:hover) .artwork__spin,
+    :global(.artwork-host:focus-visible) .artwork__spin {
+      transform: rotate(var(--spin-rest));
+    }
   }
 
   .artwork__turn {
