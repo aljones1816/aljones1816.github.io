@@ -259,14 +259,17 @@ const prepaint = `(function (pick) {
     opacity: 1;
   }
 
-  /* Survey grid and hairline contours (drawn by client/live.ts): only while exploring. */
+  /* Survey grid and every contour (drawn by client/live.ts): only while exploring. At rest the
+     plate is light and tone alone. */
   .terrain :global(.lt-grid),
+  .terrain :global(.lt-pri),
   .terrain :global(.lt-sec) {
     opacity: 0;
     transition: opacity var(--dur-large) var(--ease);
   }
 
   .terrain--exploring :global(.lt-grid),
+  .terrain--exploring :global(.lt-pri),
   .terrain--exploring :global(.lt-sec) {
     opacity: 1;
   }

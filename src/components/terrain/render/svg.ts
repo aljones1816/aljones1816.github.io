@@ -46,6 +46,10 @@ export interface RenderOptions {
   grid?: boolean;
   /** Include the hairline contours (class lt-sec: Explore only; styled by the component). */
   secondaries?: boolean;
+  /** Include the inked contours too (the study's chosen levels and their intermediates, class
+   * lt-pri). At rest the plate is tone alone; every contour belongs to Explore, so only the live
+   * plate (which can be explored) draws them, and the component hides them until then. */
+  primaries?: boolean;
   /** Traced tone plates (render/shade.ts via render/plate.ts), printed in order. */
   shade?: ShadeLayer[];
   /** 0 = day plate … 1 = night plate: the palette crossfades through civil twilight. */
@@ -54,8 +58,8 @@ export interface RenderOptions {
    * vector water and contours… */
   raster?: { href: string; x: number; y: number; w: number; h: number };
   /** …and the colours of the vector layer for this sky. With inks, contours print in two levels
-   * at rest: primary (the study's chosen levels) and one intermediate real contour between
-   * adjacent primaries (dropped where it would crowd on screen); every other level is Explore's. */
+   * (with `primaries`): the study's chosen levels and one intermediate real contour between
+   * adjacent primaries (dropped where it would crowd on screen). */
   inks?: Inks;
   /** The plate's tone position (0–1) at grid coordinates: contours crossing deep shade take
    * the pale ink (Inks.lineOnDark), so they keep their contrast against what they cross. */
@@ -407,12 +411,12 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     const dark = o.toneAt ? darkFlags(o.toneAt, k.darkBelow) : null;
     const inked2 = (polys: Poly[], w: number, op: number) => {
       const [onLight, onDark] = dark ? splitRuns(polys, dark) : [polys, []];
-      path(serialise(onLight), stroke(k.line, w, op));
-      path(serialise(onDark), stroke(k.lineOnDark, w, op * k.darkOpacity));
+      path(serialise(onLight), stroke(k.line, w, op), "lt-pri");
+      path(serialise(onDark), stroke(k.lineOnDark, w, op * k.darkOpacity), "lt-pri");
     };
-    inked2(interLines, L.intermediate.width, L.intermediate.opacity * sc);
+    if (o.primaries) inked2(interLines, L.intermediate.width, L.intermediate.opacity * sc);
     const weight = [0.9, 1, 1.06, 1.12];
-    domByClass.forEach((polys, j) => {
+    if (o.primaries) domByClass.forEach((polys, j) => {
       const [lo, hi] = splitInk(polys, heavy);
       const w = +(L.primary.width * weight[j]).toFixed(2);
       inked2(lo, w, L.primary.opacity * sc * 0.88);
@@ -427,11 +431,11 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     path(serialise(secCrowd), stroke(LICHEN, t.secondary.width * 0.85, t.secondary.crowdOpacity), "lt-sec lt-crowd");
     path(serialise(secOpen), stroke(LICHEN, t.secondary.width, t.secondary.opacity), "lt-sec");
     const lineOp = preset.lines.opacity * (1 - night) + NIGHT.lineOpacity * night;
-    domByClass.forEach((polys, k) => {
+    if (o.primaries) domByClass.forEach((polys, k) => {
       const [lo, hi] = splitInk(polys, heavy);
       const w = preset.lines.weights[k];
-      path(serialise(lo), stroke(ink, w, lineOp * 0.85));
-      path(serialise(hi), stroke(ink, w, lineOp));
+      path(serialise(lo), stroke(ink, w, lineOp * 0.85), "lt-pri");
+      path(serialise(hi), stroke(ink, w, lineOp), "lt-pri");
     });
     const shoreOp = t.shore.opacity * (1 - night) + NIGHT.shoreOpacity * night;
     path(serialise(lines(c.shoreline?.d)), stroke(ink, t.shore.width, shoreOp));
