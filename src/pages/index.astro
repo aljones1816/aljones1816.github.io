@@ -489,6 +489,52 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     }
   }
 
+  /* Wide screens: text beside the art, so the row stays short. The lead card's art keeps
+     the drawing's 3:2 and sets the row height; the workbench art fills that height. */
+  @media (min-width: 1200px) {
+    .work-card {
+      flex-direction: row;
+    }
+
+    .work-card__art {
+      order: 2;
+    }
+
+    .work-card--ink .work-card__art {
+      flex: 0 0 60%;
+      align-self: flex-start;
+      aspect-ratio: 3 / 2;
+    }
+
+    .work-card--oxide .work-card__art {
+      flex: 0 0 45%;
+      aspect-ratio: auto;
+    }
+
+    .work-card__body,
+    .work-card--oxide .work-card__body {
+      flex: 1;
+      min-width: 0;
+      padding: var(--space-5) var(--space-5) var(--space-6) var(--space-6);
+    }
+
+    .work-card__title {
+      margin-top: var(--space-2);
+      font-size: 2.25rem;
+    }
+
+    .work-card__go {
+      top: calc(var(--space-5) + 4px);
+      right: auto;
+      bottom: auto;
+      left: var(--space-6);
+    }
+
+    .work-card:hover .work-card__go {
+      transform: translate(2px, -2px);
+    }
+  }
+
   /* ── Recent notes · Currently ─────────────────────────────────────── */
   .journal {
     row-gap: var(--space-8);
