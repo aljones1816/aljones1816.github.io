@@ -269,7 +269,7 @@ async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
 // ── Plate ─────────────────────────────────────────────────────────────────
 
 function build(c: Contours | null, s: StudyData, lit: Lit): SVGSVGElement {
-  const markup = lit.markup ?? renderSvg(c!, s, treatmentFor(s.id, lightState.preset), { grid: true, secondaries: true, ...lit.opts });
+  const markup = lit.markup ?? renderSvg(c!, s, treatmentFor(s.id, lightState.preset), { grid: true, secondaries: true, primaries: true, ...lit.opts });
   return parsePlate(markup, "terrain__live");
 }
 

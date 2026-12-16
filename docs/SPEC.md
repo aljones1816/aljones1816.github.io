@@ -331,6 +331,8 @@ The default view is a two-dimensional contour study. It should look like a conte
 
 **Default composition:** warm, muted terrain-paper background; thin lichen-colored contour lines; darker index contours at regular intervals; occasional subtle elevation-band fills; very faint underlying grid; one restrained oxide survey marker; small technical annotations; generous areas of negative space where geography permits. The composition should feel intricate but not visually noisy.
 
+**At rest, no contour lines (decided December 2026).** The resting plate (homepage, first-paint `static.svg`, terrain plates in notes, slider keyframes) is light and tone alone, with the shoreline kept; it reads as abstract landscape topography. Every contour, along with the survey grid and marker, appears only in Explore. The contour styling below applies there.
+
 **Contour styling** — starting values at desktop scale: ordinary contour width 0.6–0.9px; index contour width 1.1–1.5px; index contour frequency approximately every fifth contour; grid line width approximately 0.4–0.6px; grid opacity approximately 10–20%. Use line weight and opacity to establish visual hierarchy.
 
 Contour intervals should be region-specific. Do not use the same fixed elevation interval for the Santa Ynez Mountains and low-relief coastal Maine. Select appropriate intervals that preserve the actual terrain while producing approximately 20–45 visually meaningful contour levels where possible. This is an artistic target, not a strict mathematical requirement.

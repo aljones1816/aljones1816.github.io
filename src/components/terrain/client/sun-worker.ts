@@ -151,6 +151,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
           const svg = renderSvg(await c, r.svg.study, treatmentFor(r.id, j.style), {
             grid: !r.svg.lean,
             secondaries: !r.svg.lean,
+            primaries: !r.svg.lean,
             inks: inks(st, weights(j.sky)),
             toneAt: toneSampler(tone, r.cols, r.rows),
             raster: { href, x: 0, y: 0, w: r.cols, h: r.rows },
