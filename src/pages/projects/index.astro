@@ -18,7 +18,7 @@ const projects = await getProjects();
   <section class="wrap section" aria-label="All projects">
     <ol class="projects" role="list">
       {projects.map((project, i) => (
-        <li class="project grid artwork-host">
+        <li class:list={["project", `project--${project.data.theme}`, "artwork-host", project.data.theme !== "fog" && "on-dark"]}>
           <div class:list={["project__art", `project__art--${project.data.theme}`]}>
             <ProjectArtwork variant={project.data.artwork} theme={project.data.theme} />
           </div>
@@ -67,46 +67,52 @@ const projects = await getProjects();
     gap: var(--space-8);
   }
 
+  /* Each project is a colour field like the homepage work cards: text beside the art on
+     wide screens, art over the text on narrow ones. */
   .project {
     position: relative;
-    row-gap: var(--space-5);
-    align-items: end;
+    display: flex;
+    flex-direction: column;
+    color: var(--color-paper);
   }
 
+  .project--ink { background: var(--color-ink); }
+  .project--oxide { background: var(--color-oxide-deep); }
+  .project--fog { background: var(--color-fog); color: var(--color-ink); }
+
   .project__art {
-    grid-column: 1 / -1;
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
   }
 
-  .project__art--ink { background: var(--color-ink); }
-  .project__art--oxide { background: var(--color-oxide-deep); }
-  .project__art--fog { background: var(--color-fog); }
-
   .project__text {
-    grid-column: 1 / -1;
-    padding-top: var(--space-4);
-    border-top: var(--rule-strong);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: var(--space-5) var(--space-5) var(--space-6);
   }
 
   .project__meta {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4);
-    color: var(--color-ink);
+    color: var(--color-on-ink-muted);
   }
 
+  .project--oxide .project__meta { color: var(--color-paper); }
+  .project--fog .project__meta { color: var(--color-muted); }
+
   .project__title {
-    margin-top: var(--space-5);
+    margin-top: var(--space-4);
     font-family: var(--font-sans);
-    font-size: clamp(2.5rem, 1.6rem + 3vw, 4rem);
+    font-size: clamp(2.25rem, 1.6rem + 2.2vw, 3.5rem);
     font-weight: 720;
     line-height: 1;
     letter-spacing: -0.025em;
-    color: var(--color-ink);
   }
 
   .project__title a {
+    color: inherit;
     text-decoration: none;
   }
 
@@ -117,36 +123,62 @@ const projects = await getProjects();
   }
 
   .project__desc {
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
+    max-width: 34ch;
     font-family: var(--font-serif);
     font-size: var(--step-lede);
     line-height: 1.4;
-    color: var(--color-ink);
   }
 
   .project__summary {
     margin-top: var(--space-2);
-    max-width: 40ch;
-    color: var(--color-body);
+    max-width: 44ch;
+    color: var(--color-on-ink-muted);
   }
 
+  .project--oxide .project__summary { color: var(--color-paper); }
+  .project--fog .project__summary { color: var(--color-body); }
+
   .project__more {
-    margin-top: var(--space-6);
+    margin-top: var(--space-5);
     font-size: var(--step-ui);
     font-weight: 500;
+    color: inherit;
+    text-decoration-color: currentColor;
   }
 
   .project:hover .project__more {
-    color: var(--color-oxide-deep);
+    color: inherit;
+    text-underline-offset: 0.34em;
   }
 
-  @media (min-width: 900px) {
+  @media (min-width: 600px) {
     .project__art {
-      grid-column: 1 / 8;
+      aspect-ratio: 2 / 1;
     }
 
     .project__text {
-      grid-column: 8 / 13;
+      padding: var(--space-5) var(--space-6) var(--space-6);
+    }
+  }
+
+  /* Same proportions as the homepage lead card: the art keeps the drawing's 3:2 and sets
+     the height; the text takes the rest of the row. */
+  @media (min-width: 900px) {
+    .project {
+      flex-direction: row;
+    }
+
+    .project__art {
+      order: 2;
+      flex: 0 0 42%;
+      align-self: flex-start;
+      aspect-ratio: 3 / 2;
+    }
+
+    .project__text {
+      flex: 1;
+      min-width: 0;
     }
   }
 
