@@ -286,9 +286,16 @@ export function createSunSlider(host: SliderHost): SunSlider {
    * it paints, so without this the first drag over each keyframe flashes its flat ground for a
    * frame or two. Decoding through an <img> with the same data URL (off the main thread) fills
    * the browser's image cache the SVG then draws from; the element is kept with the frame so the
-   * decoded image stays wanted while the keyframes exist. */
+   * decoded image stays wanted while the keyframes exist.
+   *
+   * decoding="sync" is for Safari: decode() alone does not stop WebKit from decoding the image
+   * again, asynchronously, the first time the <img> paints, and until that finishes it leaves
+   * the whole keyframe (its ground box too) out of the frame. Dragging left, each new keyframe
+   * enters as the opaque lower plate, so the live plate (dark at night) flashed through once per
+   * keyframe on the first drag. Sync keeps that first paint whole; the bitmap is already decoded. */
   async function decode(markup: string): Promise<HTMLImageElement> {
     const img = new Image();
+    img.decoding = "sync";
     const m = /<image href="([^"]+)"/.exec(markup);
     if (!m) return img;
     img.src = m[1];
