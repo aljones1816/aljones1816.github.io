@@ -3,7 +3,9 @@
  *
  * Pure (no DOM, no Node APIs), so the very same code writes the build-time static.svg and draws
  * the live plate in the browser. Geometry is only ever selected, clipped and grouped here, never
- * moved: every line is a contour or shoreline traced by the pipeline from real elevation data,
+ * moved, save one exception: the coast (water and shoreline) is smoothed by corner cutting, so
+ * the cell-sized facets of the trace read as a coastline (SPEC §6.4 permits selective
+ * smoothing). Every line is a contour or shoreline traced by the pipeline from real elevation data,
  * every tone a ring traced by ./shade.ts from the same elevation lit by a real sky. The art
  * direction lives in which of them are printed, in what tone, weight and opacity.
  */
@@ -121,6 +123,103 @@ export function serialise(polys: Poly[]): string {
     if (p.closed) s += "Z";
   }
   return s;
+}
+
+// ── Coast smoothing ───────────────────────────────────────────────────────
+
+/** Chaikin corner cutting, `n` rounds: each vertex becomes two points a quarter of the way
+ * towards its neighbours, so the trace's cell-sized facets round into a coastline that stays
+ * within a fraction of a cell of the data; then thinned to within `tol` cells (about 0.4 px on
+ * the plate) to keep the file near its unsmoothed size. Open ends and vertices on `frame` (the
+ * grid's outer edge, where the water rings close) stay put, so water fills still meet the frame
+ * square and the shoreline, cut the same way, stays on the edge of the water fill. */
+export function smoothCoast(polys: Poly[], frame: Rect | null, n = 3, tol = 0.15): Poly[] {
+  const e = 0.01;
+  const pinned = (p: Pt) =>
+    !!frame && (Math.abs(p[0] - frame.x0) < e || Math.abs(p[0] - frame.x1) < e || Math.abs(p[1] - frame.y0) < e || Math.abs(p[1] - frame.y1) < e);
+  return polys.map(({ pts, closed }) => {
+    for (let k = 0; k < n && pts.length >= 3; k++) {
+      const N = pts.length;
+      const next: Pt[] = [];
+      for (let i = 0; i < N; i++) {
+        const v = pts[i];
+        if ((!closed && (i === 0 || i === N - 1)) || pinned(v)) {
+          next.push(v);
+          continue;
+        }
+        const a = pts[(i + N - 1) % N];
+        const b = pts[(i + 1) % N];
+        next.push([0.75 * v[0] + 0.25 * a[0], 0.75 * v[1] + 0.25 * a[1]], [0.75 * v[0] + 0.25 * b[0], 0.75 * v[1] + 0.25 * b[1]]);
+      }
+      pts = next;
+    }
+    return { pts: n ? thin(pts, closed, tol, pinned) : pts, closed };
+  });
+}
+
+/** Douglas–Peucker: drop vertices within `tol` (grid units) of the line through their kept
+ * neighbours. Corner cutting doubles the vertices each round, most of them all but
+ * collinear; this keeps the curve and the file size. Pinned vertices are always kept. */
+function thin(pts: Pt[], closed: boolean, tol: number, pinned: (p: Pt) => boolean): Pt[] {
+  if (pts.length < 4) return pts;
+  const src = closed ? [...pts, pts[0]] : pts;
+  const keep = new Uint8Array(src.length);
+  keep[0] = keep[src.length - 1] = 1;
+  src.forEach((p, i) => {
+    if (pinned(p)) keep[i] = 1;
+  });
+  const t2 = tol * tol;
+  const stack: [number, number][] = [];
+  // Split at every pinned vertex first, then simplify each span.
+  let prev = 0;
+  for (let i = 1; i < src.length; i++)
+    if (keep[i]) {
+      stack.push([prev, i]);
+      prev = i;
+    }
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    const [ax, ay] = src[i];
+    const dx = src[j][0] - ax;
+    const dy = src[j][1] - ay;
+    const L = dx * dx + dy * dy;
+    let worst = -1;
+    let at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const px = src[k][0] - ax;
+      const py = src[k][1] - ay;
+      // Squared distance to the segment (to the chord's line when it is long enough).
+      const u = L > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / L)) : 0;
+      const ex = px - u * dx;
+      const ey = py - u * dy;
+      const d = ex * ex + ey * ey;
+      if (d > worst) {
+        worst = d;
+        at = k;
+      }
+    }
+    if (worst > t2) {
+      keep[at] = 1;
+      stack.push([i, at], [at, j]);
+    }
+  }
+  const out = src.filter((_, i) => keep[i]);
+  if (closed) out.pop();
+  return out.length >= 3 || !closed ? out : pts;
+}
+
+/** Bounding box of a set of polygons (the water rings' box is the grid's frame). */
+function bounds(polys: Poly[]): Rect | null {
+  if (!polys.length) return null;
+  const r: Rect = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const p of polys)
+    for (const [x, y] of p.pts) {
+      if (x < r.x0) r.x0 = x;
+      if (x > r.x1) r.x1 = x;
+      if (y < r.y0) r.y0 = y;
+      if (y > r.y1) r.y1 = y;
+    }
+  return r;
 }
 
 // ── Clipping (static artwork only) ────────────────────────────────────────
@@ -317,15 +416,22 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 /** Grouped geometry of a study under a treatment; `svg()` turns it into markup. */
 export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: RenderOptions = {}): string {
   const v = s.view;
-  let lines = (d: string | undefined) => parse(d ?? "");
-  let fills = (d: string | undefined) => parse(d ?? "");
+  let clipL = (p: Poly[]) => p;
+  let clipR = (p: Poly[]) => p;
   if (o.clip) {
     // Margin covers rotation and wide-plate slice overhang (none of the studies is rotated).
     const m = Math.max(v.w, v.h) * (s.rot ? 0.45 : 0.04) + 2;
     const r: Rect = { x0: v.x - m, y0: v.y - m, x1: v.x + v.w + m, y1: v.y + v.h + m };
-    lines = (d) => clipLines(parse(d ?? ""), r);
-    fills = (d) => clipRings(parse(d ?? ""), r);
+    clipL = (p) => clipLines(p, r);
+    clipR = (p) => clipRings(p, r);
   }
+  const lines = (d: string | undefined) => clipL(parse(d ?? ""));
+  const fills = (d: string | undefined) => clipR(parse(d ?? ""));
+  // The coast: smoothed whole, then clipped. Water and shoreline share the frame they pin to.
+  const waterRaw = parse(c.water?.d ?? "");
+  const frame = bounds(waterRaw);
+  const water = serialise(clipR(smoothCoast(waterRaw, frame)));
+  const shoreline = serialise(clipL(smoothCoast(parse(c.shoreline?.d ?? ""), frame)));
 
   const preset = PRESET.aquatint;
   const night = o.night ?? 0;
@@ -402,7 +508,7 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
         `<image href="${r.href}" x="${f1(r.x)}" y="${f1(r.y)}" width="${f1(r.w)}" height="${f1(r.h)}" preserveAspectRatio="none"/>`,
       );
     }
-    path(serialise(fills(c.water?.d)), fill(k.water));
+    path(water, fill(k.water));
     if (o.grid) path(gridPath(s), `${LINE}stroke:${k.line};stroke-width:0.5px;stroke-opacity:${+(0.1 * sc).toFixed(3)}`, "lt-grid");
     // Explore only: every other level as hairlines (crowded steep runs dropped on small plates).
     path(serialise(secCrowd), stroke(k.line, 0.55, 0.3 * sc), "lt-sec lt-crowd");
@@ -422,10 +528,11 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
       inked2(lo, w, L.primary.opacity * sc * 0.88);
       inked2(hi, w, L.primary.opacity * sc);
     });
-    path(serialise(lines(c.shoreline?.d)), stroke(k.line, t.shore.width, t.shore.opacity * sc));
+    // The coast as a lichen hairline: the land simply stops, no ink outline.
+    path(shoreline, stroke(LICHEN, t.shore.width, t.shore.opacity * sc));
   } else {
     for (const sh of o.shade ?? []) if (sh.opacity > 0.005) path(serialise(fills(sh.d)), fill(sh.fill, sh.opacity));
-    path(serialise(fills(c.water?.d)), fill(mix(t.water, NIGHT.water, night)));
+    path(water, fill(mix(t.water, NIGHT.water, night)));
     const ink = mix(INK, NIGHT.line, night);
     if (o.grid) path(gridPath(s), `${LINE}stroke:${ink};stroke-width:0.5px;stroke-opacity:0.16`, "lt-grid");
     path(serialise(secCrowd), stroke(LICHEN, t.secondary.width * 0.85, t.secondary.crowdOpacity), "lt-sec lt-crowd");
@@ -438,7 +545,7 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
       path(serialise(hi), stroke(ink, w, lineOp), "lt-pri");
     });
     const shoreOp = t.shore.opacity * (1 - night) + NIGHT.shoreOpacity * night;
-    path(serialise(lines(c.shoreline?.d)), stroke(ink, t.shore.width, shoreOp));
+    path(shoreline, stroke(mix(LICHEN, NIGHT.line, night), t.shore.width, shoreOp));
   }
 
   const cx = v.x + v.w / 2;

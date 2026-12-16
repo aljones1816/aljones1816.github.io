@@ -117,7 +117,8 @@ const base: Omit<Treatment, "preset"> = {
   light: { ve: 1, sigma: 1 },
   dominant: [],
   water: SEA,
-  shore: { width: 0.8, opacity: 0.5 },
+  // The coast as a quiet lichen hairline (Dec 2026 shoreline study, option B + C).
+  shore: { width: 0.6, opacity: 0.75 },
   secondary: { every: 1, width: 0.55, opacity: 0.8, crowdFrom: 3, crowdOpacity: 0.4 },
 };
 
@@ -166,7 +167,6 @@ const studies: Record<string, Override> = {
     light: { ve: 1.6, sigma: 1.1 },
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
-    shore: { width: 0.9, opacity: 0.6 },
   },
   // The whole bay, Cape Elizabeth to Harpswell: the land-and-water pattern of parallel drowned
   // ridges and island chains is the subject, read like a map. 125 m cells flatten the slopes,
@@ -175,7 +175,6 @@ const studies: Record<string, Override> = {
     frame: { cx: 170, cy: 174, w: 320 },
     light: { ve: 4, sigma: 1.4 },
     dominant: [20, 50],
-    shore: { opacity: 0.55 },
   },
 };
 
