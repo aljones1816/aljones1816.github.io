@@ -30,6 +30,19 @@ describe("FakeApi", () => {
     expect(all.find((d) => d.id === "notes-untitled-draft")?.status).toBe("draft");
   });
 
+  it("deletes a draft and its history, refuses a published or stale one, and is idempotent", async () => {
+    const d = await api.createDocument("notes");
+    await expect(api.deleteDocument(d.id, d.version + 1)).rejects.toMatchObject({ code: "changed" });
+    await api.deleteDocument(d.id, d.version);
+    await expect(api.getDocument(d.id)).rejects.toThrow();
+    expect((await api.listDocuments()).some((x) => x.id === d.id)).toBe(false);
+    await api.deleteDocument(d.id, d.version); // already gone: fine
+    const pub = (await api.listDocuments()).find((x) => x.status === "published")!;
+    const full = await api.getDocument(pub.id);
+    await expect(api.deleteDocument(pub.id, full.version)).rejects.toMatchObject({ code: "published" });
+    expect((await api.listDocuments()).some((x) => x.id === pub.id)).toBe(true);
+  });
+
   it("filters and searches the library", async () => {
     const drafts = await api.listDocuments({ status: "draft" });
     expect(drafts.length).toBeGreaterThan(0);

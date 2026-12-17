@@ -220,6 +220,8 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
 
   // ---------------- read-only, recovery and other tabs ----------------
   let readOnly = false;
+  /** The document was deleted from this tab: nothing more is saved, and leaving needs no warning. */
+  let deleted = false;
   let notice: Notice | null = null;
   let loading = false;
   /** Put text in the editor without it counting as an edit. */
@@ -539,6 +541,23 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       return save.save("checkpoint", name || undefined);
     },
     canSaveVersion: () => !readOnly,
+    deleteDoc: async () => {
+      if (readOnly) return "This tab is read-only. Delete from the tab that is editing this document.";
+      const n = await api.listRevisions(doc.id).then((r) => r.length).catch(() => 0);
+      const name = editor.frontmatter.title ? `“${String(editor.frontmatter.title)}”` : "this untitled draft";
+      if (!confirm(`Delete ${name}?\n\nThe draft${n > 1 ? ` and all ${n} versions in its history are` : " is"} removed from the studio for good. This cannot be undone.`)) return null;
+      const version = await save.stop();
+      try {
+        await api.deleteDocument(doc.id, version);
+      } catch (e) {
+        save.restart();
+        return (e as Error).message;
+      }
+      deleted = true;
+      await store.forgetDoc(doc.id).catch(() => undefined);
+      void router.navigate(`/collection/${doc.collection}`);
+      return null;
+    },
     openSource: () => void router.navigate(`/doc/${doc.id}/source${location.search}`),
     close: () => togglePanel(null),
     onTab: (t) => {
@@ -751,7 +770,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   };
   document.addEventListener("keydown", onKey);
   const onUnload = (e: BeforeUnloadEvent) => {
-    if (save.hasUnsaved) {
+    if (save.hasUnsaved && !deleted) {
       e.preventDefault();
       e.returnValue = "";
     }
@@ -759,7 +778,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
   window.addEventListener("beforeunload", onUnload);
   const offGuard = router.beforeLeave(async (to) => {
     if (to && to.params.id === doc.id) return true;
-    if (!save.hasUnsaved) return true;
+    if (deleted || !save.hasUnsaved) return true;
     if (await save.save()) return true;
     await save.settled();
     return confirm(
@@ -812,7 +831,7 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       return true;
     },
     destroy() {
-      if (!readOnly) void save.save();
+      if (!readOnly && !deleted) void save.save();
       save.destroy();
       lock.destroy();
       offGuard();

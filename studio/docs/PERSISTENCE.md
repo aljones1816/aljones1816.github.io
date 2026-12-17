@@ -140,6 +140,23 @@ Never put the dev token on the phone, in a URL, or in a shared `.dev.vars`.
 
    Apart from setting this label, revisions are never updated.
 
+### Deleting a document
+
+The one exception to the rules above is deleting a whole document: Details → **Delete draft…** in
+the editor, after a confirmation. `DELETE /api/documents/:id?version=N` removes the document row
+and every revision of it in one transaction, for good (`store.deleteDocument`). Take an export
+first if you might want it back. It is refused, deleting nothing, when:
+
+* the document is on the public site (409 `published`): unpublish it first, so a studio delete never
+  leaves a public page with no document behind it;
+* `version` is not the current version (409 `changed`): text was saved since, in another tab or device;
+* a publish of it was prepared in the last ten minutes (409 `publishing`): it may still be committing.
+  Older, abandoned publish jobs are marked `failed` by the delete, and the commit step refuses a
+  job whose document no longer exists.
+
+The editor stops autosaving first and waits for a save already on its way, so the version it sends
+is final; on success it also forgets the document's journal entries and cached copy on this device.
+
 ## Save semantics (API)
 
 `PUT /api/documents/:id/draft {source, baseVersion, saveId, clientId, checkpoint?, name?, slug?}`

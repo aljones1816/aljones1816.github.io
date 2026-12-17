@@ -5,6 +5,7 @@
  *   GET    /api/documents?collection&status&search&sort  library summaries
  *   POST   /api/documents                                create (idempotent on client id)
  *   GET    /api/documents/:id                            one document with its source
+ *   DELETE /api/documents/:id?version=N                  delete an unpublished document and its history
  *   PUT    /api/documents/:id/draft                      save (optimistic concurrency, idempotent)
  *   GET    /api/documents/:id/revisions                  revision list (no sources)
  *   GET    /api/documents/:id/revisions/:rid             one revision with its source
@@ -85,6 +86,11 @@ const router = new Router<Ctx>()
     return json(doc, 201);
   })
   .on("GET", "/api/documents/:id", async (_req, p, { env }) => json(await store.getDocument(env.DB, v.id(p.id, "id"))))
+  .on("DELETE", "/api/documents/:id", async (_req, p, { env, url, now }) => {
+    const version = url.searchParams.get("version");
+    if (version === null || !/^\d{1,15}$/.test(version)) throw new HttpError(400, "invalid", '"version" must be the version being deleted.', { field: "version" });
+    return json(await store.deleteDocument(env.DB, v.id(p.id, "id"), v.version(Number(version)), now));
+  })
   .on("PUT", "/api/documents/:id/draft", async (req, p, { env, now }) => {
     const id = v.id(p.id, "id");
     const b = await readJson(req);

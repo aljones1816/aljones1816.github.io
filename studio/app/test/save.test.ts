@@ -332,3 +332,36 @@ describe("SaveController", () => {
     expect(server.history.map((h) => h.version)).toEqual(server.history.map((_, i) => i + 1));
   });
 });
+
+describe("SaveController.stop (before a delete)", () => {
+  it("waits for a save on its way, then neither journals nor saves again, even at pagehide", async () => {
+    server.modes = ["hold"];
+    type("on its way");
+    await tick(1600);
+    expect(server.requests).toHaveLength(1);
+    const stopped = ctl.stop();
+    let version: number | undefined;
+    void stopped.then((v) => (version = v));
+    await tick(0);
+    expect(version).toBeUndefined(); // still waiting for the held save
+    server.held.shift()!.resolve();
+    await tick(0);
+    expect(version).toBe(2);
+    await store.forgetDoc("doc");
+    type("typed after stop");
+    win.dispatchEvent(new Event("pagehide"));
+    await tick(10_000);
+    expect(server.requests).toHaveLength(1);
+    expect(await store.listForDoc("doc")).toEqual([]);
+  });
+
+  it("restart saves what is unsaved when the delete was refused", async () => {
+    type("not yet sent");
+    await ctl.stop();
+    expect(server.requests).toHaveLength(0);
+    ctl.restart();
+    await tick(0);
+    expect(server.source).toBe("not yet sent");
+    expect(ctl.state.kind).toBe("saved");
+  });
+});
