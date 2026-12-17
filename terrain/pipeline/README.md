@@ -51,7 +51,7 @@ https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/<tile>
 ```
 
 Tiles are 1°×1° and named by their NW corner (`n35w120` = 34–35°N, 119–120°W); `tpipe/dem.py`
-works out which tiles a study needs and mosaics them (the Gaviota study spans two).
+works out which tiles a study needs and mosaics them (the Casco Bay study spans two).
 
 - Behind a TLS-intercepting proxy, point GDAL at the CA bundle: `CURL_CA_BUNDLE=/path/ca.crt`.
 - `TERRAIN_DEM_DIR=/dir` — read `USGS_13_<tile>.tif` from a local directory instead (falls back to
@@ -133,7 +133,6 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 | `marker` | `{lonlat, snap: max, radius_m, label}`; omitted = highest land in the viewport |
 | `expect` | `[min, max]` plausible marker elevation, checked by `verify.py` |
 | `flat_lakes`, `lake_min_area_m2` | hydro-flattened water detection |
-| `sea_noise_m` | optional; cells at or below this height (m) are sea too, for cliffed coasts with near-shore tile-seam noise |
 | `style` | candidate-sheet render only (production art direction lives in the render layer) |
 | `dataset` | `"13"` (1/3″, default) or `"1"` (1″) |
 

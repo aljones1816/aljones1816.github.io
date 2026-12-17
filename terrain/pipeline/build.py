@@ -41,8 +41,6 @@ REGIONS = {
     "texas-hill-country": "Texas Hill Country",
     "santa-barbara": "Santa Barbara",
     "coastal-maine": "Coastal Maine",
-    "central-coast": "California Central Coast",
-    "north-coast": "California North Coast",
 }
 # IANA time zone of each region: the render layer shows the place's local time beside the real
 # sun and moon positions it lights the plate with.
@@ -50,8 +48,6 @@ REGION_TIME_ZONES = {
     "texas-hill-country": "America/Chicago",
     "santa-barbara": "America/Los_Angeles",
     "coastal-maine": "America/New_York",
-    "central-coast": "America/Los_Angeles",
-    "north-coast": "America/Los_Angeles",
 }
 
 
@@ -168,8 +164,7 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
     interval = float(s["interval"])
     index_interval = interval * int(s.get("index_every", 5))
     surf = prepare(raw, cell=cell, sigma=float(s.get("sigma", 1.0)), flat_lakes=bool(s.get("flat_lakes", True)),
-                   lake_min_area_m2=float(s.get("lake_min_area_m2", 250_000)), interval=interval,
-                   sea_noise_m=float(s.get("sea_noise_m", 0.0)))
+                   lake_min_area_m2=float(s.get("lake_min_area_m2", 250_000)), interval=interval)
     land = ~surf.water
     raw = surf.land_z  # unsmoothed land elevation, NaN on water
     if not land.any():
