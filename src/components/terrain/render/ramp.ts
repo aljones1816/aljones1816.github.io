@@ -238,6 +238,12 @@ export const DAYLIGHT_VARIANTS = {
   /** A — warm limestone: the golden ramps' hue path (teal → olive-grey → warm stone) at about
    * half their chroma, so high sun reads as clear white light on pale rock. */
   limestone: { label: "Limestone", ramp: ["#344D48", "#587269", "#949682", "#C6BDA7", "#E6DECC", "#F0EDDF"] },
+  /** A+ — limestone with forest shade: the same lit stone, but shadows and lower slopes lean
+   * from teal toward a deeper forest green (OKLCH hue ~160, a touch darker and richer),
+   * fading out by the upper stops. Shade always takes this ramp, so it holds into golden hour. */
+  forest: { label: "Limestone · Forest", ramp: ["#2A483A", "#4E6C5B", "#8B9278", "#C3BBA2", "#E5DDCB", "#F0EDDF"] },
+  /** A++ — the same, pushed further: shade at hue ~150, the mid stop olive-green. */
+  deepforest: { label: "Limestone · Deep forest", ramp: ["#26432C", "#48684E", "#838F71", "#BFBA9E", "#E5DDCA", "#F0EDDF"] },
   /** B — granite: a near-neutral warm grey above the shade, Maine granite in flat noon light.
    * Furthest from the golden ramps, so the hand-off to them starts earlier and runs longer. */
   granite: { label: "Granite", ramp: ["#344D48", "#587269", "#8E968C", "#BFBEB5", "#E2DFD7", "#EFEDE2"], golden: [26, 6] },
