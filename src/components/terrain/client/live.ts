@@ -19,7 +19,7 @@ import { lightState, now } from "./light-state";
 import { renderSvg, type ContoursV2, type RenderOptions, type RenderStudy, type ShadeLayer } from "../render/svg";
 import { isRaster, treatmentFor, type RasterPreset } from "../render/treatments";
 import { planPlate, type ToneJob } from "../render/plate";
-import { inks, STYLES, toneSampler, weights } from "../render/ramp";
+import { inks, styleFor, toneSampler, weights } from "../render/ramp";
 import { localClock, skyAt, skyCaptionAt, skyPhrase, type Sky } from "../render/sun";
 import type { RasterJob, ToneRequest, ToneResponse } from "./sun-worker";
 
@@ -173,8 +173,8 @@ async function rasterFor(
   sky: Sky,
 ): Promise<{ markup: string; ms: number } | { href: string; tone: Uint8Array; ms: number }> {
   const t = treatmentFor(s.id, preset);
-  const style = STYLES[preset];
-  const job: RasterJob = { sky, style: preset, ve: t.light.ve, sigma: t.light.sigma * style.sigma, scale: SCALE };
+  const style = styleFor(preset, lightState.daylight);
+  const job: RasterJob = { sky, style: preset, daylight: lightState.daylight, ve: t.light.ve, sigma: t.light.sigma * style.sigma, scale: SCALE };
   try {
     const svg = { contours: new URL(s.assets.contours, location.href).href, study: renderStudy(s) };
     const r = await ask(s, { jobs: [], raster: job, svg });
@@ -201,7 +201,7 @@ export async function keyframe(s: StudyData, sky: Sky, scale: number): Promise<{
   const preset = lightState.preset;
   if (!isRaster(preset) || saveData()) return null;
   const t = treatmentFor(s.id, preset);
-  const job: RasterJob = { sky, style: preset, ve: t.light.ve, sigma: t.light.sigma * STYLES[preset].sigma, scale };
+  const job: RasterJob = { sky, style: preset, daylight: lightState.daylight, ve: t.light.ve, sigma: t.light.sigma * styleFor(preset).sigma, scale };
   try {
     const svg = { contours: new URL(s.assets.contours, location.href).href, study: renderStudy(s), lean: true };
     const r = await ask(s, { jobs: [], raster: job, svg });
@@ -243,7 +243,7 @@ interface Lit {
 async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
   const preset = lightState.preset;
   if (isRaster(preset)) {
-    const k = inks(STYLES[preset], weights(sky));
+    const k = inks(styleFor(preset, lightState.daylight), weights(sky));
     if (bare) return { opts: { inks: k }, ms: 0, kind: "none" };
     try {
       const r = await rasterFor(s, preset, sky);
