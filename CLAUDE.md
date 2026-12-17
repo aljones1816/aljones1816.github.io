@@ -94,7 +94,7 @@ and images.
 ### A project
 Projects (built to `src/content/projects/<slug>.md`) have `title`, `description`, `category`, `status`
 (`active|paused|complete|archived`), `theme` (`ink|oxide|fog`), `artwork`
-(`rings|bench|grid`), optional `summary`, `links`, `order`, `published`, `needsContent`.
+(`rings|bench|map|grid`), optional `summary`, `links`, `order`, `published`, `needsContent`.
 To feature it on the homepage, add its id to `selectedWork.projects` in
 `src/content/pages/home.md`.
 
