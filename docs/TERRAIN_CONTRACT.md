@@ -54,8 +54,8 @@ The **render layer** (`src/components/terrain/render/`) owns the art direction:
   (`BLEND`, in `ramp.ts`): daylight above 20° sun, then toward the 6° golden ramp (20° → 6°) and
   the 0° horizon ramp (6° → 0°), then dusk (0° → −4°) and moonlight (−4° → −10°). Ramps of
   different lengths are sampled by tone position. Golden warmth applies per pixel only as far as
-  the pixel receives direct sun, so shadows keep the cool daylight greens. Under a low sun the
-  flat-ground reference is held at 14° and the highlight span widens, so lit slopes keep
+  the pixel receives direct sun, so shadows keep the daylight ramp's forest greens. Under a low
+  sun the flat-ground reference is held at 14° and the highlight span widens, so lit slopes keep
   internal modelling instead of clipping to cream. Lighting is evaluated on a 2× Catmull-Rom
   refinement of the smoothed grid (`lattice`, `shade.ts refine`): normals then span one cell
   instead of two, which sharpens ridges and gullies without changing any elevation sample.

@@ -14,7 +14,11 @@ export const SITE = { paper: "#F1EFE6", ink: "#293D3E", oxide: "#A4513B" } as co
 /** Shadow → highlight, stops evenly spaced in tone position (any count ≥ 2). */
 export type Ramp = string[];
 
-export const DAYLIGHT: Ramp = ["#344D48", "#587269", "#84998B", "#B3C2B5", "#DCE2D7", "#EEEDE1"];
+/** High sun (round 11, the December 2026 midday study's "deep forest"): limestone in the light
+ * (the golden ramps' teal → olive → warm stone path at about half their chroma), deep forest
+ * green in the shade. Replaced round 8's sage-mint ramp, which read as a pale green against the
+ * warm paper. */
+export const DAYLIGHT: Ramp = ["#26432C", "#48684E", "#838F71", "#BFBA9E", "#E5DDCA", "#F0EDDF"];
 /** Round-7 golden token ramp (kept for the "relief" and "graphic" presets' warmth only). */
 export const GOLDEN: Ramp = ["#4A4941", "#716454", "#9B795F", "#BD9875", "#DCC3A0", "#F0E2C9"];
 /** Low-sun ramps (round 8): the sun at about 6° and on the horizon. Five stops each. */
@@ -220,10 +224,10 @@ const graphic: RasterStyle = {
 export type StyleName = "sage" | "relief" | "graphic";
 export const STYLES: Record<StyleName, RasterStyle> = { sage, relief, graphic };
 
-// ── Midday study (review aid; not shipped) ────────────────────────────────
+// ── Midday study (review aid) ─────────────────────────────────────────────
 
-/** Candidate replacements for the high-sun ramp, from the December 2026 midday colour study.
- * Same shadow end as DAYLIGHT (so shade and contour ink are continuous through the day); the
+/** Candidates from the December 2026 midday colour study ("deepforest" shipped as DAYLIGHT;
+ * "sage" is the ramp it replaced). Each keeps its own shadow end through the day; the
  * lit end turns from teal toward warm stone as GOLDEN_6 and GOLDEN_0 do, at high-sun chroma.
  * Chosen with `?daylight=<name>` in dev and review builds only (lightState.daylight); the
  * production default is DAYLIGHT whatever the query. */
@@ -235,6 +239,8 @@ export interface DaylightVariant {
 }
 
 export const DAYLIGHT_VARIANTS = {
+  /** The previous shipping ramp (round 8), for comparison. */
+  sage: { label: "Sage (previous)", ramp: ["#344D48", "#587269", "#84998B", "#B3C2B5", "#DCE2D7", "#EEEDE1"] },
   /** A — warm limestone: the golden ramps' hue path (teal → olive-grey → warm stone) at about
    * half their chroma, so high sun reads as clear white light on pale rock. */
   limestone: { label: "Limestone", ramp: ["#344D48", "#587269", "#949682", "#C6BDA7", "#E6DECC", "#F0EDDF"] },
@@ -242,7 +248,7 @@ export const DAYLIGHT_VARIANTS = {
    * from teal toward a deeper forest green (OKLCH hue ~160, a touch darker and richer),
    * fading out by the upper stops. Shade always takes this ramp, so it holds into golden hour. */
   forest: { label: "Limestone · Forest", ramp: ["#2A483A", "#4E6C5B", "#8B9278", "#C3BBA2", "#E5DDCB", "#F0EDDF"] },
-  /** A++ — the same, pushed further: shade at hue ~150, the mid stop olive-green. */
+  /** A++ — the same, pushed further: shade at hue ~150, the mid stop olive-green. Shipped. */
   deepforest: { label: "Limestone · Deep forest", ramp: ["#26432C", "#48684E", "#838F71", "#BFBA9E", "#E5DDCA", "#F0EDDF"] },
   /** B — granite: a near-neutral warm grey above the shade, Maine granite in flat noon light.
    * Furthest from the golden ramps, so the hand-off to them starts earlier and runs longer. */

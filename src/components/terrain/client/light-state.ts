@@ -17,7 +17,7 @@ function fromQuery(): { preset: PresetName; fixed: Date | null; daylight: Daylig
     // Deterministic test hook: ?sun=2026-06-21T18:00:00Z fixes the instant (sun and moon).
     const t = q.get("sun");
     if (t && !Number.isNaN(Date.parse(t))) fixed = new Date(t);
-    // Midday colour study: ?daylight=limestone|forest|deepforest|granite|hay swaps the high-sun ramp
+    // Midday colour study: ?daylight=sage|limestone|forest|deepforest|granite|hay swaps the high-sun ramp
     // (render/ramp.ts DAYLIGHT_VARIANTS). Dev, review and mockup builds only.
     const d = q.get("daylight");
     if (__TERRAIN_REVIEW__ && isDaylight(d)) daylight = d;
