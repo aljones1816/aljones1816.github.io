@@ -121,7 +121,15 @@ async function object(key) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+// Every pull checks it can read the image bucket, even when no published document uses an image,
+// so a token without R2 read fails the deploy now rather than on the first published image.
+async function checkBucket() {
+  const res = await api(`/r2/buckets/${BUCKET}/objects?per_page=1`);
+  if (!res.ok) fail(`could not read the ${BUCKET} R2 bucket (${res.status}). The build's Cloudflare token needs Workers R2 Storage: Read.`);
+}
+
 async function pull() {
+  await checkBucket();
   const docs = await query(
     "SELECT d.collection, d.published_path AS path, d.published_media AS media, r.source FROM documents d JOIN revisions r ON r.id = d.published_revision_id WHERE d.published_revision_id IS NOT NULL ORDER BY d.collection, d.published_path",
   );
