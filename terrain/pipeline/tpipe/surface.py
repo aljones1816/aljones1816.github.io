@@ -27,7 +27,8 @@ def _local_range(z: np.ndarray, size: int = 3) -> np.ndarray:
 
 
 def classify_water(raw: np.ndarray, *, flat_lakes: bool, lake_min_area_m2: float, cell: float,
-                   flat_tol: float = 0.02, min_water_cells: int = 6, min_land_cells: int = 3):
+                   flat_tol: float = 0.02, min_water_cells: int = 6, min_land_cells: int = 3,
+                   sea_noise_m: float = 0.0):
     """Water = nodata or elevation <= 0 (ocean; no bathymetry), plus hydro-flattened inland water.
 
     3DEP lidar DEMs are hydro-flattened: lake and wide-river surfaces are set to a single
@@ -37,6 +38,14 @@ def classify_water(raw: np.ndarray, *, flat_lakes: bool, lake_min_area_m2: float
     """
     notes = []
     sea = np.isnan(raw) | (raw <= 0)
+    # Optional, per study: cells no higher than `sea_noise_m` are sea too. For cliffed coasts whose
+    # near-shore sea carries tile-seam strips of 0-0.1 m "land" (Big Sur); the speck pass below
+    # then cleans up what is left.
+    if sea_noise_m > 0:
+        noise = ~sea & (raw <= sea_noise_m)
+        if noise.any():
+            sea |= noise
+            notes.append(f"{int(noise.sum())} cells at or below {sea_noise_m:g} m treated as sea (near-shore seam noise)")
     lakes = []
     lake_mask = np.zeros_like(sea)
     lake_level = np.full(raw.shape, np.nan)  # surface level of each hydro-flattened body
@@ -93,9 +102,10 @@ def classify_water(raw: np.ndarray, *, flat_lakes: bool, lake_min_area_m2: float
 
 
 def prepare(raw: np.ndarray, *, cell: float, sigma: float, flat_lakes: bool = True,
-            lake_min_area_m2: float = 250_000, interval: float = 10) -> Surface:
+            lake_min_area_m2: float = 250_000, interval: float = 10, sea_noise_m: float = 0.0) -> Surface:
     water, lakes, lake_level, notes = classify_water(raw, flat_lakes=flat_lakes,
-                                                    lake_min_area_m2=lake_min_area_m2, cell=cell)
+                                                    lake_min_area_m2=lake_min_area_m2, cell=cell,
+                                                    sea_noise_m=sea_noise_m)
     land = ~water
     z = np.where(land & ~np.isnan(raw), raw, 0.0).astype(np.float64)
     # Land cells that are NaN cannot occur (NaN is water) but reclassified specks need values:

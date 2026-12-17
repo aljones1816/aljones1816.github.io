@@ -133,6 +133,7 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 | `marker` | `{lonlat, snap: max, radius_m, label}`; omitted = highest land in the viewport |
 | `expect` | `[min, max]` plausible marker elevation, checked by `verify.py` |
 | `flat_lakes`, `lake_min_area_m2` | hydro-flattened water detection |
+| `sea_noise_m` | optional; cells at or below this height (m) are sea too, for cliffed coasts with near-shore tile-seam noise |
 | `style` | candidate-sheet render only (production art direction lives in the render layer) |
 | `dataset` | `"13"` (1/3″, default) or `"1"` (1″) |
 

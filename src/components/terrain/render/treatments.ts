@@ -168,6 +168,33 @@ const studies: Record<string, Override> = {
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
   },
+  // West-facing coast candidates (Dec 2026), alternatives to the Gaviota study.
+  // The corner of California: Point Conception and Point Arguello, Tranquillon ridge between,
+  // sea along the west and south edges. 630 m of relief at 130 m cells, so VE 2.2.
+  "point-arguello-01": {
+    frame: { cx: 170, cy: 156, w: 320 },
+    light: { ve: 2.2, sigma: 1.1 },
+    dominant: [200, 400],
+  },
+  // Big Sur: the Santa Lucia Range out of the sea, 1,700 m in a few kilometres. VE 1.4 at 130 m.
+  "big-sur-01": {
+    frame: { cx: 170, cy: 156, w: 320 },
+    light: { ve: 1.4, sigma: 1.1 },
+    dominant: [400, 1000],
+    secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
+  },
+  // Morro Bay: the bay, the sandspit and the chain of volcanic morros. VE 2 at 100 m.
+  "morro-bay-01": {
+    frame: { cx: 170, cy: 156, w: 320 },
+    light: { ve: 2, sigma: 1.1 },
+    dominant: [100, 300],
+  },
+  // Point Reyes: the peninsula, Drakes Bay and Tomales Bay along the fault. VE 2.4 at 120 m.
+  "point-reyes-01": {
+    frame: { cx: 170, cy: 156, w: 320 },
+    light: { ve: 2.4, sigma: 1.1 },
+    dominant: [100, 300],
+  },
   // The whole bay, Cape Elizabeth to Harpswell: the land-and-water pattern of parallel drowned
   // ridges and island chains is the subject, read like a map. 125 m cells flatten the slopes,
   // so VE 4; the 20 m and 50 m levels inked.

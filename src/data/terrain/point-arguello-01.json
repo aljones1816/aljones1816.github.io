@@ -1,0 +1,166 @@
+{
+  "id": "point-arguello-01",
+  "regionId": "santa-barbara",
+  "regionName": "Santa Barbara",
+  "timeZone": "America/Los_Angeles",
+  "title": "Point Arguello",
+  "caption": "Point Arguello, California",
+  "description": "Contour study of the coast where California turns from south-facing to west-facing: Point Conception and Point Arguello, with the Tranquillon Mountain ridge between them and the Santa Ynez River valley to the north. Drawn from USGS lidar-derived elevation data.",
+  "bounds": {
+    "west": -120.76559,
+    "south": 34.41573,
+    "east": -120.22193,
+    "north": 34.79443
+  },
+  "projection": "EPSG:26910",
+  "verticalDatum": "NAVD88",
+  "elevationUnits": "meters",
+  "source": {
+    "name": "USGS 3D Elevation Program (3DEP) 1/3 arc-second DEM",
+    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n35w121/USGS_13_n35w121.tif",
+    "urls": [
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n35w121/USGS_13_n35w121.tif"
+    ],
+    "tiles": [
+      "USGS_13_n35w121"
+    ],
+    "retrievedAt": "2026-12-14",
+    "tilePublishedAt": "2025-08-27",
+    "tilesPublishedAt": {
+      "USGS_13_n35w121": "2025-08-27"
+    },
+    "tilePublishedNote": "HTTP Last-Modified date of each tile in the USGS staged-products bucket, i.e. when the tile was last published. Not an acquisition date: the 1/3 arc-second product mosaics lidar and other source projects collected in different years.",
+    "sourceCrs": "EPSG:4269 (NAD83 geographic), NAVD88 heights",
+    "originalResolutionMeters": 10,
+    "license": "Public domain (USGS)",
+    "access": "HTTP range reads of the Cloud Optimized GeoTIFF via GDAL /vsicurl/"
+  },
+  "processing": {
+    "cellSizeMeters": 130.0,
+    "smoothing": "land-only normalized gaussian, sigma=1.2 cells (156 m)",
+    "simplification": "Douglas-Peucker, tolerance 0.3 grid units (39 m); rings < 3.0 cells² and fragments < 1.5 cells dropped",
+    "transformations": [
+      "warped from EPSG:4269 to EPSG:26910 (GDAL warper)",
+      "resampled (average) from ~10 m to 130 m",
+      "nodata and elevation <= 0 m classified as water (ocean); no bathymetry",
+      "9 hydro-flattened water surface(s) detected: 0.27 m (6.405 km²), 0.27 m (6.135 km²), 0.27 m (3.769 km²), 0.27 m (1.69 km²), 1.0 m (10.732 km²), 0.95 m (6.811 km²), 0.95 m (2.89 km²), 0.83 m (4.529 km²), 1.01 m (1.673 km²)",
+      "1 cells of isolated water specks (<6 cells) reclassified as land",
+      "22 cells of land specks (<3 cells) treated as water",
+      "land-only (normalized) gaussian smoothing, sigma=1.2 cells",
+      "contours by marching squares (scikit-image) on the smoothed surface",
+      "contours split into runs by surface slope class (breaks 4°, 9°, 18°)",
+      "elevation.bin holds the resampled, unsmoothed land elevation"
+    ],
+    "waterBodies": [
+      {
+        "kind": "sea surface",
+        "level": 0.27,
+        "cells": 379,
+        "areaKm2": 6.405
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.27,
+        "cells": 363,
+        "areaKm2": 6.135
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.27,
+        "cells": 223,
+        "areaKm2": 3.769
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.27,
+        "cells": 100,
+        "areaKm2": 1.69
+      },
+      {
+        "kind": "sea surface",
+        "level": 1.0,
+        "cells": 635,
+        "areaKm2": 10.732
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.95,
+        "cells": 403,
+        "areaKm2": 6.811
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.95,
+        "cells": 171,
+        "areaKm2": 2.89
+      },
+      {
+        "kind": "sea surface",
+        "level": 0.83,
+        "cells": 268,
+        "areaKm2": 4.529
+      },
+      {
+        "kind": "lake / river surface",
+        "level": 1.01,
+        "cells": 99,
+        "areaKm2": 1.673
+      }
+    ],
+    "pipeline": "terrain/pipeline/build.py"
+  },
+  "grid": {
+    "cols": 376,
+    "rows": 314,
+    "cellSizeMeters": 130.0,
+    "originX": 705325.0,
+    "originY": 3852542.0
+  },
+  "geo": {
+    "a": -120.7551102446,
+    "b": 0.0014164986,
+    "c": -3.52029e-05,
+    "d": 34.7945820728,
+    "e": -2.91074e-05,
+    "f": -0.0011712147,
+    "maxErrorDeg": 0.000594
+  },
+  "elevation": {
+    "min": 0.0,
+    "max": 630.5,
+    "contourInterval": 40,
+    "indexContourInterval": 200,
+    "levelCount": 14,
+    "maxExaggeration": 8
+  },
+  "water": {
+    "present": true,
+    "rule": "elevation <= 0 m or nodata treated as water; hydro-flattened lake/river surfaces detected as water at their surface level; no bathymetry"
+  },
+  "composition": {
+    "viewport": {
+      "x": 10.0,
+      "y": 20.0,
+      "w": 320,
+      "h": 284
+    },
+    "defaultRotation": 0.0,
+    "drift": {
+      "dx": 36,
+      "dy": -10
+    },
+    "cycleSeconds": 180,
+    "marker": {
+      "x": 184.5,
+      "y": 190.5
+    },
+    "markerLabel": null,
+    "markerElevation": 630.5,
+    "palette": null
+  },
+  "assets": {
+    "staticArtwork": "/terrain/point-arguello-01/static.svg",
+    "contours": "/terrain/point-arguello-01/contours.json",
+    "elevationGrid": "/terrain/point-arguello-01/elevation.bin"
+  }
+}

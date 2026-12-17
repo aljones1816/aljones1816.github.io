@@ -120,6 +120,71 @@ studies:
       transect at Santa Ynez Peak (candidate sb-g), which now lies east of the frame. Shifted west
       of the Santa Ynez study so the two do not overlap; marker = highest land in view.
 
+  - id: point-arguello-01
+    region: santa-barbara
+    title: Point Arguello
+    caption: Point Arguello, California
+    description: >-
+      Contour study of the coast where California turns from south-facing to west-facing: Point
+      Conception and Point Arguello, with the Tranquillon Mountain ridge between them and the
+      Santa Ynez River valley to the north. Drawn from USGS lidar-derived elevation data.
+    center: [-120.52, 34.60]
+    cell: 130
+    interval: 40
+    sigma: 1.2
+    drift: [36, -10]
+    expect: [400, 700]
+    notes: Midday-study candidate (2026-12-17), a west-facing alternative to the Gaviota study.
+
+  - id: big-sur-01
+    region: central-coast
+    title: Santa Lucia Range, Big Sur
+    caption: Big Sur, California
+    description: >-
+      Contour study of the Big Sur coast, California: the Santa Lucia Range rising straight out of
+      the Pacific from Point Sur south, its ridges and deep canyons running down to the sea. Drawn
+      from USGS lidar-derived elevation data.
+    center: [-121.62, 36.14]
+    cell: 130
+    interval: 40
+    sigma: 1.2
+    drift: [36, -10]
+    expect: [1200, 1800]
+    sea_noise_m: 0.5         # near-shore 0–0.1 m strips along a tile seam; the coast is cliffed
+    notes: Midday-study candidate (2026-12-17), a west-facing alternative to the Gaviota study.
+
+  - id: morro-bay-01
+    region: central-coast
+    title: Morro Bay
+    caption: Morro Bay, California
+    description: >-
+      Contour study of Morro Bay, California: the bay and its sandspit, Morro Rock and the chain of
+      volcanic peaks running inland toward San Luis Obispo, with the Irish Hills to the south. Drawn
+      from USGS lidar-derived elevation data.
+    center: [-120.85, 35.33]
+    cell: 100
+    interval: 20
+    sigma: 1.2
+    drift: [36, -10]
+    expect: [600, 900]
+    notes: Midday-study candidate (2026-12-17), a west-facing alternative to the Gaviota study.
+
+  - id: point-reyes-01
+    region: north-coast
+    title: Point Reyes
+    caption: Point Reyes, California
+    description: >-
+      Contour study of Point Reyes, California: the peninsula west of the San Andreas Fault, Drakes
+      Bay, and Tomales Bay drowned along the fault line, with Inverness Ridge between. Drawn from
+      USGS lidar-derived elevation data.
+    center: [-122.88, 38.08]
+    cell: 120
+    interval: 20
+    sigma: 1.2
+    drift: [36, -10]
+    expect: [300, 500]
+    notes: Midday-study candidate (2026-12-17), a west-facing alternative to the Gaviota study.
+
   - id: casco-bay-01
     region: coastal-maine
     title: Casco Bay
