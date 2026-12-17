@@ -51,7 +51,7 @@ https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/<tile>
 ```
 
 Tiles are 1°×1° and named by their NW corner (`n35w120` = 34–35°N, 119–120°W); `tpipe/dem.py`
-works out which tiles a study needs and mosaics them (the Gaviota study spans two).
+works out which tiles a study needs and mosaics them (the Casco Bay study spans two).
 
 - Behind a TLS-intercepting proxy, point GDAL at the CA bundle: `CURL_CA_BUNDLE=/path/ca.crt`.
 - `TERRAIN_DEM_DIR=/dir` — read `USGS_13_<tile>.tif` from a local directory instead (falls back to

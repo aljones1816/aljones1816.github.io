@@ -101,24 +101,24 @@ studies:
       Regional (2026-12-15): Lake Austin to the escarpment edge at 95 m cells, was a 28 m view of
       one meander (candidate tx-b). Shifted east of the Lake Travis study so the two do not overlap.
 
-  - id: gaviota-coast-01
+  - id: point-arguello-01
     region: santa-barbara
-    title: Santa Ynez Mountains, Gaviota Coast
-    caption: Gaviota Coast, California
+    title: Point Arguello
+    caption: Point Arguello, California
     description: >-
-      Contour study of the western Santa Ynez Mountains falling to the Pacific along the Gaviota
-      Coast, California, from Point Conception east: the crest and the parallel canyons running to
-      the sea. Drawn from USGS lidar-derived elevation data.
-    center: [-120.27, 34.53]
+      Contour study of the coast where California turns from south-facing to west-facing: Point
+      Conception and Point Arguello, with the Tranquillon Mountain ridge between them and the
+      Santa Ynez River valley to the north. Drawn from USGS lidar-derived elevation data.
+    center: [-120.52, 34.60]
     cell: 130
     interval: 40
     sigma: 1.2
-    drift: [40, -4]
-    expect: [500, 1000]
+    drift: [36, -10]
+    expect: [400, 700]
     notes: >-
-      Regional (2026-12-15): Point Conception to Refugio at 130 m cells, was a 38 m crest-to-coast
-      transect at Santa Ynez Peak (candidate sb-g), which now lies east of the frame. Shifted west
-      of the Santa Ynez study so the two do not overlap; marker = highest land in view.
+      West-facing coast (2026-12-17): replaces the south-facing Gaviota study (Point Conception to
+      Refugio at 130 m cells). Chosen over Big Sur, Morro Bay and Point Reyes, which lie outside
+      the places the studies come from. Marker = highest land in view.
 
   - id: casco-bay-01
     region: coastal-maine

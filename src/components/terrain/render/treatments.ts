@@ -160,13 +160,13 @@ const studies: Record<string, Override> = {
     light: { ve: 3.5, sigma: 1.2 },
     dominant: [200, 250],
   },
-  // Point Conception east: parallel canyons falling to a bare-paper sea along the bottom edge.
-  // VE 1.6 at 130 m.
-  "gaviota-coast-01": {
+  // The corner of California: Point Conception and Point Arguello, where the coast turns from
+  // south- to west-facing, Tranquillon ridge between and the Santa Ynez River valley to the
+  // north, sea along the west and south edges. 630 m of relief at 130 m cells, so VE 2.2.
+  "point-arguello-01": {
     frame: { cx: 170, cy: 156, w: 320 },
-    light: { ve: 1.6, sigma: 1.1 },
-    dominant: [400, 800],
-    secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
+    light: { ve: 2.2, sigma: 1.1 },
+    dominant: [200, 400],
   },
   // The whole bay, Cape Elizabeth to Harpswell: the land-and-water pattern of parallel drowned
   // ridges and island chains is the subject, read like a map. 125 m cells flatten the slopes,
