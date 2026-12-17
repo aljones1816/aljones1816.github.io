@@ -52,7 +52,7 @@ if (chooseApi() === "http") {
   if (sim === "offline") fake.sim.offline = true;
   if (sim === "fail") fake.sim.failNext = 99;
   if (sim === "conflict") fake.sim.conflictNext = true;
-  if (sim === "publish-fail") fake.sim.publishFailAt = "commit";
+  if (sim === "publish-fail") fake.sim.publishFailAt = "record";
   if (params.has("reset")) fake.reset();
   api = fake;
 }

@@ -30,17 +30,17 @@ describe("FakeApi", () => {
     expect(all.find((d) => d.id === "notes-untitled-draft")?.status).toBe("draft");
   });
 
-  it("deletes a draft and its history, refuses a published or stale one, and is idempotent", async () => {
+  it("deletes a draft or a published document with its history, refuses a stale one, and is idempotent", async () => {
     const d = await api.createDocument("notes");
     await expect(api.deleteDocument(d.id, d.version + 1)).rejects.toMatchObject({ code: "changed" });
-    await api.deleteDocument(d.id, d.version);
+    expect(await api.deleteDocument(d.id, d.version)).toEqual({ rebuild: null });
     await expect(api.getDocument(d.id)).rejects.toThrow();
     expect((await api.listDocuments()).some((x) => x.id === d.id)).toBe(false);
-    await api.deleteDocument(d.id, d.version); // already gone: fine
+    expect(await api.deleteDocument(d.id, d.version)).toEqual({ rebuild: null }); // already gone: fine
     const pub = (await api.listDocuments()).find((x) => x.status === "published")!;
     const full = await api.getDocument(pub.id);
-    await expect(api.deleteDocument(pub.id, full.version)).rejects.toMatchObject({ code: "published" });
-    expect((await api.listDocuments()).some((x) => x.id === pub.id)).toBe(true);
+    expect((await api.deleteDocument(pub.id, full.version)).rebuild).not.toBeNull();
+    expect((await api.listDocuments()).some((x) => x.id === pub.id)).toBe(false);
   });
 
   it("filters and searches the library", async () => {
@@ -148,10 +148,10 @@ describe("FakeApi", () => {
     expect(plan.diff.hunks.length).toBeGreaterThan(0);
 
     const before = await api.getDocument(id);
-    api.sim.publishFailAt = "commit";
+    api.sim.publishFailAt = "record";
     const steps: string[] = [];
     await expect(api.publish(id, (s) => steps.push(s))).rejects.toThrow(/Nothing was published/);
-    expect(steps).toEqual(["validate", "render", "commit"]);
+    expect(steps).toEqual(["validate", "render", "record"]);
     expect((await api.getDocument(id)).publishedSource).toBe(before.publishedSource);
 
     const res = await api.publish(id);

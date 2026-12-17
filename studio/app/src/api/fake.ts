@@ -23,7 +23,7 @@ import {
   MediaInUseError,
   type MediaItem,
   type MediaMeta,
-  type PublishProgress,
+  type Rebuild,
   type UploadProgress,
   type PublishCheck,
   type PublishPlan,
@@ -64,6 +64,9 @@ interface State {
   /** Media records (usage is computed, never stored). */
   media?: Omit<MediaItem, "usage">[];
 }
+
+/** The fake has no site to rebuild: it says so the way local development does. */
+const FAKE_REBUILD: Rebuild = { started: false, error: "not_configured" };
 
 /** Minimum gap between automatic revision checkpoints for one document. */
 export const CHECKPOINT_MS = 10 * 60_000;
@@ -224,19 +227,16 @@ export class FakeApi implements StudioClient {
     return publishPlan(doc, this.checks(doc));
   }
 
-  async publish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
+  async publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
     const doc = this.find(id);
-    const images = mediaRefs(doc.source).length;
-    const steps: PublishStep[] = images ? ["validate", "render", "upload", "commit", "deploy"] : ["validate", "render", "commit", "deploy"];
-    for (const s of steps) {
-      onStep?.(s, s === "upload" ? { done: 0, total: images } : undefined);
+    for (const s of ["validate", "render", "record", "deploy"] as PublishStep[]) {
+      onStep?.(s);
       await this.wait(s === "deploy" ? 3 : 1.6);
-      if (s === "upload") onStep?.(s, { done: images, total: images });
       this.online();
       if (s === "validate" && this.checks(doc).some((c) => c.level === "error")) throw new SaveError("Publishing is blocked by validation errors.");
       if (this.sim.publishFailAt === s) {
         this.sim.publishFailAt = null;
-        throw new SaveError(s === "commit" ? "GitHub rejected the commit (409: the branch moved). Nothing was published." : `The ${s} step failed. Nothing was published.`);
+        throw new SaveError(s === "record" ? "The studio could not record the publish (503). Nothing was published." : `The ${s} step failed. Nothing was published.`);
       }
     }
     const at = new Date(this.now()).toISOString();
@@ -245,13 +245,13 @@ export class FakeApi implements StudioClient {
     derive(doc);
     this.addRevision(doc, "published");
     this.persist();
-    return { url: publicUrl(doc), commit: Math.abs(hash(doc.source)).toString(16).padStart(7, "0").slice(0, 7), commitUrl: null, publishedAt: at, status: doc.status };
+    return { url: publicUrl(doc), publishedAt: at, status: doc.status, rebuild: FAKE_REBUILD };
   }
 
-  async unpublish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
+  async unpublish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
     const doc = this.find(id);
     if (doc.publishedSource === null) throw new SaveError("This document is not published.");
-    for (const s of ["validate", "commit", "deploy"] as PublishStep[]) {
+    for (const s of ["validate", "record", "deploy"] as PublishStep[]) {
       onStep?.(s);
       await this.wait(1.2);
       this.online();
@@ -261,19 +261,25 @@ export class FakeApi implements StudioClient {
     doc.publishedAt = null;
     derive(doc);
     this.persist();
-    return { url, commit: Math.abs(hash(`unpublish:${doc.id}`)).toString(16).padStart(7, "0").slice(0, 7), commitUrl: null, publishedAt: new Date(this.now()).toISOString(), status: doc.status };
+    return { url, publishedAt: new Date(this.now()).toISOString(), status: doc.status, rebuild: FAKE_REBUILD };
   }
 
-  async deleteDocument(id: string, version: number): Promise<void> {
+  async rebuildSite(): Promise<Rebuild> {
+    await this.wait(0.4);
+    this.online();
+    return FAKE_REBUILD;
+  }
+
+  async deleteDocument(id: string, version: number): Promise<{ rebuild: Rebuild | null }> {
     await this.wait(0.4);
     this.online();
     const doc = this.state.docs.find((d) => d.id === id);
-    if (!doc) return;
-    if (doc.publishedSource !== null) throw new SaveError("This is on the public site. Unpublish it first, then delete it. Nothing was deleted.", 409, undefined, "published");
+    if (!doc) return { rebuild: null };
     if (doc.version !== version) throw new SaveError("The document changed since this copy was loaded. Reload it and try again. Nothing was deleted.", 409, undefined, "changed");
     this.state.docs = this.state.docs.filter((d) => d.id !== id);
     this.state.revisions = this.state.revisions.filter((r) => r.docId !== id);
     this.persist();
+    return { rebuild: doc.publishedSource !== null ? FAKE_REBUILD : null };
   }
 
   async deployStatus(_publishId: string): Promise<DeployStatus | null> {

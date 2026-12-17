@@ -5,17 +5,14 @@
  *   GET    /api/documents?collection&status&search&sort  library summaries
  *   POST   /api/documents                                create (idempotent on client id)
  *   GET    /api/documents/:id                            one document with its source
- *   DELETE /api/documents/:id?version=N                  delete an unpublished document and its history
+ *   DELETE /api/documents/:id?version=N                  delete a document and its history (rebuilds if it was public)
  *   PUT    /api/documents/:id/draft                      save (optimistic concurrency, idempotent)
  *   GET    /api/documents/:id/revisions                  revision list (no sources)
  *   GET    /api/documents/:id/revisions/:rid             one revision with its source
  *   POST   /api/documents/:id/revisions/:rid/restore     restore as a new revision
- *   POST   /api/documents/:id/publish                    Phase C record-only publish (local dev without GitHub)
- *   POST   /api/documents/:id/publish/prepare            freeze a publish (or unpublish) plan   ┐
- *   GET    /api/publish/:pid                             its state (resume after a lost answer)  │ src/publish.ts
- *   POST   /api/publish/:pid/blobs                       upload the next batch of image blobs    │ PUBLISHING.md
- *   POST   /api/publish/:pid/commit                      one commit, fast-forward only; record   │
- *   GET    /api/publish/:pid/deploy                      rebuild status (GitHub Actions)        ┘
+ *   POST   /api/documents/:id/publish                    publish or unpublish: record, then rebuild ┐ src/publish.ts
+ *   GET    /api/publish/:pid/deploy                      rebuild status (GitHub Actions)            │ PUBLISHING.md
+ *   POST   /api/rebuild                                  start a site rebuild again                 ┘
  *   POST   /api/media, PUT /api/media/:id/files/:name, GET/PATCH/DELETE /api/media[/:id],
  *   GET    /api/media/:id/files/:name                    media library (src/media.ts)
  *   GET    /api/export?format=json|markdown&revisions=1  everything, for backups
@@ -37,6 +34,8 @@ import { tar } from "./tar.ts";
 import * as media from "./media.ts";
 import * as pub from "./publish.ts";
 import { GitHub, configured as githubConfigured, type GitHubEnv } from "./github.ts";
+import { backup } from "./backup.ts";
+import { newId } from "./derive.ts";
 
 export interface Env extends AuthEnv, GitHubEnv {
   DB: D1Database;
@@ -55,7 +54,8 @@ interface Ctx {
 }
 
 const pid = (x: unknown) => v.id(x, "publishId");
-const gh = (c: Ctx) => new GitHub(c.env, c.fetch);
+/** The GitHub client for site rebuilds, or null when rebuilds are not configured (local dev). */
+const gh = (c: Ctx) => (githubConfigured(c.env) ? new GitHub(c.env, c.fetch) : null);
 
 const router = new Router<Ctx>()
   .on("GET", "/api/health", () => json({ ok: true }))
@@ -86,10 +86,12 @@ const router = new Router<Ctx>()
     return json(doc, 201);
   })
   .on("GET", "/api/documents/:id", async (_req, p, { env }) => json(await store.getDocument(env.DB, v.id(p.id, "id"))))
-  .on("DELETE", "/api/documents/:id", async (_req, p, { env, url, now }) => {
-    const version = url.searchParams.get("version");
+  .on("DELETE", "/api/documents/:id", async (_req, p, c) => {
+    const version = c.url.searchParams.get("version");
     if (version === null || !/^\d{1,15}$/.test(version)) throw new HttpError(400, "invalid", '"version" must be the version being deleted.', { field: "version" });
-    return json(await store.deleteDocument(env.DB, v.id(p.id, "id"), v.version(Number(version)), now));
+    const r = await store.deleteDocument(c.env.DB, v.id(p.id, "id"), v.version(Number(version)));
+    // It was on the public site: rebuild, so the page goes too (the build reads only what is published).
+    return json({ ...r, rebuild: r.wasPublished ? await pub.startRebuild(c.env, gh(c)) : null });
   })
   .on("PUT", "/api/documents/:id/draft", async (req, p, { env, now }) => {
     const id = v.id(p.id, "id");
@@ -121,32 +123,18 @@ const router = new Router<Ctx>()
     v.only(b, ["baseVersion", "saveId", "clientId"]);
     return json(await store.restoreRevision(env.DB, v.id(p.id, "id"), v.id(p.rid, "rid"), { baseVersion: v.version(b.baseVersion), saveId: v.optionalId(b.saveId, "saveId"), clientId: v.optionalId(b.clientId, "clientId") }, now));
   })
-  .on("POST", "/api/documents/:id/publish", async (req, p, { env, now }) => {
-    // Phase C's record-only publish. Once GitHub is configured, publishing must go through the
-    // commit pipeline below, so a document can never be marked published without being committed.
-    if (githubConfigured(env)) throw new HttpError(409, "use_pipeline", "Publishing commits to GitHub: use /publish/prepare.");
+  .on("POST", "/api/documents/:id/publish", async (req, p, c) => {
     const b = await readJson(req);
-    v.only(b, ["baseVersion", "clientId"]);
-    return json(await store.publish(env.DB, v.id(p.id, "id"), v.version(b.baseVersion), v.optionalId(b.clientId, "clientId"), now));
-  })
-  .on("POST", "/api/documents/:id/publish/prepare", async (req, p, c) => {
-    const b = await readJson(req);
-    v.only(b, ["publishId", "baseVersion", "kind"]);
+    v.only(b, ["publishId", "baseVersion", "kind", "clientId"]);
     const kind = b.kind ?? "publish";
     if (kind !== "publish" && kind !== "unpublish") throw new HttpError(400, "invalid", '"kind" must be "publish" or "unpublish".', { field: "kind" });
-    gh(c); // fail early (503) when publishing is not configured
-    return json(await pub.prepare(c.env.DB, v.id(p.id, "id"), { publishId: pid(b.publishId as string), baseVersion: v.version(b.baseVersion), kind }, c.env, c.now));
-  })
-  .on("GET", "/api/publish/:pid", async (_req, p, { env }) => json(await pub.getJob(env.DB, pid(p.pid), env)))
-  .on("POST", "/api/publish/:pid/blobs", async (req, p, c) => {
-    await req.body?.cancel().catch(() => undefined);
-    return json(await pub.uploadBlobs(c.env.DB, c.env.MEDIA, gh(c), pid(p.pid), c.env, c.now));
-  })
-  .on("POST", "/api/publish/:pid/commit", async (req, p, c) => {
-    await req.body?.cancel().catch(() => undefined);
-    return json(await pub.commit(c.env.DB, gh(c), pid(p.pid), c.env, c.now));
+    return json(await pub.publish(c.env.DB, v.id(p.id, "id"), { publishId: b.publishId === undefined ? newId("pub", c.now) : pid(b.publishId as string), baseVersion: v.version(b.baseVersion), kind, clientId: v.optionalId(b.clientId, "clientId") }, c.env, gh(c), c.now));
   })
   .on("GET", "/api/publish/:pid/deploy", async (_req, p, c) => json(await pub.deployStatus(c.env.DB, gh(c), pid(p.pid), c.env)))
+  .on("POST", "/api/rebuild", async (req, _p, c) => {
+    await req.body?.cancel().catch(() => undefined);
+    return json(await pub.startRebuild(c.env, gh(c)));
+  })
   .on("GET", "/api/media", async (_req, _p, { env }) => json(await media.listMedia(env.DB)))
   .on("POST", "/api/media", async (req, _p, { env, now }) => {
     const r = await media.createMedia(env.DB, await readJson(req), now);
@@ -240,5 +228,9 @@ async function route(req: Request, env: Env, opts: HandleOptions): Promise<Respo
 export default {
   fetch(req: Request, env: Env): Promise<Response> {
     return handle(req, env);
+  },
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    const r = await backup(env.DB, env.MEDIA, Date.now());
+    console.log("studio backup", r.key, r.bytes, "bytes", r.documents, "documents", r.removed.length, "pruned");
   },
 } satisfies ExportedHandler<Env>;

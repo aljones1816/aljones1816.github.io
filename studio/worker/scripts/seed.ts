@@ -1,5 +1,5 @@
 /**
- * Import the public site's Markdown (src/content/<collection>/<slug>.md) into the LOCAL D1 as
+ * Import the content snapshot (fixtures/content/<collection>/<slug>.md) into the LOCAL D1 as
  * published documents. Each document's first revision is kind "import" and its source is the
  * file's exact bytes; the script reads every one back and fails unless it matches byte for byte.
  *
@@ -24,7 +24,7 @@ const opt = (name: string, dflt: string) => {
   const i = args.indexOf(name);
   return i >= 0 ? path.resolve(args[i + 1]) : dflt;
 };
-const CONTENT = opt("--content", path.resolve(ROOT, "../../src/content"));
+const CONTENT = opt("--content", path.resolve(ROOT, "../../fixtures/content"));
 const PERSIST = opt("--persist", path.join(ROOT, ".wrangler/state"));
 
 const wrangler = path.join(ROOT, "../node_modules/wrangler/bin/wrangler.js");

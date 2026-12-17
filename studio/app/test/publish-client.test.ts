@@ -1,7 +1,8 @@
 /**
- * The browser side of publishing and media: HttpApi drives prepare → blobs → commit and reuses its
- * publish id after a lost answer; publish checks block what the Worker would refuse; the fake keeps
- * the same shapes (upload step only with images, unpublish, media usage and safe delete).
+ * The browser side of publishing and media: HttpApi sends one publish request (the Worker records
+ * it and starts the site rebuild) and reuses its publish id after a lost answer; publish checks
+ * block what the Worker would refuse; the fake keeps the same shapes (unpublish, media usage and
+ * safe delete).
  */
 import { describe, expect, it, vi } from "vitest";
 import { HttpApi } from "../src/api/http.ts";
@@ -19,7 +20,8 @@ function memoryStorage() {
 const SRC = `---\ntitle: "T"\ndescription: "A description long enough for the checks to be happy with it."\ndate: 2026-12-14\n---\n\n:::figure\n![Alt](/media/0123456789abcdef/640.webp)\n\nCap.\n:::\n`;
 const DOC: StudioDocument = { id: "d1", collection: "notes", slug: "t", title: "T", description: "", status: "draft", tags: [], words: 3, createdAt: "", updatedAt: "", publishedAt: null, source: SRC, version: 4, publishedSource: null };
 const MEDIA = [{ id: "0123456789abcdef", originalName: "x.jpg", originalType: "image/jpeg", originalBytes: 10, width: 640, height: 320, alt: "Alt", caption: "", credit: "", status: "ready", files: [{ name: "640.webp", width: 640, height: 320, type: "image/webp", bytes: 5, uploaded: true }], markdownUrl: "/media/0123456789abcdef/640.webp", createdAt: "", updatedAt: "", usage: [] }];
-const job = (o: Record<string, unknown> = {}) => ({ publishId: "p", status: "prepared", commit: null, commitUrl: null, error: null, blobs: { total: 3, remaining: 3, remainingBytes: 15 }, ...o });
+const STARTED = { started: true, error: null };
+const record = (o: Record<string, unknown> = {}) => ({ publishId: "p", status: "recorded", url: "https://alanjones.dev/notes/t/", publishedAt: "2026-12-14T12:00:00.000Z", docStatus: "published", rebuild: STARTED, ...o });
 
 /** A scripted Worker: answers by method + path; each handler may throw to simulate a dropped connection. */
 function worker(handlers: Record<string, (body: any, n: number) => unknown>) {
@@ -46,46 +48,38 @@ const base = {
 };
 
 describe("HttpApi publish pipeline", () => {
-  it("prepares, uploads blobs in batches with progress, commits, and reports the commit link", async () => {
-    let prepared: any;
-    const w = worker({
-      ...base,
-      "POST /api/documents/d1/publish/prepare": (b) => ((prepared = b), job()),
-      "POST /api/publish/:pid/blobs": (_b, n) => job({ blobs: { total: 3, remaining: n === 1 ? 1 : 0, remainingBytes: 0 } }),
-      "POST /api/publish/:pid/commit": () => job({ status: "recorded", commit: "abcdef1234567890", commitUrl: "https://github.com/o/r/commit/abcdef1234567890", url: "https://alanjones.dev/notes/t/", publishedAt: "2026-12-14T12:00:00.000Z", docStatus: "published" }),
-    });
+  it("sends one publish request with the reviewed version, and reports the rebuild", async () => {
+    let sent: any;
+    const w = worker({ ...base, "POST /api/documents/d1/publish": (b) => ((sent = b), record({ publishId: b.publishId })) });
     const storage = memoryStorage();
     const api = new HttpApi({ fetch: w.f, storage, online: () => true });
     await api.publishPlan("d1");
-    const steps: string[] = [];
-    const r = await api.publish("d1", (s, p) => steps.push(p ? `${s} ${p.done}/${p.total}` : s));
-    expect(prepared).toMatchObject({ baseVersion: 4, kind: "publish" });
-    expect(prepared.publishId).toMatch(/^pub_[0-9a-f]{20}$/);
-    expect(steps).toEqual(["validate", "render", "upload 0/3", "upload 2/3", "upload 3/3", "commit", "deploy"]);
-    expect(r).toMatchObject({ commit: "abcdef1", commitUrl: "https://github.com/o/r/commit/abcdef1234567890", url: "https://alanjones.dev/notes/t/", publishId: prepared.publishId, status: "published" });
+    const steps: PublishStep[] = [];
+    const r = await api.publish("d1", (s) => steps.push(s));
+    expect(sent).toMatchObject({ baseVersion: 4, kind: "publish" });
+    expect(sent.publishId).toMatch(/^pub_[0-9a-f]{20}$/);
+    expect(steps).toEqual(["validate", "render", "record", "deploy"]);
+    expect(r).toEqual({ url: "https://alanjones.dev/notes/t/", publishedAt: "2026-12-14T12:00:00.000Z", publishId: sent.publishId, status: "published", rebuild: STARTED });
     expect(storage.m.size).toBe(0); // the id is forgotten once the publish is recorded
   });
 
-  it("after a dropped connection, Try again reuses the same publish id (no second commit)", async () => {
+  it("after a dropped connection, Try again reuses the same publish id (never records twice)", async () => {
     const ids: string[] = [];
-    let commits = 0;
     const w = worker({
       ...base,
-      "POST /api/documents/d1/publish/prepare": (b) => (ids.push(b.publishId), job({ blobs: { total: 0, remaining: 0, remainingBytes: 0 } })),
-      "POST /api/publish/:pid/commit": () => {
-        commits++;
-        if (commits === 1) throw new TypeError("Failed to fetch"); // the answer was lost
-        return job({ status: "recorded", commit: "1234567abc", blobs: { total: 0, remaining: 0, remainingBytes: 0 } });
+      "POST /api/documents/d1/publish": (b, n) => {
+        ids.push(b.publishId);
+        if (n === 1) throw new TypeError("Failed to fetch"); // the answer was lost
+        return record({ publishId: b.publishId });
       },
     });
     const api = new HttpApi({ fetch: w.f, storage: memoryStorage(), online: () => true });
     await api.publishPlan("d1");
     const e = await api.publish("d1").catch((x) => x);
     expect(e).toBeInstanceOf(SaveError);
-    expect(e.message).toMatch(/never commits twice/);
+    expect(e.message).toMatch(/never records twice/);
     await api.publishPlan("d1");
-    const r = await api.publish("d1");
-    expect(r.commit).toBe("1234567");
+    await api.publish("d1");
     expect(ids).toHaveLength(2);
     expect(ids[0]).toBe(ids[1]);
   });
@@ -97,49 +91,48 @@ describe("HttpApi publish pipeline", () => {
     await api.publishPlan("d1");
     version = 5;
     await expect(api.publish("d1")).rejects.toThrow(/changed after you reviewed it/);
-    expect(w.calls.some((c) => c.includes("prepare"))).toBe(false);
+    expect(w.calls.some((c) => c.startsWith("POST"))).toBe(false);
   });
 
-  it("falls back to the record-only publish when the Worker has no GitHub token (local dev)", async () => {
-    const w = worker({
-      ...base,
-      "POST /api/documents/d1/publish/prepare": () => new Response(JSON.stringify({ error: "publishing_not_configured", message: "Publishing is not set up" }), { status: 503 }),
-      "POST /api/documents/d1/publish": () => ({ version: 5, publishedAt: "2026-12-14T12:00:00.000Z", hash: "f00dfeedbeef" }),
-    });
+  it("passes on a rebuild that did not start, and starts one again on request", async () => {
+    const refused = { started: false, error: "GitHub refused to start the site rebuild (403)." };
+    const w = worker({ ...base, "POST /api/documents/d1/publish": (b) => record({ publishId: b.publishId, rebuild: refused }), "POST /api/rebuild": () => STARTED });
     const api = new HttpApi({ fetch: w.f, storage: memoryStorage(), online: () => true });
     await api.publishPlan("d1");
-    const r = await api.publish("d1");
-    expect(r).toMatchObject({ commit: "f00dfee", commitUrl: null });
+    expect((await api.publish("d1")).rebuild).toEqual(refused);
+    expect(await api.rebuildSite()).toEqual(STARTED);
   });
 
-  it("surfaces the Worker's conflict message (nothing published) and keeps its code", async () => {
-    const w = worker({
-      ...base,
-      "POST /api/documents/d1/publish/prepare": () => job({ blobs: { total: 0, remaining: 0, remainingBytes: 0 } }),
-      "POST /api/publish/:pid/commit": () => new Response(JSON.stringify({ error: "repo_conflict", message: "src/content/notes/t.md was changed in the repository… Nothing was published.", path: "src/content/notes/t.md" }), { status: 409 }),
-    });
+  it("surfaces the Worker's refusal (nothing published) and keeps its code", async () => {
+    const w = worker({ ...base, "POST /api/documents/d1/publish": () => new Response(JSON.stringify({ error: "media_incomplete", message: "The image x.jpg has not finished uploading." }), { status: 422 }) });
     const api = new HttpApi({ fetch: w.f, storage: memoryStorage(), online: () => true });
     await api.publishPlan("d1");
     const e = await api.publish("d1").catch((x) => x);
     expect(e).toBeInstanceOf(SaveError);
-    expect(e.code).toBe("repo_conflict");
-    expect(e.message).toMatch(/Nothing was published/);
+    expect(e.code).toBe("media_incomplete");
   });
 
-  it("unpublishes through the same pipeline with kind unpublish", async () => {
+  it("unpublishes with kind unpublish", async () => {
     let kind = "";
     const w = worker({
       ...base,
       "GET /api/documents/d1": () => ({ ...DOC, publishedSource: SRC, status: "published" }),
-      "POST /api/documents/d1/publish/prepare": (b) => ((kind = b.kind), job({ kind: "unpublish", blobs: { total: 0, remaining: 0, remainingBytes: 0 } })),
-      "POST /api/publish/:pid/commit": () => job({ status: "recorded", commit: "9999999aaa", docStatus: "draft", blobs: { total: 0, remaining: 0, remainingBytes: 0 } }),
+      "POST /api/documents/d1/publish": (b) => ((kind = b.kind), record({ kind: "unpublish", docStatus: "draft" })),
     });
     const api = new HttpApi({ fetch: w.f, storage: memoryStorage(), online: () => true });
     const steps: PublishStep[] = [];
     const r = await api.unpublish("d1", (s) => steps.push(s));
     expect(kind).toBe("unpublish");
-    expect(steps).toEqual(["validate", "commit", "deploy"]);
+    expect(steps).toEqual(["validate", "record", "deploy"]);
     expect(r.status).toBe("draft");
+  });
+
+  it("deletes with the version, returns the rebuild, and treats an already-deleted document as deleted", async () => {
+    const w = worker({ ...base, "DELETE /api/documents/d1": (_b, n) => (n === 1 ? { deleted: true, wasPublished: true, rebuild: STARTED } : new Response(JSON.stringify({ error: "not_found", message: "No document" }), { status: 404 })) });
+    const api = new HttpApi({ fetch: w.f, storage: memoryStorage(), online: () => true });
+    expect(await api.deleteDocument("d1", 4)).toEqual({ rebuild: STARTED });
+    expect(w.mock.mock.calls[0][0]).toContain("/api/documents/d1?version=4");
+    expect(await api.deleteDocument("d1", 4)).toEqual({ rebuild: null });
   });
 
   it("maps media delete refusals to MediaInUseError and resolves library images to the private API", async () => {
@@ -179,12 +172,12 @@ describe("publish checks for library images and hidden files", () => {
 });
 
 describe("FakeApi media and unpublish", () => {
-  it("adds the upload step only when the document has images, and can unpublish", async () => {
+  it("unpublishes in the same steps as the Worker client", async () => {
     const api = new FakeApi({ storage: null, latency: [0, 0] });
     const id = (await api.listDocuments()).find((d) => d.slug === "make-retries-safe")!.id;
     const steps: PublishStep[] = [];
     const r = await api.unpublish(id, (s) => steps.push(s));
-    expect(steps).toEqual(["validate", "commit", "deploy"]);
+    expect(steps).toEqual(["validate", "record", "deploy"]);
     expect(r.status).toBe("draft");
     expect((await api.getDocument(id)).publishedSource).toBeNull();
     await expect(api.unpublish(id)).rejects.toThrow(/not published/);
@@ -223,9 +216,9 @@ describe("publish checks: the security review findings", () => {
     }
   });
 
-  it("SEC-05: lists HTML comments and [Draft…] placeholders with line numbers, as public in the repository", () => {
+  it("SEC-05: lists HTML comments and [Draft…] placeholders with line numbers, as left out of the page", () => {
     const source = `---\ntitle: "x"\ndescription: "x"\ndate: 2026-12-14\n---\n\nPublic text.\n\n<!-- private: ask Sam\nabout the figures -->\n\n[Draft: unpublished findings go here]\n\n\`\`\`html\n<!-- shown on the page as code -->\n\`\`\`\n`;
-    const w = gate("notes", source).filter((c) => /will be public in the repository/.test(c.message));
+    const w = gate("notes", source).filter((c) => /left out of the public page/.test(c.message));
     expect(w.map((c) => [c.level, c.line])).toEqual([
       ["warning", 9],
       ["warning", 12],

@@ -100,9 +100,10 @@ describe("M9: a large deletion starts a new window", () => {
 describe("M3: a retry the server already holds is not a conflict", () => {
   it("answers a retried save whose first answer was lost, after an identical publish, with the current version", async () => {
     await h.call("POST", "/api/documents", { id: "doc1", collection: "notes" });
-    const s1 = await save("doc1", "my text", 1, { clientId: "tabA", saveId: "s1" });
+    const text = `---\ntitle: "Mine"\ndescription: "About it"\ndate: 2026-12-14\n---\n\nmy text\n`;
+    const s1 = await save("doc1", text, 1, { clientId: "tabA", saveId: "s1" });
     expect((await h.call("POST", "/api/documents/doc1/publish", { baseVersion: s1.body.version, clientId: "tabB" })).status).toBe(200);
-    const retry = await save("doc1", "my text", 1, { clientId: "tabA", saveId: "s1" });
+    const retry = await save("doc1", text, 1, { clientId: "tabA", saveId: "s1" });
     expect(retry.status).toBe(200);
     expect(retry.body).toMatchObject({ version: 3, unchanged: true });
   });
@@ -132,15 +133,16 @@ describe("M4: unpaired surrogates", () => {
 describe("M5: export markers", () => {
   it("the JSON export says which revision is the head and which is published", async () => {
     await h.call("POST", "/api/documents", { id: "doc1", collection: "notes" });
-    await save("doc1", "v2", 1, { clientId: "t" });
+    const note = (b: string) => `---\ntitle: "N"\ndescription: "D"\ndate: 2026-12-14\n---\n\n${b}\n`;
+    await save("doc1", note("v2"), 1, { clientId: "t" });
     const p = await h.call("POST", "/api/documents/doc1/publish", { baseVersion: 2 });
-    await save("doc1", "v4 draft", 3, { clientId: "t" });
+    await save("doc1", note("v4 draft"), 3, { clientId: "t" });
     const exp = (await h.call("GET", "/api/export?format=json&revisions=1")).body;
     const d = exp.documents[0];
     expect(d.publishedRevisionId).toBe(p.body.revisionId);
     const head = exp.revisions.find((r: { id: string }) => r.id === d.headRevisionId);
-    expect(head.source).toBe("v4 draft");
-    expect(exp.revisions.find((r: { id: string }) => r.id === d.publishedRevisionId).source).toBe("v2");
+    expect(head.source).toBe(note("v4 draft"));
+    expect(exp.revisions.find((r: { id: string }) => r.id === d.publishedRevisionId).source).toBe(note("v2"));
   });
 });
 

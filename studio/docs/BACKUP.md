@@ -1,8 +1,19 @@
 # Backups
 
-Spec §21 asks for backups that are independent of the provider. Nothing here has been
-provisioned. The private backup repository and its workflow are **not** created yet; creating
-them needs Alan's approval and a Cloudflare API token (see `docs/INFRA_RESEARCH.md` §2.7).
+Since content moved out of the repository, the studio's D1 database and R2 bucket are the only
+copy of the site's writing, so backups matter. Three layers:
+
+1. **Nightly export to R2 (running).** The Worker's cron trigger (`17 7 * * *`, UTC;
+   `worker/src/backup.ts`) writes `backups/survey-studio-YYYY-MM-DD.json` to the
+   `alanjones-studio-media` bucket: every document, every revision, the media rows and the
+   redirects. Exports older than 30 days are deleted. To read one: Cloudflare dashboard → R2 →
+   `alanjones-studio-media` → `backups/`, or
+   `npx wrangler r2 object get alanjones-studio-media/backups/survey-studio-<date>.json --remote --file=backup.json`.
+2. **D1 Time Travel** (7 days on Free): a quick undo to any minute,
+   `npx wrangler d1 time-travel restore alanjones-studio --timestamp=<ISO time>`.
+3. **On-demand downloads** (Settings → Backups): the export endpoints below, to keep a copy off
+   Cloudflare. Spec §21 asks for one independent of the provider; the planned off-site copy is
+   below.
 
 ## What can be exported
 
@@ -29,7 +40,7 @@ The Worker endpoints are for on-demand downloads (Settings → Backups). The nig
 * the export runs outside the Worker's 10 ms CPU budget;
 * serializing all history as JSON would not fit in that budget once the history grows.
 
-## Nightly backup (planned, not set up)
+## Off-site backup (planned, not set up)
 
 A scheduled GitHub Actions workflow in a **separate private repository** (for example
 `aljones1816/studio-backups`). It must never run in, or push to, this public repository.

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONTENT = path.resolve(ROOT, "../../src/content");
+const CONTENT = path.resolve(ROOT, "../../fixtures/content");
 const WRANGLER = path.join(ROOT, "../node_modules/wrangler/bin/wrangler.js");
 const PORT = 18787 + Math.floor(Math.random() * 1000);
 const BASE = `http://127.0.0.1:${PORT}`;

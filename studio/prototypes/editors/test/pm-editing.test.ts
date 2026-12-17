@@ -7,7 +7,7 @@ import { PMStudioEditor } from "../src/pm/modes.ts";
 import { SLASH_ITEMS, insertMarkdownBlock } from "../src/pm/editor.ts";
 import { REPO, lineDiff } from "./corpus.ts";
 
-const NOTE = splitFrontmatter(fs.readFileSync(path.join(REPO, "src/content/notes/make-retries-safe.md"), "utf8")).body;
+const NOTE = splitFrontmatter(fs.readFileSync(path.join(REPO, "fixtures/content/notes/make-retries-safe.md"), "utf8")).body;
 
 function mount(body = NOTE) {
   document.body.innerHTML = "";

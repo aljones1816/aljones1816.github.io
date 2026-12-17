@@ -57,7 +57,7 @@ export interface PrivateText {
 
 /**
  * HTML comments and `[Draft…]` placeholders, with 1-based line numbers in the whole source. The
- * site does not show them, but the Markdown is committed verbatim to a public repository
+ * site does not show them (the Markdown itself stays private in the studio)
  * (SEC-05). Fenced code blocks are skipped: their content is shown on the page anyway.
  */
 export function privateText(source: string): PrivateText[] {

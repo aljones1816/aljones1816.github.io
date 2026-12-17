@@ -21,7 +21,6 @@
  */
 import { HttpError, readBounded } from "./http.ts";
 import { hasPrivateMetadata, inspect, looksLikeMarkup, sniff, type ImageType } from "./imagemeta.ts";
-import { gitBlobSha } from "./github.ts";
 import * as v from "./validate.ts";
 
 export const MAX_ORIGINAL_BYTES = 30 * 1024 * 1024;
@@ -40,7 +39,7 @@ export interface MediaFile {
   height: number;
   type: (typeof DERIVATIVE_TYPES)[number];
   bytes: number;
-  /** Git blob id, computed at upload so publishing can skip blobs GitHub already has. */
+  /** Unused since the studio stopped committing images to GitHub (kept in old rows). */
   gitSha: string | null;
   uploaded: boolean;
 }
@@ -223,7 +222,6 @@ export async function putFile(db: D1Database, bucket: R2Bucket, req: Request, id
   if (looksLikeMarkup(bytes)) throw new HttpError(415, "unsupported_type", "SVG and other markup files are not accepted.");
   const real = sniff(bytes);
   if (real !== declaredType) throw new HttpError(415, "unsupported_type", `The file's contents are ${real ?? "not an image"}, not ${declaredType}.`);
-  let gitSha: string | null = null;
   if (f) {
     const r = inspect(bytes);
     // Strict walk (SEC-06): bytes after the image's end, or chunks off the allowlist, could hide EXIF/GPS.
@@ -233,7 +231,6 @@ export async function putFile(db: D1Database, bucket: R2Bucket, req: Request, id
     if (r.width !== f.width || r.height !== f.height) throw new HttpError(422, "bad_image", `The image is ${r.width}×${r.height}, not the registered ${f.width}×${f.height}.`);
     // A public derivative must carry no metadata at all; the browser strips it, the server checks.
     if (hasPrivateMetadata(r)) throw new HttpError(422, "metadata_present", "This derivative still contains EXIF, XMP or other metadata. Public images must be re-encoded without it.");
-    gitSha = await gitBlobSha(bytes);
   }
   await bucket.put(r2Key(id, name), bytes, { httpMetadata: { contentType: declaredType }, customMetadata: { kind: isOrig ? "original" : "derivative" } });
   // Mark it uploaded with one guarded statement, so two parallel uploads cannot lose each other's flag.
@@ -243,8 +240,8 @@ export async function putFile(db: D1Database, bucket: R2Bucket, req: Request, id
   } else {
     const idx = fs.findIndex((x) => x.name === name);
     await db
-      .prepare(`UPDATE media SET files = json_set(files, '$[${idx}].uploaded', json('true'), '$[${idx}].gitSha', ?), updated_at = ? WHERE id = ?`)
-      .bind(gitSha, at, id)
+      .prepare(`UPDATE media SET files = json_set(files, '$[${idx}].uploaded', json('true')), updated_at = ? WHERE id = ?`)
+      .bind(at, id)
       .run();
   }
   await db

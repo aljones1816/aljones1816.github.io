@@ -58,7 +58,7 @@ describe("studio Worker (studio/worker/wrangler.jsonc)", () => {
   it("has no dev bypass, Access settings or secrets anywhere in the file", () => {
     for (const k of NOT_IN_FILE) expect(keys, k).not.toContain(k);
     for (const s of strings) for (const k of DEV_ONLY) expect(s).not.toContain(k);
-    expect(Object.keys(cfg.vars ?? {}).sort()).toEqual(["GITHUB_API_URL", "GITHUB_BRANCH", "GITHUB_REPO", "PUBLIC_SITE_URL"]);
+    expect(Object.keys(cfg.vars ?? {}).sort()).toEqual(["GITHUB_API_URL", "GITHUB_BRANCH", "GITHUB_REPO", "GITHUB_WORKFLOW", "PUBLIC_SITE_URL"]);
     // No per-environment overrides that could reintroduce any of it.
     expect(cfg.env).toBeUndefined();
     // Dashboard values (TEAM_DOMAIN, POLICY_AUD) survive deploys.
@@ -78,6 +78,8 @@ describe("studio Worker (studio/worker/wrangler.jsonc)", () => {
     // only filled in at deploy time; see DEPLOY.md on whether to commit it).
     expect(cfg.d1_databases).toEqual([{ binding: "DB", database_name: "alanjones-studio", database_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/), migrations_dir: "migrations" }]);
     expect(cfg.r2_buckets).toEqual([{ binding: "MEDIA", bucket_name: "alanjones-studio-media" }]);
+    // One nightly backup (src/backup.ts), nothing more frequent.
+    expect(cfg.triggers).toEqual({ crons: ["17 7 * * *"] });
   });
 
   it("serves the app build as an SPA and runs the Worker first only for /api", () => {

@@ -32,7 +32,7 @@ export function publishChecks(doc: PlanDoc, others: Pick<DocSummary, "id" | "col
   // The Worker refuses these too (src/publish.ts); say so here, before anything is sent.
   if (doc.collection === "projects" ? parsed.data.published === false : parsed.data.draft === true) {
     const field = doc.collection === "projects" ? "published" : "draft";
-    out.push({ level: "error", where: "frontmatter", field, message: doc.collection === "projects" ? "“Listed on the public site” is off (published: false). The repository is public, so the studio will not publish a hidden file. Turn it on, or keep this as a draft." : "“Hidden on the public site” is on (draft: true). The repository is public, so the studio will not publish a hidden file. Turn it off, or use Unpublish to take the page down." });
+    out.push({ level: "error", where: "frontmatter", field, message: doc.collection === "projects" ? "“Listed on the public site” is off (published: false), so publishing would change nothing. Turn it on, or keep this as a draft." : "“Hidden on the public site” is on (draft: true), so publishing would change nothing. Turn it off, or use Unpublish to take the page down." });
   }
   // Images from the media library: alt text is required (not just advised), and the image must be
   // in the library with its files uploaded.
@@ -53,10 +53,11 @@ export function publishChecks(doc: PlanDoc, others: Pick<DocSummary, "id" | "col
       if (!out.some((c) => /alt/i.test(c.message) && c.line === line) && !seen.has(line)) out.push({ level: "warning", message: `Image ${n.url ?? ""} has no alt text.`, where: "body", line });
     }
   });
-  // SEC-05: the site hides these, but the Markdown is committed verbatim to a public repository.
+  // SEC-05: the site leaves these out. The Markdown is no longer public anywhere (it stays in the
+  // studio; the site build reads it privately), so this is a reminder of what is left in, not a leak.
   for (const p of privateText(doc.source)) {
     const what = p.kind === "comment" ? "An HTML comment" : "A [Draft…] placeholder";
-    out.push({ level: "warning", where: "body", line: p.line, message: `${what} on line ${p.line} is not shown on the site, but this text will be public in the repository: ${p.text}` });
+    out.push({ level: "warning", where: "body", line: p.line, message: `${what} on line ${p.line} is left out of the public page (it stays in the studio): ${p.text}` });
   }
   if (!splitFrontmatter(doc.source).body.trim()) out.push({ level: "warning", message: "The body is empty.", where: "body" });
   return out;

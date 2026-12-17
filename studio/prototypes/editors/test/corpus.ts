@@ -4,7 +4,7 @@ export const REPO = path.resolve(__dirname, "../../../..");
 export const CORPUS = path.resolve(__dirname, "../../../corpus");
 export function corpusFiles(): Array<{ name: string; source: string }> {
   const out: Array<{ name: string; source: string }> = [];
-  for (const dir of [path.join(REPO, "src/content/notes"), path.join(REPO, "src/content/pages"), CORPUS]) {
+  for (const dir of [path.join(REPO, "fixtures/content/notes"), path.join(REPO, "fixtures/content/pages"), CORPUS]) {
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort()) out.push({ name: path.basename(dir) + "/" + f, source: fs.readFileSync(path.join(dir, f), "utf8") });
   }
