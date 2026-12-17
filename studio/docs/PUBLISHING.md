@@ -47,8 +47,9 @@ change any file in the repository.
    (`site-deploy.yml`), `GITHUB_API_URL` (`https://api.github.com`), `PUBLIC_SITE_URL`
    (`https://alanjones.dev`).
 4. **The build's Cloudflare token** (`CLOUDFLARE_API_TOKEN` in the `studio` GitHub environment)
-   must be able to read D1 (it already applies the studio's migrations) and, once the site has
-   images, read R2 (Workers R2 Storage: Read).
+   must be able to read D1 (it already applies the studio's migrations) and R2 (Workers R2
+   Storage: Read). Every pull checks R2 access, so a missing permission fails the deploy (the
+   previous site stays up) instead of waiting for the first published image.
 
 **Local development.** Without `GITHUB_TOKEN` publishing still records in local D1; the dialog says
 the rebuild is not configured. `GITHUB_API_URL` may only be `https://api.github.com` or a loopback
