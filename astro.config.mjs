@@ -60,6 +60,9 @@ export default defineConfig({
   vite: {
     define: {
       __SHOW_DRAFTS__: JSON.stringify(SHOW_DRAFTS),
+      // The terrain's review-only query switches (?daylight=…): dev and SHOW_DRAFTS review
+      // builds, or a build with TERRAIN_REVIEW=true (a mockup of the public site, no drafts).
+      __TERRAIN_REVIEW__: JSON.stringify(SHOW_DRAFTS || process.env.TERRAIN_REVIEW === "true"),
     },
   },
 });

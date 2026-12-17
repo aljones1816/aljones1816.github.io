@@ -35,7 +35,7 @@ test("each regime's ramp is its tokens (within OKLab round-trip rounding)", () =
   at(S(20), 1, DAYLIGHT);
   at(S(6), 1, GOLDEN_6); // sunlit surfaces at 6°…
   at(S(0.0001), 1, GOLDEN_0); // …and on the horizon
-  at(S(6), 0, DAYLIGHT); // shade stays the cool daylight ramp
+  at(S(6), 0, DAYLIGHT); // shade stays the daylight ramp
   at(S(-4), 0, DUSK);
   at(S(-20, 40, 1), 0, MOONLIGHT);
 });

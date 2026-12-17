@@ -13,7 +13,7 @@
  * same plate at other times of the day, lean and at a lower scale, one keyframe per request.
  */
 import { surface, tones, type Light, type Surface, type ToneStep } from "../render/shade";
-import { inks, lattice, platePixels, STYLES, toneSampler, weights, type Lattice, type StyleName } from "../render/palette";
+import { inks, lattice, platePixels, styleFor, toneSampler, weights, type DaylightName, type Lattice, type StyleName } from "../render/palette";
 import { renderSvg, type ContoursV2, type RenderStudy } from "../render/svg";
 import { treatmentFor } from "../render/treatments";
 import { localClock, type Sky } from "../render/sun";
@@ -21,6 +21,8 @@ import { localClock, type Sky } from "../render/sun";
 export interface RasterJob {
   sky: Sky | null;
   style: StyleName;
+  /** Midday colour study variant (render/ramp.ts styleFor); unset for the shipping ramp. */
+  daylight?: DaylightName | null;
   ve: number;
   sigma: number;
   /** Pixels per grid cell. */
@@ -142,12 +144,12 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
       const lk = `${r.id}:${j.sigma}:${j.ve}`;
       let L = lattices.get(lk);
       if (!L) lattices.set(lk, (L = lattice(surf(r.id, g, j.sigma), r.cell, j.ve)));
-      const { raster: px, tone } = platePixels(L, j.sky, STYLES[j.style], j.ve, { scale: j.scale });
+      const st = styleFor(j.style, j.daylight);
+      const { raster: px, tone } = platePixels(L, j.sky, st, j.ve, { scale: j.scale });
       const href = await encode(px.rgba, px.w, px.h);
       if (href && r.svg && c) {
         try {
           // Exactly the options the page's own build() would pass (live.ts).
-          const st = STYLES[j.style];
           const svg = renderSvg(await c, r.svg.study, treatmentFor(r.id, j.style), {
             grid: !r.svg.lean,
             secondaries: !r.svg.lean,

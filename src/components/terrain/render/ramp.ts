@@ -14,7 +14,11 @@ export const SITE = { paper: "#F1EFE6", ink: "#293D3E", oxide: "#A4513B" } as co
 /** Shadow → highlight, stops evenly spaced in tone position (any count ≥ 2). */
 export type Ramp = string[];
 
-export const DAYLIGHT: Ramp = ["#344D48", "#587269", "#84998B", "#B3C2B5", "#DCE2D7", "#EEEDE1"];
+/** High sun (round 11, the December 2026 midday study's "deep forest"): limestone in the light
+ * (the golden ramps' teal → olive → warm stone path at about half their chroma), deep forest
+ * green in the shade. Replaced round 8's sage-mint ramp, which read as a pale green against the
+ * warm paper. */
+export const DAYLIGHT: Ramp = ["#26432C", "#48684E", "#838F71", "#BFBA9E", "#E5DDCA", "#F0EDDF"];
 /** Round-7 golden token ramp (kept for the "relief" and "graphic" presets' warmth only). */
 export const GOLDEN: Ramp = ["#4A4941", "#716454", "#9B795F", "#BD9875", "#DCC3A0", "#F0E2C9"];
 /** Low-sun ramps (round 8): the sun at about 6° and on the horizon. Five stops each. */
@@ -153,6 +157,9 @@ export interface RasterStyle {
   /** Smoothing of the lit surface, as a fraction of the treatment's (a raster can carry finer
    * relief than traced rings). */
   sigma: number;
+  /** Sunlit surfaces: replaces BLEND.golden (daylight ramp at and above [0]°, the 6° ramp at
+   * [1]°) for this style. Unset in every shipping style. */
+  golden?: readonly [number, number];
   /** Multiplies the high-sun printing contrast (render/plate.ts contrastGain). */
   contrast: number;
   /** Graphic styles only: quantise t (thresholds → tone positions), edges anti-aliased. */
@@ -217,6 +224,51 @@ const graphic: RasterStyle = {
 export type StyleName = "sage" | "relief" | "graphic";
 export const STYLES: Record<StyleName, RasterStyle> = { sage, relief, graphic };
 
+// ── Midday study (review aid) ─────────────────────────────────────────────
+
+/** Candidates from the December 2026 midday colour study ("deepforest" shipped as DAYLIGHT;
+ * "sage" is the ramp it replaced). Each keeps its own shadow end through the day; the
+ * lit end turns from teal toward warm stone as GOLDEN_6 and GOLDEN_0 do, at high-sun chroma.
+ * Chosen with `?daylight=<name>` in dev and review builds only (lightState.daylight); the
+ * production default is DAYLIGHT whatever the query. */
+export interface DaylightVariant {
+  label: string;
+  ramp: Ramp;
+  /** Override of BLEND.golden, if the variant wants a different hand-off to the 6° ramp. */
+  golden?: readonly [number, number];
+}
+
+export const DAYLIGHT_VARIANTS = {
+  /** The previous shipping ramp (round 8), for comparison. */
+  sage: { label: "Sage (previous)", ramp: ["#344D48", "#587269", "#84998B", "#B3C2B5", "#DCE2D7", "#EEEDE1"] },
+  /** A — warm limestone: the golden ramps' hue path (teal → olive-grey → warm stone) at about
+   * half their chroma, so high sun reads as clear white light on pale rock. */
+  limestone: { label: "Limestone", ramp: ["#344D48", "#587269", "#949682", "#C6BDA7", "#E6DECC", "#F0EDDF"] },
+  /** A+ — limestone with forest shade: the same lit stone, but shadows and lower slopes lean
+   * from teal toward a deeper forest green (OKLCH hue ~160, a touch darker and richer),
+   * fading out by the upper stops. Shade always takes this ramp, so it holds into golden hour. */
+  forest: { label: "Limestone · Forest", ramp: ["#2A483A", "#4E6C5B", "#8B9278", "#C3BBA2", "#E5DDCB", "#F0EDDF"] },
+  /** A++ — the same, pushed further: shade at hue ~150, the mid stop olive-green. Shipped. */
+  deepforest: { label: "Limestone · Deep forest", ramp: ["#26432C", "#48684E", "#838F71", "#BFBA9E", "#E5DDCA", "#F0EDDF"] },
+  /** B — granite: a near-neutral warm grey above the shade, Maine granite in flat noon light.
+   * Furthest from the golden ramps, so the hand-off to them starts earlier and runs longer. */
+  granite: { label: "Granite", ramp: ["#344D48", "#587269", "#8E968C", "#BFBEB5", "#E2DFD7", "#EFEDE2"], golden: [26, 6] },
+  /** C — hay: lightly golden at every hour, an early-afternoon version of GOLDEN_6. */
+  hay: { label: "Hay", ramp: ["#344D48", "#587269", "#9A9882", "#CCBEA0", "#EADFC5", "#F3EDDB"] },
+} as const satisfies Record<string, DaylightVariant>;
+
+export type DaylightName = keyof typeof DAYLIGHT_VARIANTS;
+export const isDaylight = (n: unknown): n is DaylightName => typeof n === "string" && Object.hasOwn(DAYLIGHT_VARIANTS, n);
+
+/** The raster style for a preset, with the high-sun ramp swapped for a study variant if one
+ * is given (else the shipping style itself). */
+export function styleFor(name: StyleName, daylight?: DaylightName | null): RasterStyle {
+  const base = STYLES[name];
+  if (!daylight) return base;
+  const v: DaylightVariant = DAYLIGHT_VARIANTS[daylight];
+  return { ...base, ramps: { ...base.ramps, daylight: v.ramp }, golden: v.golden ?? base.golden };
+}
+
 // ── Palette layer ─────────────────────────────────────────────────────────
 
 /** Colour at tone position u ∈ [0, 1] along one ramp: uniform Catmull-Rom through its stops,
@@ -243,10 +295,11 @@ export function sampleRamp(r: Ramp, u: number): RGB {
  * daylight → 6° ramp (20° → 6°) → horizon ramp (6° → 0°) → dusk (0° → −4°) → moonlight. */
 export function rampColor(style: RasterStyle, w: Weights, lit: number, u: number): RGB {
   const R = style.ramps;
+  const golden = style.golden ? smoothstep(style.golden[0], style.golden[1], w.e) : w.golden;
   const day = oklab(sampleRamp(R.daylight, u));
   const dusk = oklab(sampleRamp(R.dusk, u));
-  let c = mixLab(day, dusk, (1 - lit) * style.cool * (1 - w.golden));
-  const warm = lit * (w.golden + (1 - w.golden) * style.warmth);
+  let c = mixLab(day, dusk, (1 - lit) * style.cool * (1 - golden));
+  const warm = lit * (golden + (1 - golden) * style.warmth);
   if (warm > 0) {
     const g = mixLab(oklab(sampleRamp(R.golden6, u)), oklab(sampleRamp(R.golden0, u)), w.horizon);
     c = mixLab(c, g, warm);
