@@ -394,6 +394,10 @@ export function updateRedirects(current: string | null, plan: Pick<Plan, "redire
 export async function commit(db: D1Database, gh: GitHub, pid: string, env: PublishEnv, now: number) {
   let j = await job(db, pid);
   if (j.status === "recorded") return { ...jobOut(j, env), ...(await result(db, j, env)) };
+  if (j.status === "failed" || !(await db.prepare("SELECT 1 FROM documents WHERE id = ?").bind(j.doc_id).first())) {
+    // The document was deleted in the studio (store.deleteDocument fails its unfinished jobs).
+    throw new HttpError(409, "doc_deleted", "This document was deleted in the studio. Nothing was published.");
+  }
   const plan = JSON.parse(j.plan) as Plan;
   // Defence in depth: the Markdown about to be committed passes the same gate again.
   for (const w of plan.writes) {

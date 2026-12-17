@@ -280,7 +280,9 @@ describe("validation", () => {
       ["GET", "/api/documents?sort=random", undefined, 400],
       ["GET", "/api/documents/%E0%A4%A", undefined, 404],
       ["GET", "/api/nothing", undefined, 404],
-      ["DELETE", "/api/documents/doc1", undefined, 405],
+      ["DELETE", "/api/documents/doc1", undefined, 400],
+      ["DELETE", "/api/documents/doc1?version=0", undefined, 400],
+      ["PATCH", "/api/documents/doc1", undefined, 405],
     ];
     for (const [m, p, body, status, headers] of cases) {
       const r = await h.call(m, p, body, headers);

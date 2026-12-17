@@ -522,6 +522,26 @@ export class SaveController {
   }
 
   /** For tests and the state specimen. */
+  /**
+   * Stop saving for good (the document is about to be deleted): no more journal writes or saves,
+   * not even at pagehide. Resolves once any save already on its way has been answered, so the
+   * server's version is final, and returns it.
+   */
+  async stop(): Promise<number> {
+    this.paused = true;
+    this.clearTimers();
+    while (this.inflight) await this.inflight.catch(() => false);
+    this.clearTimers();
+    await this.settled();
+    return this.version;
+  }
+
+  /** Undo `stop` (the delete was refused): save whatever is unsaved. */
+  restart() {
+    this.paused = false;
+    if (this.hasUnsaved) void this.save();
+  }
+
   force(s: SaveState) {
     this.set(s);
   }

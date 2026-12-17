@@ -59,6 +59,8 @@ export interface LocalStore {
   list(): Promise<JournalEntry[]>;
   getDoc(id: string): Promise<CachedDoc | undefined>;
   putDoc(doc: StudioDocument): Promise<void>;
+  /** Forget a document on this device (it was deleted): its cached copy and every journal entry. */
+  forgetDoc(id: string): Promise<void>;
 }
 
 const newestFirst = (a: JournalEntry, b: JournalEntry) => b.updatedAt - a.updatedAt;
@@ -155,6 +157,10 @@ export class IdbStore implements LocalStore {
   putDoc(doc: StudioDocument) {
     return this.tx("docs", "readwrite", async (s) => void (await promisify(s.put({ id: doc.id, doc, cachedAt: Date.now() } satisfies CachedDoc))));
   }
+  async forgetDoc(id: string) {
+    for (const e of await this.listForDoc(id)) await this.remove(id, e.tabId);
+    await this.tx("docs", "readwrite", async (s) => void (await promisify(s.delete(id))));
+  }
 }
 
 // ---------------------------------------------------------------- memory (tests, and no-IDB fallback)
@@ -198,6 +204,10 @@ export class MemoryStore implements LocalStore {
   }
   async putDoc(doc: StudioDocument) {
     this.docs.set(doc.id, { id: doc.id, doc: { ...doc }, cachedAt: Date.now() });
+  }
+  async forgetDoc(id: string) {
+    for (const [k, e] of this.journal) if (e.docId === id) this.journal.delete(k);
+    this.docs.delete(id);
   }
 }
 

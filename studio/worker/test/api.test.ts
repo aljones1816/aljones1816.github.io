@@ -383,6 +383,57 @@ describe("export", () => {
   });
 });
 
+describe("delete", () => {
+  it("deletes an unpublished draft and its whole history, then answers 404", async () => {
+    await create("doc1");
+    await create("keep");
+    await save("doc1", SRC("Gone"), 1, { checkpoint: true, name: "v" });
+    const r = await h.call("DELETE", "/api/documents/doc1?version=2");
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ deleted: true, id: "doc1", revisions: 2 });
+    expect((await h.call("GET", "/api/documents/doc1")).status).toBe(404);
+    expect(await rowCount("documents")).toBe(1);
+    expect(await rowCount("revisions")).toBe(1); // the other document's create
+    expect((await h.call("DELETE", "/api/documents/doc1?version=2")).status).toBe(404);
+    // The slug is free again.
+    expect((await h.call("POST", "/api/documents", { id: "doc9", collection: "notes", slug: "untitled" })).status).toBe(201);
+  });
+
+  it("refuses a stale version, a missing version and a published document, and deletes nothing", async () => {
+    await create("doc1");
+    await save("doc1", SRC("Newer"), 1);
+    const stale = await h.call("DELETE", "/api/documents/doc1?version=1");
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toBe("changed");
+    expect((await h.call("DELETE", "/api/documents/doc1")).status).toBe(400);
+    expect((await h.call("DELETE", "/api/documents/doc1?version=abc")).status).toBe(400);
+    await h.call("POST", "/api/documents/doc1/publish", { baseVersion: 2 });
+    const pub = await h.call("DELETE", "/api/documents/doc1?version=3");
+    expect(pub.status).toBe(409);
+    expect(pub.body.error).toBe("published");
+    expect(await rowCount("documents")).toBe(1);
+    // Once unpublished (as the pipeline records it), it can be deleted.
+    await h.db.prepare("UPDATE documents SET published_revision_id = NULL, published_hash = NULL, published_at = NULL WHERE id = 'doc1'").run();
+    expect((await h.call("DELETE", "/api/documents/doc1?version=3")).status).toBe(200);
+    expect(await rowCount("revisions")).toBe(0);
+  });
+
+  it("waits for a recent publish attempt, and fails an abandoned one so it can never commit", async () => {
+    await create("doc1");
+    const at = (ms: number) => new Date(h.clock.now - ms).toISOString();
+    const job = (id: string, updated: string) =>
+      h.db.prepare("INSERT INTO publish_jobs (id, doc_id, kind, base_version, content_hash, snapshot, path, plan, status, created_at, updated_at) VALUES (?, 'doc1', 'publish', 1, '', '', 'src/content/notes/untitled.md', '{}', 'prepared', ?, ?)").bind(id, updated, updated).run();
+    await job("pub_recent", at(60_000));
+    const busy = await h.call("DELETE", "/api/documents/doc1?version=1");
+    expect(busy.status).toBe(409);
+    expect(busy.body.error).toBe("publishing");
+    await h.db.prepare("UPDATE publish_jobs SET updated_at = ? WHERE id = 'pub_recent'").bind(at(60 * 60_000)).run();
+    expect((await h.call("DELETE", "/api/documents/doc1?version=1")).status).toBe(200);
+    const j = await h.db.prepare("SELECT status, error FROM publish_jobs WHERE id = 'pub_recent'").first<{ status: string; error: string }>();
+    expect(j).toMatchObject({ status: "failed", error: "The document was deleted." });
+  });
+});
+
 function untar(buf: Uint8Array): Record<string, string> {
   const out: Record<string, string> = {};
   const dec = new TextDecoder();

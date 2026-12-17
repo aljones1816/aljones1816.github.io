@@ -482,6 +482,44 @@ export async function publish(db: D1Database, id: string, baseVersion: number, c
   return { version, publishedAt: at, revisionId: rid, hash: full.content_hash, slug: full.slug, collection: full.collection };
 }
 
+// ---------------------------------------------------------------- delete
+
+/** A publish job prepared this recently may still be committing: deleting its document waits. */
+export const PUBLISH_BUSY_MS = 10 * 60_000;
+
+/**
+ * Delete a document and its whole history, for good. Only a document that is not on the public
+ * site can be deleted (unpublish first: the repository is public, and a studio delete must never
+ * leave a page there with no document behind it). `baseVersion` must be the version the author
+ * saw, so a delete never throws away text saved since in another tab or device. In one transaction:
+ * the document row (guarded on version and on not being published), every revision of it, and any
+ * unfinished publish job (marked failed, so it can never commit). Called again for a document that
+ * is already gone, it answers 404.
+ */
+export async function deleteDocument(db: D1Database, id: string, baseVersion: number, now = Date.now()) {
+  const doc = await db.prepare("SELECT version, published_hash FROM documents WHERE id = ?").bind(id).first<{ version: number; published_hash: string | null }>();
+  if (!doc) throw new HttpError(404, "not_found", `No document "${id}".`);
+  if (doc.published_hash !== null) throw new HttpError(409, "published", "This is on the public site. Unpublish it first, then delete it. Nothing was deleted.");
+  if (doc.version !== baseVersion) throw new HttpError(409, "changed", "The document changed since this copy was loaded. Reload it and try again. Nothing was deleted.", { version: doc.version });
+  const busy = await db
+    .prepare("SELECT 1 FROM publish_jobs WHERE doc_id = ? AND status = 'prepared' AND updated_at > ? LIMIT 1")
+    .bind(id, new Date(now - PUBLISH_BUSY_MS).toISOString())
+    .first();
+  if (busy) throw new HttpError(409, "publishing", "A publish of this document was started in the last few minutes. Let it finish (or wait ten minutes), then delete. Nothing was deleted.");
+  const at = new Date(now).toISOString();
+  const gone = "NOT EXISTS (SELECT 1 FROM documents WHERE id = ?1)";
+  const res = await db.batch([
+    db.prepare("DELETE FROM documents WHERE id = ?1 AND version = ?2 AND published_hash IS NULL").bind(id, baseVersion),
+    db.prepare(`DELETE FROM revisions WHERE doc_id = ?1 AND ${gone}`).bind(id),
+    db.prepare(`UPDATE publish_jobs SET status = 'failed', error = 'The document was deleted.', updated_at = ?2 WHERE doc_id = ?1 AND status = 'prepared' AND ${gone}`).bind(id, at),
+  ]);
+  if (res[0].meta.changes !== 1) {
+    // Lost a race with a save or a publish between the read and the batch: nothing was deleted.
+    throw new HttpError(409, "changed", "The document changed while deleting. Reload it and try again. Nothing was deleted.");
+  }
+  return { deleted: true, id, revisions: res[1].meta.changes };
+}
+
 // ---------------------------------------------------------------- export
 
 export async function exportAll(db: D1Database, withRevisions: boolean) {

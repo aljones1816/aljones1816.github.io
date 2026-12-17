@@ -264,6 +264,18 @@ export class FakeApi implements StudioClient {
     return { url, commit: Math.abs(hash(`unpublish:${doc.id}`)).toString(16).padStart(7, "0").slice(0, 7), commitUrl: null, publishedAt: new Date(this.now()).toISOString(), status: doc.status };
   }
 
+  async deleteDocument(id: string, version: number): Promise<void> {
+    await this.wait(0.4);
+    this.online();
+    const doc = this.state.docs.find((d) => d.id === id);
+    if (!doc) return;
+    if (doc.publishedSource !== null) throw new SaveError("This is on the public site. Unpublish it first, then delete it. Nothing was deleted.", 409, undefined, "published");
+    if (doc.version !== version) throw new SaveError("The document changed since this copy was loaded. Reload it and try again. Nothing was deleted.", 409, undefined, "changed");
+    this.state.docs = this.state.docs.filter((d) => d.id !== id);
+    this.state.revisions = this.state.revisions.filter((r) => r.docId !== id);
+    this.persist();
+  }
+
   async deployStatus(_publishId: string): Promise<DeployStatus | null> {
     return null; // the fake has no build to report on
   }

@@ -196,6 +196,16 @@ export class HttpApi implements StudioClient {
     return this.request("POST", `/api/documents/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/restore`, { baseVersion, saveId: randomId("restore_"), clientId: this.clientId });
   }
 
+  async deleteDocument(id: string, version: number): Promise<void> {
+    try {
+      await this.request("DELETE", `/api/documents/${encodeURIComponent(id)}?version=${version}`);
+    } catch (e) {
+      // Already gone (a retry whose first answer was lost, or another tab): that is what was asked.
+      if (!(e instanceof NotFoundError)) throw e;
+    }
+    this.known.delete(id);
+  }
+
   // ---------------- publishing (Phase C: recorded in D1; Phase E adds the GitHub commit) ----------------
 
   async publishPlan(id: string): Promise<PublishPlan> {

@@ -27,6 +27,8 @@ export interface InspectorHost {
   /** Keep the current text as a named revision ("Save version"). Resolves true once saved. */
   saveVersion?: (name: string) => Promise<boolean>;
   canSaveVersion?: () => boolean;
+  /** Delete the document for good, after asking. Resolves with why it was not deleted, or null. */
+  deleteDoc?: () => Promise<string | null>;
   openSource: () => void;
   close: () => void;
   onTab: (t: InspectorTab) => void;
@@ -163,7 +165,27 @@ export class Inspector {
         h("dl", null, h("div", null, h("dt", { class: "mono-label" }, "Created"), h("dd", { class: "mono" }, formatDate(d.createdAt))), h("div", null, h("dt", { class: "mono-label" }, "Last saved"), h("dd", { class: "mono" }, `${formatDate(d.updatedAt)}, ${formatTime(d.updatedAt)}`)), h("div", null, h("dt", { class: "mono-label" }, "Words"), h("dd", { class: "mono" }, d.words.toLocaleString("en-GB")))),
       ),
     );
+    if (this.host.deleteDoc) p.append(this.deleteSection(d));
     this.updateIssues();
+  }
+
+  /** Delete: only while the document is not on the public site (unpublish first). */
+  private deleteSection(d: StudioDocument) {
+    const msg = h("p", { class: "insp__delete-msg", role: "alert" });
+    if (d.publishedSource !== null)
+      return h("section", { class: "insp__sec insp__delete" }, h("p", { class: "insp__delete-text" }, "To delete this, unpublish it first (Publish, then Unpublish). The draft can be deleted once it is off the public site."));
+    const btn = h("button", { class: "btn btn--quiet btn--sm btn--danger-quiet", type: "button" }, "Delete draft…") as HTMLButtonElement;
+    btn.addEventListener("click", async () => {
+      msg.textContent = "";
+      btn.disabled = true;
+      try {
+        const why = await this.host.deleteDoc!();
+        if (why) msg.textContent = why;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    return h("section", { class: "insp__sec insp__delete" }, h("p", { class: "insp__delete-text" }, "Removes this draft and its history from the studio for good."), btn, msg);
   }
 
   private fieldEl(f: FieldDef, v: YamlValue | undefined, _c: Collection) {

@@ -283,6 +283,13 @@ export interface StudioApi {
   publish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult>;
   /** Remove the document from the public site (one commit deleting its file). The draft stays. */
   unpublish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult>;
+  /**
+   * Delete a document and all its history, for good. Only for a document that is not on the public
+   * site (unpublish first). `version` is the version the author saw: if it was saved since, nothing
+   * is deleted (SaveError, code "changed"). Resolves if the document is gone, including when it
+   * already was.
+   */
+  deleteDocument(id: string, version: number): Promise<void>;
   /** Rebuild status of a publish, when the backend can read it; null otherwise. */
   deployStatus(publishId: string): Promise<DeployStatus | null>;
 
