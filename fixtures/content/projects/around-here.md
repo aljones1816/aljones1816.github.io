@@ -8,7 +8,7 @@ featured: true
 published: true
 order: 0
 theme: "ink"
-artwork: "grid"
+artwork: "map"
 needsContent: true
 links:
   - label: "aroundheremaine.com"

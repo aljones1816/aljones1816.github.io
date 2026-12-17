@@ -76,7 +76,7 @@ export const COLLECTIONS: Record<Collection, CollectionDef> = {
       { key: "published", label: "Listed on the public site", kind: "boolean" },
       { key: "order", label: "Order", kind: "number", hint: "Lower numbers come first." },
       { key: "theme", label: "Colour field", kind: "enum", options: ["ink", "oxide", "fog"] },
-      { key: "artwork", label: "Artwork", kind: "enum", options: ["rings", "bench", "grid"] },
+      { key: "artwork", label: "Artwork", kind: "enum", options: ["rings", "bench", "map", "grid"] },
       { key: "needsContent", label: "Write-up still to come", kind: "boolean" },
       links,
     ],
