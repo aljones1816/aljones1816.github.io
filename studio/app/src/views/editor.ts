@@ -545,16 +545,20 @@ export async function editorView(m: Match<RouteName>, ctx: Ctx): Promise<View> {
       if (readOnly) return "This tab is read-only. Delete from the tab that is editing this document.";
       const n = await api.listRevisions(doc.id).then((r) => r.length).catch(() => 0);
       const name = editor.frontmatter.title ? `“${String(editor.frontmatter.title)}”` : "this untitled draft";
-      if (!confirm(`Delete ${name}?\n\nThe draft${n > 1 ? ` and all ${n} versions in its history are` : " is"} removed from the studio for good. This cannot be undone.`)) return null;
+      const pub = doc.publishedSource !== null;
+      const what = `${pub ? "It" : "The draft"}${n > 1 ? ` and all ${n} versions in its history are` : " is"} removed from the studio for good${pub ? ", and the page is taken off alanjones.dev when the site rebuilds" : ""}. This cannot be undone.`;
+      if (!confirm(`Delete ${name}?\n\n${what}`)) return null;
       const version = await save.stop();
+      let rebuild;
       try {
-        await api.deleteDocument(doc.id, version);
+        ({ rebuild } = await api.deleteDocument(doc.id, version));
       } catch (e) {
         save.restart();
         return (e as Error).message;
       }
       deleted = true;
       await store.forgetDoc(doc.id).catch(() => undefined);
+      if (rebuild && !rebuild.started && rebuild.error !== "not_configured") alert(`Deleted. The site rebuild did not start, so the page is still on alanjones.dev: ${rebuild.error}\n\nStart it from Settings → Public site → Rebuild the site.`);
       void router.navigate(`/collection/${doc.collection}`);
       return null;
     },

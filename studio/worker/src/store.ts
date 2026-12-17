@@ -22,6 +22,7 @@
 import { HttpError } from "./http.ts";
 import { derive, newId, sha256 } from "./derive.ts";
 import type { Collection } from "./validate.ts";
+import { urlPath } from "./paths.ts";
 
 export const COALESCE_MS = 10 * 60_000;
 export const THIN_AFTER_MS = 7 * 24 * 60 * 60_000;
@@ -457,67 +458,35 @@ export async function restoreRevision(db: D1Database, id: string, rid: string, i
   return getDocument(db, id);
 }
 
-/**
- * Phase C publish: records an immutable "publish" revision of the current draft and points the
- * document's public copy at it. Phase E adds the GitHub commit before this is recorded.
- */
-export async function publish(db: D1Database, id: string, baseVersion: number, clientId: string | null, now = Date.now()) {
-  const doc = await headRow(db, id);
-  if (doc.version !== baseVersion) throw await conflict(db, id);
-  const full = await docRow(db, id, true);
-  const at = new Date(now).toISOString();
-  const rid = newId("rev", now);
-  const version = doc.version + 1;
-  const res = await db.batch([
-    db
-      .prepare("UPDATE documents SET version = ?, head_revision_id = ?, last_save_id = NULL, published_revision_id = ?, published_hash = content_hash, published_at = ?, updated_at = ? WHERE id = ? AND version = ?")
-      .bind(version, rid, rid, at, at, id, baseVersion),
-    db
-      .prepare(
-        "INSERT INTO revisions (id, doc_id, version, kind, label, source, content_hash, words, parent_id, restored_from, client_id, window_start, created_at) SELECT ?2, ?1, ?3, 'publish', NULL, source, content_hash, words, ?4, NULL, ?5, ?6, ?6 FROM documents WHERE id = ?1 AND head_revision_id = ?2",
-      )
-      .bind(id, rid, version, doc.head_revision_id, clientId, at),
-  ]);
-  if (res[0].meta.changes !== 1) throw await conflict(db, id);
-  return { version, publishedAt: at, revisionId: rid, hash: full.content_hash, slug: full.slug, collection: full.collection };
-}
-
 // ---------------------------------------------------------------- delete
 
-/** A publish job prepared this recently may still be committing: deleting its document waits. */
-export const PUBLISH_BUSY_MS = 10 * 60_000;
-
 /**
- * Delete a document and its whole history, for good. Only a document that is not on the public
- * site can be deleted (unpublish first: the repository is public, and a studio delete must never
- * leave a page there with no document behind it). `baseVersion` must be the version the author
+ * Delete a document and its whole history, for good. `baseVersion` must be the version the author
  * saw, so a delete never throws away text saved since in another tab or device. In one transaction:
- * the document row (guarded on version and on not being published), every revision of it, and any
- * unfinished publish job (marked failed, so it can never commit). Called again for a document that
- * is already gone, it answers 404.
+ * the document row (guarded on version), every revision of it, and any redirect that pointed at its
+ * page. A published document can be deleted too: the caller then rebuilds the site, which drops the
+ * page (the build reads only what is published here). Called again for a document that is already
+ * gone, it answers 404.
  */
-export async function deleteDocument(db: D1Database, id: string, baseVersion: number, now = Date.now()) {
-  const doc = await db.prepare("SELECT version, published_hash FROM documents WHERE id = ?").bind(id).first<{ version: number; published_hash: string | null }>();
+export async function deleteDocument(db: D1Database, id: string, baseVersion: number) {
+  const doc = await db.prepare("SELECT version, collection, slug, published_revision_id, published_path FROM documents WHERE id = ?").bind(id).first<{ version: number; collection: Collection; slug: string; published_revision_id: string | null; published_path: string | null }>();
   if (!doc) throw new HttpError(404, "not_found", `No document "${id}".`);
-  if (doc.published_hash !== null) throw new HttpError(409, "published", "This is on the public site. Unpublish it first, then delete it. Nothing was deleted.");
   if (doc.version !== baseVersion) throw new HttpError(409, "changed", "The document changed since this copy was loaded. Reload it and try again. Nothing was deleted.", { version: doc.version });
-  const busy = await db
-    .prepare("SELECT 1 FROM publish_jobs WHERE doc_id = ? AND status = 'prepared' AND updated_at > ? LIMIT 1")
-    .bind(id, new Date(now - PUBLISH_BUSY_MS).toISOString())
-    .first();
-  if (busy) throw new HttpError(409, "publishing", "A publish of this document was started in the last few minutes. Let it finish (or wait ten minutes), then delete. Nothing was deleted.");
-  const at = new Date(now).toISOString();
+  const wasPublished = doc.published_revision_id !== null;
+  const pubSlug = doc.published_path ? doc.published_path.slice(doc.published_path.lastIndexOf("/") + 1, -3) : doc.slug;
+  const target = wasPublished ? urlPath(doc.collection, pubSlug) : null;
   const gone = "NOT EXISTS (SELECT 1 FROM documents WHERE id = ?1)";
-  const res = await db.batch([
-    db.prepare("DELETE FROM documents WHERE id = ?1 AND version = ?2 AND published_hash IS NULL").bind(id, baseVersion),
+  const stmts = [
+    db.prepare("DELETE FROM documents WHERE id = ?1 AND version = ?2").bind(id, baseVersion),
     db.prepare(`DELETE FROM revisions WHERE doc_id = ?1 AND ${gone}`).bind(id),
-    db.prepare(`UPDATE publish_jobs SET status = 'failed', error = 'The document was deleted.', updated_at = ?2 WHERE doc_id = ?1 AND status = 'prepared' AND ${gone}`).bind(id, at),
-  ]);
+  ];
+  if (target) stmts.push(db.prepare(`DELETE FROM redirects WHERE to_path = ?2 AND ${gone}`).bind(id, target));
+  const res = await db.batch(stmts);
   if (res[0].meta.changes !== 1) {
     // Lost a race with a save or a publish between the read and the batch: nothing was deleted.
     throw new HttpError(409, "changed", "The document changed while deleting. Reload it and try again. Nothing was deleted.");
   }
-  return { deleted: true, id, revisions: res[1].meta.changes };
+  return { deleted: true, id, revisions: res[1].meta.changes, wasPublished };
 }
 
 // ---------------------------------------------------------------- export
@@ -526,6 +495,7 @@ export async function exportAll(db: D1Database, withRevisions: boolean) {
   const docs = await db.prepare(`SELECT ${DOC_META}, source FROM documents ORDER BY collection, slug`).all<DocRow>();
   const pubs = await db.prepare("SELECT d.id AS doc_id, r.source FROM documents d JOIN revisions r ON r.id = d.published_revision_id").all<{ doc_id: string; source: string }>();
   const pubBy = new Map(pubs.results.map((p) => [p.doc_id, p.source]));
+  const redirects = (await db.prepare("SELECT from_path AS \"from\", to_path AS \"to\" FROM redirects ORDER BY from_path").all<{ from: string; to: string }>()).results;
   const revisions = withRevisions ? (await db.prepare(`SELECT ${REV_META}, source FROM revisions ORDER BY doc_id, version`).all<RevRow>()).results.map(revisionOut) : undefined;
   return {
     format: "survey-studio-export",
@@ -541,6 +511,7 @@ export async function exportAll(db: D1Database, withRevisions: boolean) {
       source: d.source!,
       publishedSource: pubBy.get(d.id) ?? null,
     })),
+    redirects,
     ...(revisions ? { revisions } : {}),
   };
 }

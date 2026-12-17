@@ -169,12 +169,11 @@ export class Inspector {
     this.updateIssues();
   }
 
-  /** Delete: only while the document is not on the public site (unpublish first). */
+  /** Delete, after asking. A published document also leaves the public site (the site rebuilds). */
   private deleteSection(d: StudioDocument) {
     const msg = h("p", { class: "insp__delete-msg", role: "alert" });
-    if (d.publishedSource !== null)
-      return h("section", { class: "insp__sec insp__delete" }, h("p", { class: "insp__delete-text" }, "To delete this, unpublish it first (Publish, then Unpublish). The draft can be deleted once it is off the public site."));
-    const btn = h("button", { class: "btn btn--quiet btn--sm btn--danger-quiet", type: "button" }, "Delete draft…") as HTMLButtonElement;
+    const published = d.publishedSource !== null;
+    const btn = h("button", { class: "btn btn--quiet btn--sm btn--danger-quiet", type: "button" }, published ? "Delete…" : "Delete draft…") as HTMLButtonElement;
     btn.addEventListener("click", async () => {
       msg.textContent = "";
       btn.disabled = true;
@@ -185,7 +184,13 @@ export class Inspector {
         btn.disabled = false;
       }
     });
-    return h("section", { class: "insp__sec insp__delete" }, h("p", { class: "insp__delete-text" }, "Removes this draft and its history from the studio for good."), btn, msg);
+    return h(
+      "section",
+      { class: "insp__sec insp__delete" },
+      h("p", { class: "insp__delete-text" }, published ? "Removes this from the studio for good, with its history, and takes the page off alanjones.dev." : "Removes this draft and its history from the studio for good."),
+      btn,
+      msg,
+    );
   }
 
   private fieldEl(f: FieldDef, v: YamlValue | undefined, _c: Collection) {

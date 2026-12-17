@@ -1,12 +1,13 @@
 /**
  * Publish flow. Checks first, then what changes, then an explicit confirmation; progress, success
- * and failure are reported exactly. With the Worker client this drives the real pipeline
- * (worker/src/publish.ts: image blobs, then one fast-forward commit on main); a failure states that
- * the public site is unchanged, and "Try again" resumes the same publish (never a second commit).
- * Unpublish is the same flow with one commit that deletes the file.
+ * and failure are reported exactly. With the Worker client one request records the change in the
+ * studio and starts the public site's rebuild (worker/src/publish.ts); the build reads what is
+ * published from the studio. A failure before recording states that nothing changed, and "Try
+ * again" repeats the same request (never a second record). A rebuild that could not be started is
+ * reported with a "Rebuild the site" button. Unpublish is the same flow.
  */
 import { mediaRefs } from "@survey-studio/render";
-import type { PublishCheck, PublishPlan, PublishProgress, PublishResult, PublishStep, StudioClient, StudioDocument } from "../api/types.ts";
+import type { PublishCheck, PublishPlan, PublishResult, PublishStep, Rebuild, StudioClient, StudioDocument } from "../api/types.ts";
 import { COLLECTIONS } from "../lib/collections.ts";
 import { h, clear } from "../lib/dom.ts";
 import { icon } from "../lib/icons.ts";
@@ -28,19 +29,18 @@ interface StepDef {
   detail: string;
 }
 
-function stepsFor(kind: Kind, images: number): StepDef[] {
+function stepsFor(kind: Kind): StepDef[] {
   if (kind === "unpublish")
     return [
-      { id: "validate", label: "Check what is public", detail: "The file the studio last published" },
-      { id: "commit", label: "Commit to GitHub", detail: "One commit on main that deletes the file" },
-      { id: "deploy", label: "Rebuild the public site", detail: "GitHub Actions → GitHub Pages" },
+      { id: "validate", label: "Check what is public", detail: "The version the site shows now" },
+      { id: "record", label: "Take it off the site", detail: "Recorded in the studio" },
+      { id: "deploy", label: "Rebuild the public site", detail: "GitHub Actions → Cloudflare" },
     ];
   return [
     { id: "validate", label: "Check the document", detail: "Frontmatter schema, components, links" },
     { id: "render", label: "Render with the site renderer", detail: "@survey-studio/render" },
-    ...(images ? [{ id: "upload" as const, label: "Send images to GitHub", detail: `${images} image${images > 1 ? "s" : ""}, web copies only` }] : []),
-    { id: "commit", label: "Commit to GitHub", detail: "One commit on main" },
-    { id: "deploy", label: "Rebuild the public site", detail: "GitHub Actions → GitHub Pages" },
+    { id: "record", label: "Make this version public", detail: "Recorded in the studio" },
+    { id: "deploy", label: "Rebuild the public site", detail: "GitHub Actions → Cloudflare" },
   ];
 }
 
@@ -51,7 +51,7 @@ export class PublishDialog {
   private titleEl: HTMLElement;
   private kicker: HTMLElement;
   private plan: PublishPlan | null = null;
-  private STEPS: StepDef[] = stepsFor("publish", 0);
+  private STEPS: StepDef[] = stepsFor("publish");
   private poll: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private host: PublishHost) {
@@ -106,7 +106,7 @@ export class PublishDialog {
         "section",
         { class: "pub__sec" },
         h("p", { class: "pub__verdict pub__verdict--ok" }, h("span", { html: icon("check") }), "The public copy matches your working copy."),
-        h("p", { class: "pub__target" }, h("span", { html: icon("publish", "icon icon--sm") }), h("span", null, "Live at ", h("a", { href: plan.url, target: "_blank", rel: "noopener", "data-external": "" }, plan.url.replace("https://", "")), ", from ", h("code", null, plan.path), ".")),
+        h("p", { class: "pub__target" }, h("span", { html: icon("publish", "icon icon--sm") }), h("span", null, "Live at ", h("a", { href: plan.url, target: "_blank", rel: "noopener", "data-external": "" }, plan.url.replace("https://", "")), ".")),
       ),
     );
     this.foot.append(this.unpublishButton(), h("div", { class: "pub__actions" }, h("button", { class: "btn btn--primary", type: "button", on: { click: () => this.close() } }, "Done")));
@@ -131,7 +131,7 @@ export class PublishDialog {
         "section",
         { class: "pub__sec" },
         h("p", { class: "pub__stats" }, "This removes the page from the public site. The document, its draft and its history stay here, and you can publish it again later."),
-        h("p", { class: "pub__target" }, h("span", { html: icon("trash", "icon icon--sm") }), h("span", null, "Deletes the published file in one commit; ", h("span", { class: "mono" }, plan.url.replace("https://", "")), " stops working once the site rebuilds. Images only this page used are removed from the repository too; they stay in the media library.")),
+        h("p", { class: "pub__target" }, h("span", { html: icon("trash", "icon icon--sm") }), h("span", null, "The site rebuilds without it; ", h("span", { class: "mono" }, plan.url.replace("https://", "")), " stops working once that finishes. Images only this page used leave the site too; they stay in the media library.")),
       ),
     );
     const go = h("button", { class: "btn btn--danger", type: "button", on: { click: () => void this.run("unpublish") } }, "Unpublish");
@@ -191,7 +191,7 @@ export class PublishDialog {
       h("p", { class: "pub__stats" }, df.firstPublish ? "New on the site. " : "Blocks: ", h("span", { class: "mono" }, stats.join(" · "))),
       df.fields.length ? h("dl", { class: "pub__fields" }, ...df.fields.map((f) => h("div", null, h("dt", { class: "mono" }, f.key), h("dd", null, f.before !== null ? h("del", null, f.before) : null, f.before !== null && f.after !== null ? " → " : null, f.after !== null ? h("ins", null, f.after) : h("em", null, "removed"))))) : null,
       df.hunks.length && !df.firstPublish ? h("details", { class: "pub__details" }, h("summary", null, `Show the Markdown diff (${plural(df.hunks.length, "change")})`), hunks) : null,
-      h("p", { class: "pub__target" }, h("span", { html: icon("publish", "icon icon--sm") }), h("span", null, "Writes ", h("code", null, plan.path), images ? ` and the web copies of ${images} image${images > 1 ? "s" : ""}` : "", " in one commit. The site rebuilds and the page appears at ", h("span", { class: "mono" }, plan.url.replace("https://", "")), ".")),
+      h("p", { class: "pub__target" }, h("span", { html: icon("publish", "icon icon--sm") }), h("span", null, "Makes this version public", images ? `, with the web copies of ${images} image${images > 1 ? "s" : ""}` : "", ". The site rebuilds and the page appears at ", h("span", { class: "mono" }, plan.url.replace("https://", "")), ".")),
     );
     this.body.append(checks, changes);
 
@@ -202,7 +202,7 @@ export class PublishDialog {
     (errors.length ? this.body.querySelector<HTMLElement>(".chk__fix") : go)?.focus();
   }
 
-  private steps(current: PublishStep | null, failedAt?: PublishStep, progress?: PublishProgress) {
+  private steps(current: PublishStep | null, failedAt?: PublishStep) {
     const STEPS = this.STEPS;
     const idx = current ? STEPS.findIndex((s) => s.id === current) : STEPS.length;
     return h(
@@ -210,7 +210,7 @@ export class PublishDialog {
       { class: "steps", role: "list" },
       ...STEPS.map((s, i) => {
         const state = failedAt === s.id ? "failed" : i < idx ? "done" : i === idx ? "active" : "todo";
-        const detail = s.id === "upload" && progress && state === "active" ? `${progress.done} of ${progress.total} files` : s.detail;
+        const detail = s.detail;
         return h(
           "li",
           { class: `step step--${state}`, "aria-current": state === "active" ? "step" : undefined },
@@ -224,20 +224,20 @@ export class PublishDialog {
 
   private async run(kind: Kind) {
     const d = this.host.doc();
-    this.STEPS = stepsFor(kind, kind === "publish" ? mediaRefs(d.source).length : 0);
+    this.STEPS = stepsFor(kind);
     clear(this.foot);
     clear(this.body);
     const live = h("p", { class: "visually-hidden", role: "status" });
     let current: PublishStep = "validate";
     const box = h("div", { class: "pub__progress" }, this.steps(current));
-    this.body.append(h("p", { class: "pub__progress-lede" }, kind === "publish" ? "Publishing. You can keep this open; nothing on the public site changes until the commit lands." : "Unpublishing. Nothing on the public site changes until the commit lands."), box, live);
+    this.body.append(h("p", { class: "pub__progress-lede" }, kind === "publish" ? "Publishing. You can keep this open; the public site changes once it has rebuilt." : "Unpublishing. The page stays up until the site has rebuilt."), box, live);
     this.foot.append(h("p", { class: "pub__why mono" }, "Working…"));
     try {
-      const onStep = (s: PublishStep, p?: PublishProgress) => {
+      const onStep = (s: PublishStep) => {
         if (s !== current) live.textContent = this.STEPS.find((x) => x.id === s)?.label ?? "";
         current = s;
         clear(box);
-        box.append(this.steps(s, undefined, p));
+        box.append(this.steps(s));
       };
       const r = kind === "publish" ? await this.host.api.publish(d.id, onStep) : await this.host.api.unpublish(d.id, onStep);
       this.succeeded(kind, r);
@@ -250,27 +250,51 @@ export class PublishDialog {
     clear(this.body);
     clear(this.foot);
     const time = new Date(r.publishedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    const commit = r.commitUrl ? h("a", { href: r.commitUrl, target: "_blank", rel: "noopener", "data-external": "" }, `Commit ${r.commit}`) : h("span", null, `Commit ${r.commit}`);
     const deploy = h("p", { class: "pub__deploy mono", role: "status" });
+    const link = h("a", { href: r.url, target: "_blank", rel: "noopener", "data-external": "" }, r.url.replace("https://", ""));
     this.body.append(
       h(
         "div",
         { class: "pub__done", role: "status" },
         h("span", { class: "pub__done-mark", html: icon("check") }),
         h("h3", { class: "pub__done-title" }, kind === "publish" ? "Published" : "Unpublished"),
-        kind === "publish"
-          ? h("p", null, "Committed. The page will be live at ", h("a", { href: r.url, target: "_blank", rel: "noopener", "data-external": "" }, r.url.replace("https://", "")), " once the site rebuilds.")
-          : h("p", null, h("span", { class: "mono" }, r.url.replace("https://", "")), " is removed once the site rebuilds. The draft stays here."),
-        r.status === "changed" ? h("p", null, "You kept editing while it published: the newer edits are saved as unpublished changes.") : null,
-        h("p", { class: "mono" }, commit, ` · ${time}`),
+        kind === "publish" ? h("p", null, "This version is public. The page will be live at ", link, " once the site rebuilds.") : h("p", null, h("span", { class: "mono" }, r.url.replace("https://", "")), " is removed once the site rebuilds. The draft stays here."),
+        h("p", { class: "mono" }, `Recorded at ${time}`),
         deploy,
       ),
-      this.steps(r.publishId ? "deploy" : null),
+      this.steps(r.rebuild.started ? "deploy" : null, r.rebuild.started || r.rebuild.error === "not_configured" ? undefined : "deploy"),
     );
     this.foot.append(h("span", null), h("div", { class: "pub__actions" }, h("button", { class: "btn btn--primary", type: "button", on: { click: () => this.close() } }, "Done")));
     (this.foot.querySelector("button") as HTMLButtonElement).focus();
     this.host.onPublished();
-    if (r.publishId) void this.watchDeploy(r.publishId, deploy, Date.now());
+    this.showRebuild(r.rebuild, r.publishId, deploy);
+  }
+
+  /** What happened to the rebuild: follow it, or say why it did not start and offer to start it. */
+  private showRebuild(rebuild: Rebuild, publishId: string | undefined, out: HTMLElement) {
+    clear(out);
+    if (rebuild.started) {
+      if (publishId) void this.watchDeploy(publishId, out, Date.now());
+      return;
+    }
+    if (rebuild.error === "not_configured") {
+      out.textContent = "Site rebuilds are not set up here (no GitHub token), so the public site is not rebuilt. Fine in local development.";
+      return;
+    }
+    const retry = h("button", { class: "btn btn--sm", type: "button" }, "Rebuild the site") as HTMLButtonElement;
+    retry.addEventListener("click", async () => {
+      retry.disabled = true;
+      try {
+        const again = await this.host.api.rebuildSite();
+        const box = this.body.querySelector(".steps");
+        box?.replaceWith(this.steps(again.started ? "deploy" : null, again.started ? undefined : "deploy"));
+        this.showRebuild(again, publishId, out);
+      } catch (e) {
+        retry.disabled = false;
+        out.prepend(`${(e as Error).message} `);
+      }
+    });
+    out.append(`The change is saved, but the site rebuild did not start: ${rebuild.error ?? "unknown error"} The public site still shows the previous version. `, retry);
   }
 
   /** Follow the rebuild (GitHub Actions) while the dialog is open: best effort, never blocking. */
@@ -287,7 +311,7 @@ export class PublishDialog {
         out.textContent = "Waiting for the rebuild to start…";
         this.poll = setTimeout(() => void this.watchDeploy(publishId, out, started), 8_000);
       } else {
-        out.textContent = "The rebuild status is not available (the token may not have Actions access). The commit link shows it on GitHub.";
+        out.textContent = "The rebuild status is not available right now. The repository's Actions tab on GitHub shows it.";
       }
       return;
     }
@@ -307,7 +331,7 @@ export class PublishDialog {
     clear(this.body);
     clear(this.foot);
     this.body.append(
-      h("div", { class: "pub__fail", role: "alert" }, h("span", { class: "pub__fail-mark", html: icon("error") }), h("div", null, h("h3", { class: "pub__fail-title" }, kind === "publish" ? "Publishing failed" : "Unpublishing failed"), h("p", null, message), h("p", { class: "pub__fail-safe" }, kind === "publish" ? "The public site is unchanged. Your draft is saved and still private." : "The page is still on the public site. Your draft is unchanged."))),
+      h("div", { class: "pub__fail", role: "alert" }, h("span", { class: "pub__fail-mark", html: icon("error") }), h("div", null, h("h3", { class: "pub__fail-title" }, kind === "publish" ? "Publishing failed" : "Unpublishing failed"), h("p", null, message), h("p", { class: "pub__fail-safe" }, kind === "publish" ? "Nothing was made public. Your draft is saved." : "The page is still on the public site. Your draft is unchanged."))),
     );
     if (at) this.body.append(this.steps(at, at));
     this.foot.append(h("span", null), h("div", { class: "pub__actions" }, h("button", { class: "btn btn--quiet", type: "button", on: { click: () => this.close() } }, "Close"), retry ? h("button", { class: "btn btn--primary", type: "button", on: { click: () => void this.run(kind) } }, "Try again") : null));

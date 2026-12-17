@@ -40,7 +40,7 @@ export interface ImageInfo {
 }
 
 /** Prefix of the diagnostic for raw HTML the sanitizer removed (SEC-03: says what really happens). */
-export const REMOVED_HTML = "HTML removed from the published page (it stays visible in the public repository source):";
+export const REMOVED_HTML = "HTML removed from the published page:";
 
 /** Marks an element removed by elementHook: like Sätteri, its separating newlines are kept. */
 const DROPPED = "\u0003";

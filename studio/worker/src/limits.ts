@@ -46,7 +46,7 @@ export class RateLimiter {
 
 /** Which bucket a request falls in, if any. */
 export function bucketFor(method: string, path: string): Bucket | null {
-  if (method === "POST" && (/^\/api\/documents\/[^/]+\/publish(\/prepare)?$/.test(path) || /^\/api\/publish\/[^/]+\/(blobs|commit)$/.test(path))) return "publish";
+  if (method === "POST" && (/^\/api\/documents\/[^/]+\/publish$/.test(path) || path === "/api/rebuild")) return "publish";
   if ((method === "POST" && path === "/api/media") || (method === "PUT" && /^\/api\/media\/[^/]+\/files\/[^/]+$/.test(path))) return "upload";
   return null;
 }

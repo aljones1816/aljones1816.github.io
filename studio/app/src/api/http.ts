@@ -24,7 +24,7 @@ import {
   type DocSummary,
   type MediaItem,
   type MediaMeta,
-  type PublishProgress,
+  type Rebuild,
   type UploadProgress,
   type ListQuery,
   type PublishPlan,
@@ -196,14 +196,16 @@ export class HttpApi implements StudioClient {
     return this.request("POST", `/api/documents/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revisionId)}/restore`, { baseVersion, saveId: randomId("restore_"), clientId: this.clientId });
   }
 
-  async deleteDocument(id: string, version: number): Promise<void> {
+  async deleteDocument(id: string, version: number): Promise<{ rebuild: Rebuild | null }> {
+    let rebuild: Rebuild | null = null;
     try {
-      await this.request("DELETE", `/api/documents/${encodeURIComponent(id)}?version=${version}`);
+      rebuild = (await this.request<{ rebuild: Rebuild | null }>("DELETE", `/api/documents/${encodeURIComponent(id)}?version=${version}`)).rebuild ?? null;
     } catch (e) {
       // Already gone (a retry whose first answer was lost, or another tab): that is what was asked.
       if (!(e instanceof NotFoundError)) throw e;
     }
     this.known.delete(id);
+    return { rebuild };
   }
 
   // ---------------- publishing (Phase C: recorded in D1; Phase E adds the GitHub commit) ----------------
@@ -214,7 +216,7 @@ export class HttpApi implements StudioClient {
     return publishPlan(doc, publishChecks(doc, all, this.resolvers()));
   }
 
-  async publish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
+  async publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
     onStep?.("validate");
     const version = this.planned.get(id);
     if (version === undefined) throw new SaveError("Review the changes before publishing.");
@@ -222,25 +224,25 @@ export class HttpApi implements StudioClient {
     if (doc.version !== version) throw new SaveError("The document changed after you reviewed it. Review it again; nothing was published.");
     if (publishChecks(doc, all, this.resolvers()).some((c) => c.level === "error")) throw new SaveError("Publishing is blocked by validation errors.");
     onStep?.("render");
-    const r = await this.pipeline(doc, "publish", version, onStep);
+    const r = await this.record(doc, "publish", version, onStep);
     this.planned.delete(id);
     return r;
   }
 
-  async unpublish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
+  async unpublish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
     onStep?.("validate");
     const doc = await this.getDocument(id);
     if (doc.publishedSource === null) throw new SaveError("This document is not published.");
-    return this.pipeline(doc, "unpublish", doc.version, onStep);
+    return this.record(doc, "unpublish", doc.version, onStep);
   }
 
   /**
-   * prepare → blobs (batches) → commit, against the Worker (src/publish.ts). The publish id is kept
-   * in sessionStorage per document, kind and version: "Try again" after a lost answer reuses it, and
-   * the Worker answers a repeated id with the existing job (or the commit it already made), so a
-   * retry can never publish twice.
+   * One request to the Worker (src/publish.ts): it records the change and starts the site rebuild.
+   * The publish id is kept in sessionStorage per document, kind and version: "Try again" after a lost
+   * answer reuses it, and the Worker answers a repeated id with the existing record, so a retry can
+   * never record twice.
    */
-  private async pipeline(doc: StudioDocument, kind: "publish" | "unpublish", version: number, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult> {
+  private async record(doc: StudioDocument, kind: "publish" | "unpublish", version: number, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
     const key = `survey-studio:publish:${doc.id}:${kind}:${version}`;
     let publishId = this.storage?.getItem(key) ?? null;
     if (!publishId) {
@@ -248,62 +250,34 @@ export class HttpApi implements StudioClient {
       try {
         this.storage?.setItem(key, publishId);
       } catch {
-        /* storage unavailable: a retry makes a new job, still guarded by the version check */
+        /* storage unavailable: a retry makes a new record request, still guarded by the version check */
       }
     }
-    const docPath = `/api/documents/${encodeURIComponent(doc.id)}`;
-    let job: PublishJob;
+    onStep?.("record");
+    let r: PublishRecord;
     try {
-      job = await this.request<PublishJob>("POST", `${docPath}/publish/prepare`, { publishId, baseVersion: version, kind });
+      r = await this.request<PublishRecord>("POST", `/api/documents/${encodeURIComponent(doc.id)}/publish`, { publishId, baseVersion: version, kind, clientId: this.clientId });
     } catch (e) {
-      if (e instanceof SaveError && e.code === "publishing_not_configured" && kind === "publish") return this.recordOnly(doc, version, onStep);
-      throw this.publishError(e);
+      throw this.publishError(e, kind);
     }
-    const pj = `/api/publish/${encodeURIComponent(publishId)}`;
-    try {
-      if (job.status !== "recorded" && job.blobs.total > 0) {
-        const total = job.blobs.total;
-        onStep?.("upload", { done: total - job.blobs.remaining, total });
-        while (job.blobs.remaining > 0) {
-          const before = job.blobs.remaining;
-          job = await this.request<PublishJob>("POST", `${pj}/blobs`, undefined, { timeoutMs: 60_000 });
-          onStep?.("upload", { done: total - job.blobs.remaining, total });
-          if (job.blobs.remaining >= before) throw new SaveError("Uploading images to GitHub made no progress. Nothing was published.");
-        }
-      }
-      onStep?.("commit");
-      if (job.status !== "recorded") job = await this.request<PublishJob>("POST", `${pj}/commit`, undefined, { timeoutMs: 60_000 });
-    } catch (e) {
-      throw this.publishError(e);
-    }
-    onStep?.("deploy");
     try {
       this.storage?.removeItem(key);
     } catch {
       /* ignore */
     }
-    const url = job.url ?? publicUrl(doc);
-    return { url, commit: (job.commit ?? "").slice(0, 7), commitUrl: job.commitUrl, publishedAt: job.publishedAt ?? new Date().toISOString(), publishId, status: job.status === "recorded" ? (job.docStatus ?? undefined) : undefined };
-  }
-
-  /** Local development without a GitHub token: Phase C's record-only publish (no commit). */
-  private async recordOnly(doc: StudioDocument, version: number, onStep?: (s: PublishStep) => void): Promise<PublishResult> {
-    onStep?.("commit");
-    let r: { version: number; publishedAt: string; hash: string };
-    try {
-      r = await this.request("POST", `/api/documents/${encodeURIComponent(doc.id)}/publish`, { baseVersion: version, clientId: this.clientId });
-    } catch (e) {
-      if (e instanceof ConflictError) throw new SaveError("The document changed after you reviewed it. Nothing was published.");
-      throw e;
-    }
     onStep?.("deploy");
-    return { url: publicUrl(doc), commit: r.hash.slice(0, 7), commitUrl: null, publishedAt: r.publishedAt };
+    return { url: r.url ?? publicUrl(doc), publishedAt: r.publishedAt ?? new Date().toISOString(), publishId: r.publishId, status: r.docStatus ?? undefined, rebuild: r.rebuild ?? { started: false, error: null } };
   }
 
-  private publishError(e: unknown): Error {
-    if (e instanceof OfflineError) return new SaveError("The connection dropped while publishing, so the studio does not know whether GitHub got the commit. Try again: a retry finishes the same publish and never commits twice.");
-    if (e instanceof ConflictError) return new SaveError("The document changed after you reviewed it. Review it again; nothing was published.", 409);
+  private publishError(e: unknown, kind: "publish" | "unpublish"): Error {
+    const done = kind === "publish" ? "published" : "unpublished";
+    if (e instanceof OfflineError) return new SaveError(`The connection dropped, so the studio does not know whether it was ${done}. Try again: a retry finishes the same request and never records twice.`);
+    if (e instanceof ConflictError) return new SaveError(`The document changed after you reviewed it. Review it again; nothing was ${done}.`, 409);
     return e as Error;
+  }
+
+  async rebuildSite(): Promise<Rebuild> {
+    return this.request<Rebuild>("POST", "/api/rebuild");
   }
 
   async deployStatus(publishId: string): Promise<DeployStatus | null> {
@@ -376,17 +350,14 @@ export class HttpApi implements StudioClient {
   }
 }
 
-/** The Worker's publish job (src/publish.ts jobOut + result). */
-interface PublishJob {
+/** The Worker's answer to a publish or unpublish (src/publish.ts result). */
+interface PublishRecord {
   publishId: string;
-  status: "prepared" | "recorded" | "failed";
-  commit: string | null;
-  commitUrl: string | null;
-  error: string | null;
-  blobs: { total: number; remaining: number; remainingBytes: number };
+  status: "recorded";
   url?: string;
   publishedAt?: string | null;
   docStatus?: "draft" | "published" | "changed" | null;
+  rebuild?: Rebuild;
 }
 
 /** A media record as the shared resolvers see it: only uploaded derivatives. */

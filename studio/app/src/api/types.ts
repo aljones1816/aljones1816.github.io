@@ -120,26 +120,25 @@ export interface PublishPlan {
   url: string;
 }
 
-/** "upload" happens only when the document has images: their files go to GitHub before the commit. */
-export type PublishStep = "validate" | "render" | "upload" | "commit" | "deploy";
+/** validate and render run in the browser; record is the Worker's D1 transaction; deploy is the site rebuild. */
+export type PublishStep = "validate" | "render" | "record" | "deploy";
 
-export interface PublishProgress {
-  /** Image files sent to GitHub so far, of `total` (step "upload"). */
-  done: number;
-  total: number;
+/** Whether the public site's rebuild was started after a change to what is public. */
+export interface Rebuild {
+  started: boolean;
+  /** Why it was not: a message, or "not_configured" (local development, no GitHub token). */
+  error: string | null;
 }
 
 export interface PublishResult {
   url: string;
-  /** Short commit id. */
-  commit: string;
-  /** The commit on GitHub, when the backend made one. */
-  commitUrl?: string | null;
   publishedAt: string;
-  /** The server's publish job, for the rebuild status. */
+  /** The server's publish record, for the rebuild status. */
   publishId?: string;
-  /** Status of the document after publishing (changed: it was edited while publishing). */
+  /** Status of the document after publishing. */
   status?: DocStatus;
+  /** The rebuild that puts the change on the public site. */
+  rebuild: Rebuild;
 }
 
 /** The public site's rebuild for a publish commit (GitHub Actions), when it can be read. */
@@ -280,16 +279,19 @@ export interface StudioApi {
   getRevision(id: string, revisionId: string): Promise<Revision>;
   restoreRevision(id: string, revisionId: string, baseVersion: number): Promise<StudioDocument>;
   publishPlan(id: string): Promise<PublishPlan>;
-  publish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult>;
-  /** Remove the document from the public site (one commit deleting its file). The draft stays. */
-  unpublish(id: string, onStep?: (s: PublishStep, p?: PublishProgress) => void): Promise<PublishResult>;
+  /** Make the reviewed version public: recorded in the studio, then the site rebuilds. */
+  publish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult>;
+  /** Take the document off the public site (the site rebuilds without it). The draft stays. */
+  unpublish(id: string, onStep?: (s: PublishStep) => void): Promise<PublishResult>;
+  /** Start a site rebuild again (after one could not be started). */
+  rebuildSite(): Promise<Rebuild>;
   /**
-   * Delete a document and all its history, for good. Only for a document that is not on the public
-   * site (unpublish first). `version` is the version the author saw: if it was saved since, nothing
-   * is deleted (SaveError, code "changed"). Resolves if the document is gone, including when it
-   * already was.
+   * Delete a document and all its history, for good. `version` is the version the author saw: if it
+   * was saved since, nothing is deleted (SaveError, code "changed"). Resolves once the document is
+   * gone (also when it already was); for a document that was public, with the site rebuild that
+   * takes its page down.
    */
-  deleteDocument(id: string, version: number): Promise<void>;
+  deleteDocument(id: string, version: number): Promise<{ rebuild: Rebuild | null }>;
   /** Rebuild status of a publish, when the backend can read it; null otherwise. */
   deployStatus(publishId: string): Promise<DeployStatus | null>;
 

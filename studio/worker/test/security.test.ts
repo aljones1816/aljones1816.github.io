@@ -107,9 +107,8 @@ describe("CSRF", () => {
     ["PUT", "/api/documents/doc1/draft", { source: "x", baseVersion: 1 }],
     ["POST", "/api/documents/doc1/revisions/r/restore", { baseVersion: 1 }],
     ["POST", "/api/documents/doc1/publish", { baseVersion: 1 }],
-    ["POST", "/api/documents/doc1/publish/prepare", { publishId: "pub_x", baseVersion: 1 }],
-    ["POST", "/api/publish/pub_x/blobs", undefined],
-    ["POST", "/api/publish/pub_x/commit", undefined],
+    ["POST", "/api/rebuild", undefined],
+    ["DELETE", "/api/documents/doc1?version=1", undefined],
     ["POST", "/api/media", { id: "0123456789abcdef" }],
     ["PATCH", "/api/media/0123456789abcdef", { alt: "x" }],
     ["DELETE", "/api/media/0123456789abcdef", undefined],
@@ -197,10 +196,9 @@ describe("GitHub token", () => {
 
 describe("rate limits (per isolate)", () => {
   it("classifies publish and upload routes", () => {
-    expect(bucketFor("POST", "/api/documents/d/publish/prepare")).toBe("publish");
     expect(bucketFor("POST", "/api/documents/d/publish")).toBe("publish");
-    expect(bucketFor("POST", "/api/publish/p/commit")).toBe("publish");
-    expect(bucketFor("POST", "/api/publish/p/blobs")).toBe("publish");
+    expect(bucketFor("POST", "/api/rebuild")).toBe("publish");
+    expect(bucketFor("POST", "/api/documents/d/publish/prepare")).toBeNull(); // no such route
     expect(bucketFor("POST", "/api/media")).toBe("upload");
     expect(bucketFor("PUT", "/api/media/abc/files/orig")).toBe("upload");
     expect(bucketFor("PUT", "/api/documents/d/draft")).toBeNull();

@@ -50,10 +50,13 @@
   //   POLICY_AUD     <the Access application's AUD tag>     (dashboard variable)
   //   ALLOWED_EMAIL  wrangler secret put ALLOWED_EMAIL       (secret; never commit it)
   //   GITHUB_TOKEN   wrangler secret put GITHUB_TOKEN        (secret; studio/docs/PUBLISHING.md)
+  // Nightly backup into the private bucket (src/backup.ts): 07:17 UTC, the small hours in Maine.
+  "triggers": { "crons": ["17 7 * * *"] },
   "keep_vars": true,
   "vars": {
     "GITHUB_REPO": "aljones1816/aljones1816.github.io",
     "GITHUB_BRANCH": "master",
+    "GITHUB_WORKFLOW": "site-deploy.yml",
     "GITHUB_API_URL": "https://api.github.com",
     "PUBLIC_SITE_URL": "https://alanjones.dev"
   }

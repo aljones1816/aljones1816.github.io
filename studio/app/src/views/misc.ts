@@ -78,7 +78,7 @@ export function settingsView(_m: unknown, ctx: Ctx): View {
           "fieldset",
           { class: "set-group" },
           h("legend", { class: "field__label" }, "Backups"),
-          h("p", { class: "field__hint" }, "Download everything: every document's working draft and public copy. The JSON file can include the full revision history."),
+          h("p", { class: "field__hint" }, "The studio keeps a full backup every night for 30 days. Download one now: every document's working draft and public copy. The JSON file can include the full revision history."),
           h(
             "p",
             { class: "set-actions" },
@@ -87,6 +87,29 @@ export function settingsView(_m: unknown, ctx: Ctx): View {
             h("a", { class: "btn btn--sm", href: `${api.exportUrl?.("json") ?? "#"}&revisions=1`, download: "" }, "Everything, with history (.json)"),
           ),
         );
+  // The public site is built from what is published here; this starts that build by hand.
+  const rebuildMsg = h("p", { class: "field__hint", role: "status" });
+  const rebuildBtn = h("button", { class: "btn btn--sm", type: "button" }, "Rebuild the site") as HTMLButtonElement;
+  rebuildBtn.addEventListener("click", async () => {
+    rebuildBtn.disabled = true;
+    rebuildMsg.textContent = "Starting…";
+    try {
+      const r = await api.rebuildSite();
+      rebuildMsg.textContent = r.started ? "Rebuild started. The site updates in a few minutes; the repository's Actions tab on GitHub shows progress." : r.error === "not_configured" ? "Site rebuilds are not set up here (no GitHub token)." : `The rebuild did not start: ${r.error}`;
+    } catch (e) {
+      rebuildMsg.textContent = (e as Error).message;
+    } finally {
+      rebuildBtn.disabled = false;
+    }
+  });
+  const site = h(
+    "fieldset",
+    { class: "set-group" },
+    h("legend", { class: "field__label" }, "Public site"),
+    h("p", { class: "field__hint" }, "alanjones.dev is built from what is published here. Publishing rebuilds it; use this if a rebuild did not start."),
+    h("p", { class: "set-actions" }, rebuildBtn),
+    rebuildMsg,
+  );
   return {
     title: "Settings",
     el: page(
@@ -99,6 +122,7 @@ export function settingsView(_m: unknown, ctx: Ctx): View {
         group,
         size,
         h("fieldset", { class: "set-group" }, h("legend", { class: "field__label" }, "Focus and source"), toggle("focusDim", "Dim surrounding paragraphs in focus mode", "Only the paragraph you are writing stays at full strength."), toggle("lineNumbers", "Line numbers in source mode", "Shown in a quiet gutter.")),
+        site,
         data,
       ),
     ),
