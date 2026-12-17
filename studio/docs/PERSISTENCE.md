@@ -142,17 +142,17 @@ Never put the dev token on the phone, in a URL, or in a shared `.dev.vars`.
 
 ### Deleting a document
 
-The one exception to the rules above is deleting a whole document: Details → **Delete draft…** in
-the editor, after a confirmation. `DELETE /api/documents/:id?version=N` removes the document row
-and every revision of it in one transaction, for good (`store.deleteDocument`). Take an export
-first if you might want it back. It is refused, deleting nothing, when:
+The one exception to the rules above is deleting a whole document: Details → **Delete draft…**
+(**Delete…** for a published document) in the editor, after a confirmation.
+`DELETE /api/documents/:id?version=N` removes the document row, every revision of it and any
+redirects pointing at its page, in one transaction, for good (`store.deleteDocument`). Take an
+export first if you might want it back; the nightly backup in R2 also keeps it for 30 days
+(`BACKUP.md`). It is refused, deleting nothing, when `version` is not the current version
+(409 `changed`): text was saved since, in another tab or device.
 
-* the document is on the public site (409 `published`): unpublish it first, so a studio delete never
-  leaves a public page with no document behind it;
-* `version` is not the current version (409 `changed`): text was saved since, in another tab or device;
-* a publish of it was prepared in the last ten minutes (409 `publishing`): it may still be committing.
-  Older, abandoned publish jobs are marked `failed` by the delete, and the commit step refuses a
-  job whose document no longer exists.
+Deleting a published document also takes its page off alanjones.dev: the response carries the
+rebuild it started (`rebuild: {started, error}`), and the editor says so if the rebuild could not
+start (Settings → Rebuild the site retries).
 
 The editor stops autosaving first and waits for a save already on its way, so the version it sends
 is final; on success it also forgets the document's journal entries and cached copy on this device.

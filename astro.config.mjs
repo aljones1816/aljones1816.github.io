@@ -11,17 +11,18 @@ import cspCheck from "./src/integrations/csp-check.mjs";
 import terrainRender from "./src/integrations/terrain-render.mjs";
 
 // Project and article cards, terrain plates and responsive studio images resolve against the
-// repository's own content. The digest is part of the processor options, so a change to what the
+// content scripts/content.mjs wrote (from Survey Studio). The digest is part of the processor options, so a change to what the
 // lookups return also changes the Markdown configuration (and with it Astro's content cache).
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const { resolvers, data: resolverData } = buildResolvers(ROOT, SHOW_DRAFTS);
 const resolverDigest = createHash("sha256").update(JSON.stringify(resolverData)).digest("hex").slice(0, 16);
 
-// Old URLs of renamed notes and projects, maintained by Survey Studio's publish commits
-// (studio/docs/PUBLISHING.md): { "/notes/old-slug": "/notes/new-slug/" }. Astro writes a small
-// redirect page at each old address.
+// Old URLs of renamed notes and projects, recorded by Survey Studio when a renamed document is
+// published and written here by scripts/content.mjs (studio/docs/PUBLISHING.md):
+// { "/notes/old-slug": "/notes/new-slug/" }. Astro writes a small redirect page at each old address.
+const redirectsFile = new URL("./src/data/redirects.json", import.meta.url);
 /** @type {Record<string, string>} */
-const redirects = JSON.parse(fs.readFileSync(new URL("./src/data/redirects.json", import.meta.url), "utf8"));
+const redirects = fs.existsSync(redirectsFile) ? JSON.parse(fs.readFileSync(redirectsFile, "utf8")) : {};
 
 export default defineConfig({
   site: "https://alanjones.dev",

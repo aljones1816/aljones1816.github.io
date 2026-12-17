@@ -58,7 +58,7 @@ a 429 risk on the free plan for no protection gain.
 | `TEAM_DOMAIN` | Variable (text) | `https://<team>.cloudflareaccess.com`. Must be a `*.cloudflareaccess.com` origin or the Worker refuses everything. |
 | `POLICY_AUD` | Variable (text) | The AUD tag of the Access app whose token reaches the Worker. If both the Worker-level app and the hostname app exist, give both, comma-separated (at most 4). |
 | `ALLOWED_EMAIL` | **Secret** | Alan's sign-in email. Exactly one address. |
-| `GITHUB_TOKEN` | **Secret** | Fine-grained token, Contents read/write on this repository only (`PUBLISHING.md`). Alan adds it. |
+| `GITHUB_TOKEN` | **Secret** | Fine-grained token, **Actions: read and write** on this repository only; it starts the site rebuild after a publish and cannot change files (`PUBLISHING.md`). Alan adds it. |
 
 `wrangler.jsonc` sets `keep_vars: true` so dashboard variables survive `wrangler deploy`, and does
 not list these names (a placeholder there would overwrite the real value on every deploy).
@@ -98,9 +98,8 @@ npx wrangler d1 create alanjones-studio
 
 Put the printed `database_id` into `studio/worker/wrangler.jsonc` (replacing the zero
 placeholder). A D1 id is not a credential (it is useless without an API token for the account),
-but the repository is public and the house rule is no real ids in it: deploy from a working tree
-with the id filled in and leave that line uncommitted, unless Alan decides to commit it
-(`test/config.test.ts` accepts any UUID there).
+and it is committed: the site build (`scripts/content.mjs pull`) reads it from there
+(`test/config.test.ts` accepts any UUID).
 
 Apply the migrations (`0001_init.sql`, `0002_media_publish.sql`):
 
@@ -267,12 +266,13 @@ npx wrangler d1 execute alanjones-studio --remote --command="SELECT collection, 
 Expect 14 documents today (notes 5, pages 7, projects 1, workbench 1). Verified locally against a
 fresh migrated D1 (29 statements, "No migrations to apply" afterwards). If it fails half-way,
 restore with Time Travel (below) or drop and recreate the database and re-run steps 1 and 7.
-Images in the published content are already in the repository; there is no media to import.
+(Historical: since 17 Dec 2026 the studio is the only home of the content; the repository keeps a
+snapshot in `fixtures/content/` for checks.)
 
 ## 8. Backups
 
-`BACKUP.md`: nightly `wrangler d1 export alanjones-studio --remote` and R2 copy into a private
-repository, with tokens scoped to this database and bucket only.
+`BACKUP.md`: the Worker's cron trigger writes a full JSON export to R2 every night (30 days kept);
+D1 Time Travel covers the last 7 days.
 
 ## Rollback
 

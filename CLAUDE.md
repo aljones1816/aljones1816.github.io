@@ -21,6 +21,10 @@ changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data co
 ## Commands
 
 - `npm run dev` — dev server (http://localhost:4321); drafts visible and marked.
+- `npm run content:pull` — fetch the live published content from Survey Studio (needs
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`). `npm run content:fixtures` — reset to the
+  snapshot in `fixtures/content/`. `dev`, `build` and `check` copy the fixtures in first when
+  there is no content yet (`scripts/content.mjs ensure`).
 - `npm run build` — production build into `dist/`; drafts excluded.
 - `npm run check` — `astro check` type-checking. Run `check` and `build` after changes;
   both must pass with zero errors.
@@ -35,7 +39,7 @@ changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data co
 ```
 src/
   content.config.ts        collection schemas (notes, projects, workbench, pages)
-  content/
+  content/                 NOT IN GIT: written before each build by scripts/content.mjs
     notes/*.md             articles
     projects/*.md          projects
     workbench/*.md         experiments (an empty collection shows an empty state)
@@ -44,7 +48,7 @@ src/
   lib/content.ts           collection helpers, draft filtering, date formatting
   lib/drafts.mjs           SHOW_DRAFTS (the "[Draft…]" placeholders are handled by the renderer)
   lib/render-resolvers.mjs project/article/terrain/media lookups for the renderer
-  data/redirects.json      old URL → new URL (slug renames from the studio); read by astro.config
+  data/redirects.json      NOT IN GIT: old URL → new URL from the studio; read by astro.config
   styles/editorial.css     note/prose page styles shared with the studio preview
   styles/global.css        tokens, grid, shared type, prose
   layouts/                 BaseLayout (head/meta/header/footer), ProsePage
@@ -54,15 +58,24 @@ src/
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
 public/terrain/, src/data/terrain/, terrain/   terrain pipeline output (do not hand-edit)
-public/media/<id>/         image derivatives + media.json written by Survey Studio's publish commits
-                           (do not hand-edit; see studio/docs/PUBLISHING.md)
+public/media/<id>/         NOT IN GIT: image derivatives + media.json pulled from the studio's R2
+fixtures/content/          snapshot of the content (17 Dec 2026) for PR checks and offline work;
+                           test data, never deployed, not kept in sync with the live site
+scripts/content.mjs        pull | fixtures | ensure | verify (see studio/docs/PUBLISHING.md)
 api/, vercel.json          separate Vercel function from the old site (not part of the build)
 ```
 
 ## Adding content
 
+**Content lives in Survey Studio (`studio/`), not in this repository.** Writing, editing,
+publishing, renaming and deleting happen in the studio; publishing records the version in the
+studio's D1 database and starts `site-deploy.yml`, which pulls all published content
+(`scripts/content.mjs pull`) and deploys. Do not add content files to the repository: `src/content/`
+is gitignored, and the deploy refuses content that did not come from the studio. The formats below
+are what the studio's documents contain (paths are where the build writes them).
+
 ### A note
-Create `src/content/notes/<slug>.md` (the file name is the URL slug):
+In the studio's Notes collection (built to `src/content/notes/<slug>.md`; the slug is the URL):
 
 ```yaml
 ---
@@ -79,14 +92,14 @@ Markdown supports footnotes (`[^1]`), tables, code blocks, blockquotes (set as p
 and images.
 
 ### A project
-Create `src/content/projects/<slug>.md` with `title`, `description`, `category`, `status`
+Projects (built to `src/content/projects/<slug>.md`) have `title`, `description`, `category`, `status`
 (`active|paused|complete|archived`), `theme` (`ink|oxide|fog`), `artwork`
 (`rings|bench|grid`), optional `summary`, `links`, `order`, `published`, `needsContent`.
 To feature it on the homepage, add its id to `selectedWork.projects` in
 `src/content/pages/home.md`.
 
 ### A workbench entry
-Create `src/content/workbench/<slug>.md` with `title`, `description`, `date`, `status`
+Workbench entries (built to `src/content/workbench/<slug>.md`) have `title`, `description`, `date`, `status`
 (`idea|in progress|paused|abandoned|done`), optional `tags`, `links`, `draft`.
 
 ### Homepage copy

@@ -1,7 +1,7 @@
 import { splitFrontmatter } from "@survey-studio/render";
 import { longDocument, wordCount } from "./shared/longdoc.ts";
 
-const notes = import.meta.glob("../../../../src/content/notes/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const notes = import.meta.glob("../../../../fixtures/content/notes/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const corpus = import.meta.glob("../../../corpus/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const body = (s: string) => splitFrontmatter(s).body;
 

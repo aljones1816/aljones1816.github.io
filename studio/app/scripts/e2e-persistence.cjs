@@ -325,7 +325,7 @@ async function shot(page, name) {
       assert(after[0].kind === "restore" && /Restored from version 1/.test(after[0].note), "restore revision on top");
       for (const r of before) assert(after.some((x) => x.id === r.id), `revision ${r.id} still there`);
       const doc = await api("GET", `/api/documents/${id}`);
-      const original = fs.readFileSync(path.resolve(APP, "../../src/content/notes/make-retries-safe.md"), "utf8");
+      const original = fs.readFileSync(path.resolve(APP, "../../fixtures/content/notes/make-retries-safe.md"), "utf8");
       assert(doc.source === original, "content equals the imported file again, byte for byte");
       assert(doc.status === "published", "restored to the published text → status published");
       assert(!(await bodyText(page)).includes("Persistence check one."), "editor shows the restored text");

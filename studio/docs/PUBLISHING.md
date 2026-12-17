@@ -1,65 +1,63 @@
 # Publishing and media
 
-How Survey Studio puts a document on alanjones.dev: the shared renderer on the public site
-(Phase D), the media pipeline, and the GitHub publish commit (Phase E). For the formats see
-`FORMAT.md`; for drafts and revisions see `PERSISTENCE.md`.
+How Survey Studio puts a document on alanjones.dev. **The studio is the only home of the site's
+content**: its D1 database holds every document and revision, its private R2 bucket holds the
+images, and the repository holds only code. Publishing records a version as published in D1 and
+asks GitHub Actions to rebuild the site; the build pulls the published content from D1 and R2.
+For the formats see `FORMAT.md`; for drafts and revisions see `PERSISTENCE.md`.
 
 ```
-browser                         Worker (studio/worker)                 GitHub
-───────                         ──────────────────────                 ──────
+browser                         Worker (studio/worker)                 GitHub Actions / Cloudflare
+───────                         ──────────────────────                 ───────────────────────────
 image ─► pipeline.ts            POST /api/media, PUT …/files/:name ─►  R2 (private)
          orientation, 640–2400  checks type/size/pixels/metadata
          re-encode, no EXIF
-checks + diff (plan.ts)  ─────► POST …/publish/prepare   freeze plan
-                                POST /api/publish/:id/blobs  ────────►  git blobs (images)
-                                POST /api/publish/:id/commit ────────►  tree → commit → ref (ff only)
-                                record in D1 (revision, sha, hash)
-                                GET  /api/publish/:id/deploy ────────►  Actions run (optional)
-                                                                        └► Pages build → alanjones.dev
+checks + diff (plan.ts)  ─────► POST /api/documents/:id/publish
+                                checks again, then one D1 batch:
+                                revision, published_*, redirects, job
+                                start the rebuild  ──────────────────►  site-deploy.yml (dispatch)
+                                GET /api/publish/:id/deploy ◄────────    content.mjs pull (D1 + R2)
+                                                                          check → build → deploy
+                                                                          └► alanjones.dev
 ```
 
 ## 1. Setup (Alan)
 
-Publishing needs one secret: a GitHub token that can write this one repository. Nothing else.
+Publishing needs one secret: a GitHub token that can start the site's deploy workflow. It cannot
+change any file in the repository.
 
 1. **Create a fine-grained personal access token.** GitHub → Settings → Developer settings →
    Personal access tokens → Fine-grained tokens → Generate new token.
    - Resource owner: `aljones1816`. Repository access: **Only select repositories** →
      `aljones1816/aljones1816.github.io`.
-   - Repository permissions: **Contents: Read and write**. (Metadata: Read is added automatically.)
-   - Optional: **Actions: Read**, so the publish dialog can show the rebuild status. Without it the
-     dialog shows the commit link only.
-   - Nothing else: no Workflows, no Administration, no Pull requests, no account permissions.
-   - Expiry: up to a year. Put a reminder in the calendar; an expired token fails cleanly ("GitHub
-     refused the studio's token… Nothing was published").
+   - Repository permissions: **Actions: Read and write** (starts the rebuild and shows its status).
+     Metadata: Read is added automatically.
+   - Nothing else: no Contents, no Workflows, no Administration, no account permissions.
+   - Expiry: up to a year. Put a reminder in the calendar. An expired token does not lose anything:
+     the publish is recorded and the dialog says the rebuild could not start.
 2. **Store it as a Worker secret** (never in `wrangler.jsonc`, never in a `vars` entry, never in
-   the repository):
+   the repository): Cloudflare dashboard → Workers & Pages → `alanjones-studio` → Settings →
+   Variables and Secrets → Add → type **Secret**, name `GITHUB_TOKEN`; or
    ```sh
    cd studio/worker
    npx wrangler secret put GITHUB_TOKEN     # paste the token at the prompt
    ```
 3. **Check the vars** in `studio/worker/wrangler.jsonc`: `GITHUB_REPO`
-   (`aljones1816/aljones1816.github.io`), `GITHUB_BRANCH` (`master`), `GITHUB_API_URL`
-   (`https://api.github.com`), `PUBLIC_SITE_URL` (`https://alanjones.dev`).
-4. **Create the private R2 bucket** (with the D1 database; `docs/DEPLOY.md` step 1):
-   `npx wrangler r2 bucket create alanjones-studio-media`. Do not enable public access or an r2.dev
-   URL on it.
-5. **Apply the migrations**: `npx wrangler d1 migrations apply alanjones-studio --remote` (adds
-   `0002_media_publish.sql`: media, publish jobs, published files).
-6. **Branch protection** (recommended): if `master` is protected, allow the token's owner to push,
-   or publishing fails with a 422/403 from GitHub and nothing changes. Do not allow force pushes;
-   the studio never needs them.
+   (`aljones1816/aljones1816.github.io`), `GITHUB_BRANCH` (`master`), `GITHUB_WORKFLOW`
+   (`site-deploy.yml`), `GITHUB_API_URL` (`https://api.github.com`), `PUBLIC_SITE_URL`
+   (`https://alanjones.dev`).
+4. **The build's Cloudflare token** (`CLOUDFLARE_API_TOKEN` in the `studio` GitHub environment)
+   must be able to read D1 (it already applies the studio's migrations) and, once the site has
+   images, read R2 (Workers R2 Storage: Read).
 
-**Local development.** Without `GITHUB_TOKEN`, publishing falls back to Phase C's record-only
-publish (marks the document published in local D1, no commit), so the UI can be exercised. To
-try the real pipeline locally without touching GitHub, point `GITHUB_API_URL` at a loopback fake
-(`http://127.0.0.1:<port>`; any other host than `https://api.github.com` or loopback leaves
-publishing unconfigured, so the token can never be sent elsewhere; the test suite's
-`worker/test/fake-github.ts` runs over a real local git repository) and put a dummy token
-in `studio/worker/.dev.vars` (gitignored). Never put a real token in `.dev.vars` on a shared machine.
+**Local development.** Without `GITHUB_TOKEN` publishing still records in local D1; the dialog says
+the rebuild is not configured. `GITHUB_API_URL` may only be `https://api.github.com` or a loopback
+address (tests use a stub), so the token can never be sent elsewhere. The site itself builds from
+`fixtures/content/` (`npm run dev` copies them in when there is no content), or from the live
+studio with `npm run content:pull` (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`).
 
-**Revoking.** Delete the token on GitHub; publishing stops at once. Rotate by creating a new token
-and running `wrangler secret put GITHUB_TOKEN` again.
+**Revoking.** Delete the token on GitHub; publishing keeps recording but stops rebuilding the
+site. Rotate by creating a new token and setting the secret again.
 
 The token never reaches the browser: it is read only in `worker/src/github.ts`, sent only to
 `GITHUB_API_URL` with `redirect: "error"`, and never included in a response, error message or log.
@@ -86,8 +84,8 @@ default Sätteri processor:
   (`hasMath`, set by the processor). The note/prose/page-header styles moved from three `.astro`
   files into `src/styles/editorial.css`, which the studio preview now imports directly instead of
   extracting them from the `.astro` sources.
-- `src/data/redirects.json` (empty until a slug is renamed) feeds Astro's `redirects`; redirect
-  sources are excluded from the sitemap.
+- `src/data/redirects.json` (written by `scripts/content.mjs` from the studio's `redirects`
+  table; missing means none) feeds Astro's `redirects`; redirect sources are excluded from the sitemap.
 
 **Parity evidence.** Built before and after, in production and `SHOW_DRAFTS` modes, and compared
 file by file (`dist/`, 79 files before):
@@ -132,7 +130,7 @@ takes far more than the Worker's 10 ms CPU, so it happens on the device:
 **Format: WebP, one format per image.** WebP where the browser's canvas can encode it (checked by
 encoding a probe and sniffing the result, not by user agent): every browser the site supports
 decodes WebP (Safari since 14), and it is roughly a quarter to a third smaller than JPEG at equal
-quality, so a JPEG fallback would only add bytes to the repository. Safari cannot encode WebP from
+quality, so a JPEG fallback would only add bytes. Safari cannot encode WebP from
 a canvas, so on an iPhone or iPad the derivatives are JPEG (PNG when the image has transparency;
 JPEG with transparency is flattened onto the site's paper colour). AVIF is not used: no browser
 encodes it reliably from a canvas.
@@ -144,8 +142,7 @@ a download).
 **Worker checks (`worker/src/media.ts`).** Declared type and size must match the request; the
 body is read with a running byte limit (30 MB originals, 8 MB derivatives); magic-byte sniff must
 match the declared type; markup is refused; derivatives must have the registered pixel size and
-**no metadata** (422 `metadata_present` otherwise) — the browser strips, the server verifies. The
-git blob id of each derivative is computed at upload so publishing can skip blobs GitHub has.
+**no metadata** (422 `metadata_present` otherwise) — the browser strips, the server verifies.
 
 **Serving.** `GET /api/media/:id/files/:name`, behind the same Access authentication as drafts:
 `Cache-Control: private, max-age=86400`, `ETag`/304, `X-Content-Type-Options: nosniff`,
@@ -175,119 +172,87 @@ both byte orders, `ns.adobe.com`, `xmpmeta`, `GPS`, the camera make, the comment
 latitude/longitude rational bytes): none survive. Orientation is applied (dimensions swapped, the
 green corner marker moved from top-left to top-right). SVG and non-images are refused.
 
-## 4. The publish commit
+## 4. Publishing
 
-**One atomic commit.** Publishing a document writes, in a single commit on `master`:
+**One request.** `POST /api/documents/:id/publish {publishId, baseVersion, kind, clientId}`
+(`kind` is `publish` or `unpublish`). The Worker:
 
-- `src/content/<collection>/<slug>.md` — the exact working copy that was reviewed;
-- `public/media/<id>/<width>.<ext>` and `public/media/<id>/media.json` for each library image the
-  document uses (never the original, never alt text — that lives in the Markdown);
-- on a slug rename: deletion of the old file and an entry in `src/data/redirects.json`;
-- deletion of media files that this document published before and no other published document
-  uses any more.
+1. returns the stored result if this `publishId` was already recorded (the browser makes the id
+   once per document and version and keeps it in `sessionStorage`, so "Try again" after a lost
+   answer never records twice);
+2. refuses with 409 if the document changed after the review (`baseVersion`);
+3. for a publish, checks again on the server: the frontmatter parses and passes the collection's
+   checks, it is not `draft: true` / `published: false`, library images have alt text, exist, are
+   fully uploaded, and number at most 60;
+4. records everything in **one D1 batch**: a `publish` revision with the exact source (the
+   document's new head), the document's `published_revision_id`, `published_path`,
+   `published_hash` and `published_media`, the redirect changes, and a `publish_jobs` row;
+5. asks GitHub to run `site-deploy.yml` (`workflow_dispatch` on `master`).
 
-It is built with the Git Data API: image blobs first (`POST /git/blobs`), then one tree on top of
-the current head's tree (`POST /git/trees` with `base_tree`; text files inline), one commit with
-the head as its only parent, and a fast-forward-only ref update (`PATCH /git/refs/heads/master`,
-`force: false`). Until that last call the branch is untouched: blobs and trees that no ref points
-at are invisible and garbage-collected by GitHub. A failure at any step leaves the repository as
-it was (tested at blobs, trees and commits).
+If step 5 fails (no token, expired token, GitHub down), the publish **stays recorded**: the dialog
+says so and offers "Rebuild the site", which is also in Settings (`POST /api/rebuild`). Any later
+rebuild picks it up too, because the build always pulls everything that is published.
 
-**Three requests from the browser** (each under the Workers Free limits of 10 ms CPU and 50
-subrequests):
+**The build** (`.github/workflows/site-deploy.yml`) runs `node scripts/content.mjs pull`: one D1
+query for the published revision of every published document, one for redirects, one for the
+media rows, then each image derivative from R2. It writes `src/content/`, `public/media/` and
+`src/data/redirects.json` (none of them in git), checks every path, slug, media id and file name,
+and requires `pages/home` and `pages/now`. Then type-check, build, secret scan, and
+`content.mjs verify`, which refuses to deploy anything but content pulled from the studio.
+Concurrent rebuilds cancel the older run, so the newest content wins. A failed build leaves the
+previous version of the site up.
 
-1. `POST /api/documents/:id/publish/prepare {publishId, baseVersion, kind}` — re-checks the
-   document on the server (frontmatter parses, not `draft: true` / `published: false`, library
-   images have alt text and are fully uploaded, at most 60 images), then freezes the plan (paths,
-   git blob ids, expected current file ids) in `publish_jobs`. Refused with 409 if the document
-   changed after the review.
-2. `POST /api/publish/:id/blobs`, repeated — uploads up to 30 image files / 4 MB per call from R2 to
-   GitHub, skipping blobs already published. Progress is stored, so the browser can resume.
-3. `POST /api/publish/:id/commit` — at most ~8 GitHub calls per attempt, up to 3 attempts.
+**Rebuild status.** The dialog polls `GET /api/publish/:id/deploy`, which finds the workflow run
+started after the publish, until it succeeds or fails.
 
-**Concurrency: expected parent, fast-forward only, never force.** Each attempt reads the head,
-then checks that every file this commit overwrites or deletes still holds what the studio last
-wrote there (the `published_files` table; for imported files, the git id of the published
-revision) and that new paths do not exist. If someone pushed an unrelated change meanwhile, the
-commit is simply rebuilt on the new head (the tree is applied on top of the new head's tree, so
-their change is kept). If the ref update loses a race (422 not fast-forward), it retries on the
-new head, up to 3 times, then fails with "the branch kept changing… Nothing was published". If a
-file the studio owns was changed in git, it fails with 409 `repo_conflict` naming the file —
-it never overwrites someone else's edit, and it never force-pushes.
+**Unpublish** clears the published columns; the next build leaves the page out. The draft and its
+history stay. No redirect is added: the page is gone on purpose.
 
-**Idempotency: a retry never double-commits.** The browser makes the publish id once per document
-and version and keeps it in `sessionStorage`, so "Try again" after a lost answer sends the same id.
-`prepare` with a known id returns the existing job; `commit` on a recorded job returns the stored
-result. Every commit message ends with a trailer `Studio-Publish: <publishId>`. Before committing,
-the Worker checks whether the head (or, if an earlier attempt may have landed, one of the last 10
-commits touching the file) already carries that trailer; if so it records that commit instead of
-making another. Tested by dropping GitHub's answer after the ref moved, including with an
-unrelated push on top before the retry.
+**Rename** (change the slug, then publish the update): the redirect `"/notes/old": "/notes/new/"`
+is stored in the `redirects` table (keys without the trailing slash, as Astro's `redirects`
+config expects). Renaming again rewrites earlier entries to the final address, so there are no
+chains; publishing again at an old URL removes that redirect. Workbench entries are anchors on
+`/workbench/`, so they get no redirect.
 
-**Recorded in D1 in one batch:** a `published` revision with the exact source, the published hash,
-commit sha and path on the document, its published media, the files written (`published_files`)
-and the job's status. The document's status becomes `published`; if Alan kept typing while it was
-publishing, the publish revision is recorded beside the newer head and the status is
-`published, with unpublished changes`.
+**Delete.** A published document can be deleted from the inspector; it asks first, deletes the
+document, its revisions and redirects pointing at it, and starts a rebuild.
 
-**Unpublish** is the same pipeline with one commit that deletes the Markdown file (and media no
-other published document uses). The draft and its history stay. No redirect is added: the page is
-gone on purpose.
+**What can never reach the site:** a draft (the build reads only published revisions, never a
+head), a version that changed after the review, an image no published document uses, an original
+(only derivatives are pulled), `draft: true` / `published: false` documents.
 
-**Rename** (change the slug, then publish the update): one commit that writes the new file,
-deletes the old one, and adds `"/notes/old": "/notes/new/"` to `src/data/redirects.json` (Astro
-emits a redirect page at the old URL; keys are written without the trailing slash, as Astro's
-`redirects` config expects). Renaming again rewrites earlier entries to the final address, so there
-are no chains. If a document is later published again at an old URL, that
-redirect is removed. Workbench entries are anchors on `/workbench/`, so they get no redirect.
-
-**Rebuild status.** The Pages workflow (`.github/workflows/deploy.yml`) runs on every push to
-`master`. After the commit, the dialog shows the commit link at once and, if the token has Actions:
-read, polls `GET /api/publish/:id/deploy` (the newest workflow run for the commit) until it
-succeeds or fails. A failed build leaves the previous version of the site up.
-
-**What can never reach the repository:** another document's draft (the plan contains only this
-document's file), a draft's media (only images this document references, and only derivatives),
-originals, alt-text-less library images, `draft: true` / `published: false` files, and anything
-when the version changed after review. The tests scan every commit's added bytes for draft
-markers.
+**Backups.** A cron trigger (`17 7 * * *`) writes a full export (documents, revisions, media rows,
+redirects) to `backups/survey-studio-YYYY-MM-DD.json` in R2 and keeps 30 days (`BACKUP.md`).
 
 ## 5. Tests
 
-- `worker/test/publish.test.ts` (21) runs the Worker against `worker/test/fake-github.ts`, a fake
-  GitHub API over a **real local git repository** (blobs, trees, commits and refs are real git
-  objects; the ref update is a compare-and-swap with `git update-ref`). Covers: first publish,
-  update with blob reuse, refusals, stale review, draft-safety scan of the commit, rebase over an
-  unrelated push, git-side conflict, unowned existing file, branch kept moving, two lost-answer
-  retries (no double commit), prepare idempotency, failure midway at trees/commits/blobs (repo
-  unchanged, retry succeeds), bad and missing token, a 64-image publish within the subrequest
-  budget, rename with redirects, unpublish with media cleanup, update of an imported file.
-- `worker/test/media.test.ts` (9): idempotent registration, SVG refusal (also disguised as PNG),
+- `worker/test/publish.test.ts` stubs GitHub's API: publish, retry with the same id, refusals,
+  stale review, renames and redirect chains, unpublish, rebuild refused (and `/api/rebuild`),
+  local development without a token, images, deploy status, deleting a published document, and
+  the nightly backup.
+- `worker/test/media.test.ts`: idempotent registration, SVG refusal (also disguised as PNG),
   magic bytes / declared size / content type / pixel size, metadata refusal, field validation,
-  authenticated private serving headers, usage and safe delete (draft warning, published refusal),
-  alt/caption/credit edits.
-- `app/test/browser/exif.browser.ts` (5): the EXIF proof above.
-- `packages/render/test/published.test.ts` (7): the published-blocks fixture (figure, pull quote,
+  authenticated private serving headers, usage and safe delete, alt/caption/credit edits.
+- `app/test/browser/exif.browser.ts`: the EXIF proof above.
+- `packages/render/test/published.test.ts`: the published-blocks fixture (figure, pull quote,
   gallery with srcset/sizes), resolver parity between studio and site.
+
+**Parity of the move.** When content moved out of the repository (17 Dec 2026) the live D1 was
+compared byte for byte with the repository's `src/content/` (one page, the colophon, was synced
+into the studio first), and the site built from `content.mjs pull` was byte-identical to the site
+built from the repository.
 
 ## 6. Limits and risks
 
-- **Workers Free:** a blob call is capped at 30 files / 4 MB (base64 of 4 MB is native and fast;
-  `Uint8Array.prototype.toBase64` is available in workerd), a commit at ~8 subrequests per attempt.
-  A document can publish at most 60 images at once.
-- **Repository growth:** every published image adds up to four WebP files (typically 30–400 KB
-  each). Deleting media in the studio removes it from `master` but not from git history.
-- **`draft: true` is not publishable.** The repository is public, so a "hidden" file would still be
-  readable on GitHub. Two existing repository files are marked `draft: true`
-  (`notes/typography-specimen.md`, `pages/now.md`); they can be edited in the studio but not
-  published from it until the flag is turned off. Use Unpublish to take a page down.
-- **Out-of-band edits:** if a published file is edited in git, the next studio publish of that
-  document refuses (409 `repo_conflict`) until the studio copy is brought in line. This is
-  deliberate: no silent overwrites.
-- **Astro internals:** the adapter uses `@astrojs/internal-helpers/shiki`; a breaking change in a
-  future Astro would show up in the parity build. The fallback is `shiki` directly.
+- **The build depends on the studio.** If D1 or R2 cannot be read, the deploy fails and the
+  previous site stays up. Pull-request checks build from `fixtures/content/` and never touch
+  production data.
+- **`draft: true` is not publishable**: the site would hide it anyway. Use Unpublish to take a page
+  down.
+- **A document can publish at most 60 images at once.**
+- **Astro internals:** the renderer adapter uses `@astrojs/internal-helpers/shiki`; a breaking
+  change in a future Astro would show up in the parity build. The fallback is `shiki` directly.
 - **Content cache:** Astro caches rendered Markdown; the processor's cache key includes
   `resolverDigest`, so changes to titles, terrain data or media manifests invalidate it.
-- **Token scope:** a fine-grained token with Contents write can change any file in the repository
-  (including workflows only if Workflows permission is granted — do not grant it). Keep it to the
-  one repository, and rotate it yearly.
+- **Token scope:** Actions read/write can start and cancel workflow runs on this repository; it
+  cannot change files. Keep it to the one repository, and rotate it yearly.

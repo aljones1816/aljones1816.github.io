@@ -5,12 +5,17 @@
   "type": "module",
   "homepage": "https://alanjones.dev",
   "scripts": {
+    "predev": "node scripts/content.mjs ensure",
     "dev": "astro dev",
+    "prebuild": "node scripts/content.mjs ensure",
     "build": "astro build",
     "preview": "astro preview",
+    "precheck": "node scripts/content.mjs ensure",
     "check": "astro check",
     "astro": "astro",
-    "test": "node --test \"src/components/terrain/render/*.test.ts\""
+    "test": "node --test \"src/components/terrain/render/*.test.ts\"",
+    "content:pull": "node scripts/content.mjs pull",
+    "content:fixtures": "node scripts/content.mjs fixtures"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",

@@ -1,13 +1,13 @@
 /**
- * Seed library for the fake API: Alan's real content from src/content/, as it is in the
- * repository. Nothing here is invented writing.
+ * Seed library for the fake API: Alan's real content from fixtures/content/ (a snapshot from when
+ * the content moved into the studio). Nothing here is invented writing.
  *
  * - Every repository file is a published document whose working copy equals the public copy,
  *   except where noted below.
  * - "Living Terrain" (workbench) carries unpublished changes so the "published, with changes"
  *   state, the figure and pull quote node views, the diff summary and revision history have
  *   something real to show. The added passages are sentences from the site's own colophon
- *   (src/content/pages/colophon.md), and the figure is the Mount Desert Island plate with the
+ *   (fixtures/content/pages/colophon.md), and the figure is the Mount Desert Island plate with the
  *   caption and description from src/data/terrain/mount-desert-island-01.json.
  * - "Untitled draft" is a clearly generic placeholder used to show validation errors.
  */
@@ -15,7 +15,7 @@ import { parseFrontmatter, splitFrontmatter } from "@survey-studio/render";
 import type { Collection, Revision, StudioDocument } from "./types.ts";
 import { wordCount } from "../lib/text.ts";
 
-const files = import.meta.glob("@site/src/content/*/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const files = import.meta.glob("@site/fixtures/content/*/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const terrainFiles = import.meta.glob("@site/src/data/terrain/*-0[0-9].json", { import: "default", eager: true }) as Record<string, TerrainManifest>;
 
 interface TerrainManifest {

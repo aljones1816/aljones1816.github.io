@@ -31,3 +31,9 @@ studio/prototypes/editors/test/results/*.png
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+
+# Site content: written before each build by scripts/content.mjs (from Survey Studio, or from
+# fixtures/content for checks and offline work). The studio is the only source; never commit these.
+src/content/
+public/media/
+src/data/redirects.json
