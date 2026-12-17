@@ -15,7 +15,7 @@
  * layer a few degrees); titles and text stay put.
  */
 interface Props {
-  variant: "rings" | "bench" | "grid";
+  variant: "rings" | "bench" | "map" | "grid";
   theme: "ink" | "oxide" | "fog";
   class?: string;
 }
@@ -111,6 +111,47 @@ const spin = (a: number, d: number, delay: number, origin: string) =>
       </g>
       <circle class="artwork__line" cx="480" cy="88" r="28" />
       <circle class="artwork__line" cx="508" cy="88" r="28" />
+    </g>
+  )}
+
+  {variant === "map" && (
+    <g>
+      <!-- A locator: home on the grid, a stepped coast, the walkable rings around it and the
+           places close by. On hover a ping leaves home; each place inside the outer ring lights
+           (fills and turns to a pin's diamond) as the ping reaches it, while the rings turn in
+           alternate directions. The two places beyond the outer ring stay dark. -->
+      <path class="artwork__heavy" d="M0 80H80V160H120V240H80V320H160V400" />
+      <g class="artwork__line">
+        <line x1="120" y1="200" x2="600" y2="200" />
+        <line x1="360" y1="0" x2="360" y2="400" />
+        <line x1="160" y1="360" x2="560" y2="40" />
+      </g>
+      {[
+        { r: 80, d: 40, delay: 0, cls: "artwork__line artwork__gapped" },
+        { r: 140, d: -30, delay: 80, cls: "artwork__dash" },
+        { r: 200, d: 20, delay: 160, cls: "artwork__line artwork__gapped" },
+      ].map(({ r, d, delay, cls }, i) => (
+        <g class="artwork__spin" style={spin(i * 70 - 40, d, delay, "360px 200px")}>
+          <circle class={cls} cx="360" cy="200" r={r} pathLength="360" />
+        </g>
+      ))}
+      <circle class="artwork__ping" cx="360" cy="200" r="200" />
+      {[
+        [320, 160], [440, 160], [400, 280], [280, 240], [480, 240],
+        [320, 80], [240, 120], [520, 120], [200, 280], [560, 320], [160, 80],
+      ].map(([x, y]) => {
+        const dist = Math.hypot(x - 360, y - 200);
+        const near = dist <= 200;
+        return (
+          <rect
+            class:list={["artwork__place", near && "artwork__place--near"]}
+            x={x - 6} y={y - 6} width="12" height="12"
+            style={near ? `--lit-delay: ${Math.round(120 + (dist / 200) * 760)}ms` : undefined}
+          />
+        );
+      })}
+      <circle class="artwork__line" cx="360" cy="200" r="20" />
+      <circle class="artwork__accent" cx="360" cy="200" r="9" />
     </g>
   )}
 
@@ -227,6 +268,61 @@ const spin = (a: number, d: number, delay: number, origin: string) =>
     :global(.artwork-host:hover) .artwork__spin,
     :global(.artwork-host:focus-visible) .artwork__spin {
       transform: rotate(var(--spin-rest));
+    }
+  }
+
+  /* map: the ping leaves home and fades as it reaches the outer ring (880ms in all); the
+     places' --lit-delay is timed to when it passes them. */
+  .artwork__ping {
+    fill: none;
+    stroke: var(--art-accent);
+    stroke-width: 2px;
+    opacity: 0;
+    transform-box: view-box;
+    transform-origin: 360px 200px;
+    transform: scale(0.1);
+  }
+
+  :global(.artwork-host:hover) .artwork__ping,
+  :global(.artwork-host:focus-visible) .artwork__ping {
+    animation: artwork-ping 880ms linear 120ms both;
+  }
+
+  @keyframes artwork-ping {
+    0% { transform: scale(0.1); opacity: 0.95; }
+    70% { opacity: 0.8; }
+    100% { transform: scale(1); opacity: 0; }
+  }
+
+  .artwork__place {
+    fill: var(--art-line);
+    fill-opacity: 0;
+    stroke: var(--art-line);
+    stroke-width: 1px;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      transform 600ms cubic-bezier(0.22, 0.8, 0.24, 1),
+      fill-opacity 200ms linear;
+  }
+
+  :global(.artwork-host:hover) .artwork__place--near,
+  :global(.artwork-host:focus-visible) .artwork__place--near {
+    fill-opacity: 1;
+    transform: rotate(45deg) scale(1.15);
+    transition-delay: var(--lit-delay);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.artwork-host:hover) .artwork__ping,
+    :global(.artwork-host:focus-visible) .artwork__ping {
+      animation: none;
+    }
+
+    :global(.artwork-host:hover) .artwork__place--near,
+    :global(.artwork-host:focus-visible) .artwork__place--near {
+      transform: none;
+      transition-delay: 0ms;
     }
   }
 
