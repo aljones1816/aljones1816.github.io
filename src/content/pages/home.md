@@ -10,7 +10,7 @@ hero:
 
 selectedWork:
   # Project ids are file names in src/content/projects (without .md).
-  projects: ["rep-rat"]
+  projects: ["around-here"]
   workbench:
     label: "Experiments"
     title: "The workbench."

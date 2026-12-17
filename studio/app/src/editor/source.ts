@@ -118,11 +118,35 @@ export class SourceEditor {
     });
     this.textarea.addEventListener("keydown", (e) => this.onKey(e));
     this.textarea.addEventListener("scroll", () => (this.overlay.style.transform = `translateY(${-this.textarea.scrollTop}px)`));
-    // The textarea's scrollbar (where it takes space) narrows its text box; keep the overlay's
-    // width identical so both wrap lines at the same points.
-    const sync = () => (this.overlay.style.width = `${this.textarea.clientWidth}px`);
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(sync).observe(this.textarea);
+    // Keep the overlay's width identical to the textarea's text box so both wrap lines at the
+    // same points, and refit the height whenever the width (wrapping), the font scale or
+    // visibility changes (the overlay's height follows all three).
+    const sync = () => {
+      this.overlay.style.width = `${this.textarea.clientWidth}px`;
+      this.fit();
+    };
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(sync);
+      ro.observe(this.root);
+      ro.observe(this.overlay);
+    }
     sync();
+  }
+
+  /**
+   * Grow the textarea to its content. It never scrolls itself (a fixed-height, overflow-hidden
+   * textarea swallowed the text past the first screen while the wheel scrolled the page): the
+   * editor's page scroller moves through the whole document, as in rich mode.
+   */
+  private fit() {
+    const t = this.textarea;
+    if (!t.isConnected || t.offsetParent === null) return;
+    // Hold the root's height while measuring so the page scroller does not clamp and jump.
+    this.root.style.minHeight = `${this.root.offsetHeight}px`;
+    t.style.height = "auto";
+    t.style.height = `${t.scrollHeight}px`;
+    this.root.style.minHeight = "";
+    if (t.scrollTop) t.scrollTop = 0;
   }
 
   get value() {
@@ -252,6 +276,7 @@ export class SourceEditor {
     for (let i = this.lineEls.length - 1; i >= lines.length; i--) this.lineEls[i].remove();
     this.lineEls.length = Math.min(this.lineEls.length, lines.length);
     this.lineKeys.length = this.lineEls.length;
+    this.fit();
   }
 
   focus() {
