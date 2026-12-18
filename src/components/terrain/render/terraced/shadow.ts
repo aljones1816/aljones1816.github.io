@@ -1,0 +1,94 @@
+/**
+ * Terraced relief, stage 2: cast shadows of the displayed shelves.
+ *
+ * The geometry is the TierGrid's stepped solid: every sample is a flat shelf at tier × step
+ * (grid units, the same units as x and y, so the real sun angle acts on the exaggerated relief
+ * actually drawn — a stylised relief, not a to-scale shadow map). Water is at height 0 and casts
+ * nothing.
+ *
+ * Method: exact rays, all at once. Samples are walked along parallel lines running away from the
+ * light (a Bresenham family: every sample lies on exactly one line), remembering on each line
+ * where shelves of each height 1…5 were last seen upwind. A sample of tier t is shaded by the
+ * nearest upwind sample of every higher level L at distance d by clearance
+ * delta = (L − t)·step − d·tan(altitude); shadow = smoothstep(0, ¼ step, delta), i.e. the
+ * approved reference's soft edge (ss(0, .045, δ) with step .172). A shelf never shades itself
+ * (only higher levels count). O(samples × tiers), independent of sun altitude.
+ *
+ * Limits (documented, stylistic):
+ *  - altitude is clamped to [MIN_ALT, 89.9]°: below 2° the rays would cross the whole plate;
+ *  - the reach is capped at MAX_REACH_STEPS × step horizontally (≈ 69 % of the frame depth at
+ *    the default step), so a sun near the horizon lays long directional shadows without flooding
+ *    the plate. (The reference capped at ≈ 3.9 steps; production keeps more of the real length.)
+ */
+import { TIERS, WATER, type Light, type TierGrid } from "./types.ts";
+
+export const MIN_ALT = 2;
+export const MAX_REACH_STEPS = 8;
+/** Soft clearance edge, in steps (reference .045 / .172). */
+export const EDGE_STEPS = 0.26;
+
+export function castShadow(g: TierGrid, step: number, light: Light | null): Float32Array {
+  const W = g.cols * g.sub;
+  const H = g.rows * g.sub;
+  const out = new Float32Array(W * H);
+  if (!light || !(light.strength > 0) || !(step > 0)) return out;
+  const strength = Math.min(1, light.strength);
+  const alt = (Math.min(89.9, Math.max(MIN_ALT, light.altitude)) * Math.PI) / 180;
+  const tan = Math.tan(alt);
+  const az = (light.azimuth * Math.PI) / 180;
+  // Toward the light in grid units (x east, y south); the walk goes the other way.
+  const lx = Math.sin(az);
+  const ly = -Math.cos(az);
+  const xMain = Math.abs(lx) >= Math.abs(ly);
+  const nMain = xMain ? W : H;
+  const nCross = xMain ? H : W;
+  const dMain = xMain ? -lx : -ly; // walk direction along main
+  const dCross = xMain ? -ly : -lx;
+  const stepMain = dMain >= 0 ? 1 : -1;
+  const slope = dCross / Math.abs(dMain || 1e-12); // cross change per main step
+  const start = stepMain > 0 ? 0 : nMain - 1;
+  const stepDist = Math.sqrt(1 + slope * slope) / g.sub; // grid units per main step
+  const maxD = MAX_REACH_STEPS * step;
+  const edge = EDGE_STEPS * step;
+  const tiers = g.tiers;
+  const last = new Float64Array(TIERS); // main index where level L was last seen; -Inf = never
+  const span = Math.ceil(Math.abs(slope) * (nMain - 1)) + 1;
+  const cLo = slope >= 0 ? -span : -1;
+  const cHi = slope >= 0 ? nCross : nCross + span;
+  const off = new Int32Array(nMain); // integer cross offset per main step, shared by every line
+  for (let k = 0; k < nMain; k++) off[k] = Math.round(slope * k);
+  for (let c0 = cLo; c0 <= cHi; c0++) {
+    last.fill(-Infinity);
+    let seen = false;
+    for (let k = 0; k < nMain; k++) {
+      const c = c0 + off[k];
+      if (c < 0 || c >= nCross) {
+        if (seen && (slope >= 0 ? c >= nCross : c < 0)) break; // left the grid for good
+        continue;
+      }
+      seen = true;
+      const m = start + stepMain * k;
+      const i = xMain ? c * W + m : m * W + c;
+      const t = tiers[i];
+      if (t === WATER) continue; // height 0, never casts; receives nothing (drawn as paper)
+      let best = 0;
+      for (let L = t + 1; L < TIERS; L++) {
+        const lk = last[L];
+        if (lk === -Infinity) continue;
+        const d = (k - lk - 0.5) * stepDist;
+        if (d > maxD) continue;
+        const delta = (L - t) * step - d * tan;
+        if (delta <= 0) continue;
+        let s = delta >= edge ? 1 : delta / edge;
+        s = s * s * (3 - 2 * s);
+        if (s > best) {
+          best = s;
+          if (best >= 1) break;
+        }
+      }
+      out[i] = best * strength;
+      for (let L = 1; L <= t; L++) last[L] = k;
+    }
+  }
+  return out;
+}
