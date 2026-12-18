@@ -34,8 +34,6 @@ export const LIP = { blend: 0.36, ofRiser: 0.06 } as const;
 /** Print grain: ± amplitude (0–255 units, reference ±2.5) on a lattice of `perUnit` cells per
  * grid unit in artwork coordinates — fixed to the plate, never to pixels or time. Land only. */
 export const GRAIN = { amp: 2.5, perUnit: 3 } as const;
-/** Provisional moonlit grade (owner review pending): pigments toward the ink by night × this. */
-export const NIGHT_DARKEN = 0.5;
 /** Horizontal sub-columns per output pixel (vertical coverage is exact). */
 const SUBCOLS = 3;
 /** Output columns resolved together (cache-friendly writes). */
@@ -189,9 +187,9 @@ export function renderTerraces(f: Field, spec: TerraceSpec, o: RenderOptions): T
   const g = o.grade;
   const ink = g.ink;
   const paper = g.paper;
-  const night = Math.min(1, Math.max(0, g.night || 0));
-  const pig: RGB[] = [];
-  for (let t = 0; t < TIERS; t++) pig.push(mixc(g.pigments[t], ink, night * NIGHT_DARKEN));
+  // The grade arrives finished (palettes.ts gradeFor applies the provisional night darkening);
+  // the renderer never re-grades it.
+  const pig: RGB[] = g.pigments.slice(0, TIERS);
   const lipCol = pig.map((p) => mixc(p, ink, LIP.blend));
 
   // ── Field access (cached per Field).

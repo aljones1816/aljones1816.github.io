@@ -161,7 +161,10 @@ test("camera: 25° orthographic; the riser is a vertical wall of rise·sin(25°)
   const [X, top] = at(img, 30, 40, z);
   const [, foot] = at(img, 30, 40, 0);
   assert.ok(Math.abs(foot - top - z * Math.sin((TILT_DEG * Math.PI) / 180) * 4) < 0.5);
-  const wall = px(img, X, (top + foot) / 2);
+  // The fixture's 50 → 350 m jump between two cells crosses the three tier levels at slightly
+  // different rows, so the full rise is three stacked plates, each cut in its own pigment (as
+  // in the reference). Sample the top plate's riser (tier 3), half a step below the lip.
+  const wall = px(img, X, top + 0.5 * 4 * Math.sin((TILT_DEG * Math.PI) / 180) * 4);
   const shelf = px(img, ...at(img, 30, 30, z));
   const below = px(img, X, foot + 3);
   assert.ok(lum(...(wall as [number, number, number])) < lum(...PIG[3]) - 10, `wall ${wall}`);
