@@ -142,7 +142,7 @@
     "markerLabel": "Cadillac Mountain",
     "markerElevation": 461.7,
     "biome": "rocky_coast",
-    "palette": null
+    "palette": "spruce"
   },
   "assets": {
     "staticArtwork": "/terrain/mount-desert-island-01/static.svg",

@@ -65,6 +65,7 @@ studies:
 
   - id: mount-desert-island-01
     biome: rocky_coast        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
+    palette: spruce           # owner override (Dec 2026): Spruce & Moss
     region: coastal-maine
     title: Mount Desert Island
     caption: Mount Desert Island, Maine

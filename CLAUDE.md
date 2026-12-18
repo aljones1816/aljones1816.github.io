@@ -153,11 +153,11 @@ How the JS is layered (each step is optional; without JS the build-day study's s
   (`lightState.scrub`) while in use and is off in Explore;
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
 - `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback.
-- `?preset=terraced` (feature flag, pending the owner's approval; `sage` is the default) draws the
-  approved stacked-plate relief from `render/terraced/` (six flat shelves, oblique 25° camera,
+- the default preset, `terraced` (approved Dec 2026; `?preset=sage|relief|graphic|aquatint` still
+  switches), draws the stacked-plate relief from `render/terraced/` (six flat shelves, oblique 25° camera,
   real-sky cast shadows, biome palettes; per-study specs in `render/terraced/studies.ts`) through
-  the same worker, slider and drift; Explore swaps to its plan view. Flipping `DEFAULT_PRESET`
-  in `render/treatments.ts` makes it the default, static.svg included. See
+  the same worker, slider and drift; Explore swaps to its plan view. `DEFAULT_PRESET` in
+  `render/treatments.ts` also drives the build-time static.svg. See
   `docs/TERRAIN_CONTRACT.md` and `terrain/reference/terraced/`.
 
 The component's interface:

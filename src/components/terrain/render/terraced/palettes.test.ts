@@ -60,7 +60,7 @@ test("every production study carries a curated biome and resolves to its assigne
   const expected: Record<string, string> = {
     "santa-ynez-crest-01": "modernist",
     "point-arguello-01": "modernist",
-    "mount-desert-island-01": "maritime",
+    "mount-desert-island-01": "spruce", // owner override (Dec 2026)
     "casco-bay-01": "maritime",
     "lake-travis-01": "limestone",
     "colorado-river-01": "limestone",

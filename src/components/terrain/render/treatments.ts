@@ -38,15 +38,15 @@ export interface Step {
 
 /** Treatments, switchable with ?preset=. "aquatint" is the v3 plate (hard-edged traced tone
  * steps, ./plate.ts); the others are continuous plates (./palette.ts): the same light printed
- * through a smooth 6-stop ramp ("sage", the default), a warm/cool relief print ("relief") or a
- * graphic four-tone cut ("graphic"). "terraced" is the stacked-plate relief (./terraced/: flat
+ * through a smooth 6-stop ramp ("sage"), a warm/cool relief print ("relief") or a
+ * graphic four-tone cut ("graphic"). "terraced", the default (approved Dec 2026), is the stacked-plate relief (./terraced/: flat
  * pigment shelves and cast shadows under a fixed 25° oblique camera, biome palettes). */
 export type PresetName = "aquatint" | "sage" | "relief" | "graphic" | "terraced";
 export const PRESETS: PresetName[] = ["sage", "aquatint", "relief", "graphic", "terraced"];
 /** The shipping preset. "terraced" (the approved stacked-plate relief, Dec 2026, ./terraced/)
  * is behind ?preset=terraced until the owner approves it; flipping this line makes it the
  * default everywhere, static.svg included (./static.ts). */
-export const DEFAULT_PRESET: PresetName = "sage";
+export const DEFAULT_PRESET: PresetName = "terraced";
 /** The continuous ramp presets (./palette.ts), whose names are ramp StyleNames. */
 export type RasterPreset = Exclude<PresetName, "aquatint" | "terraced">;
 export const isRaster = (p: PresetName): p is RasterPreset => p !== "aquatint" && p !== "terraced";

@@ -30,7 +30,7 @@ layer's, computed from `elevation.bin` for the real sky at the moment of viewing
 
 The **render layer** (`src/components/terrain/render/`) owns the art direction:
 
-- `treatments.ts` — the presets (v4: `sage`, the default, `relief` and `graphic` are continuous
+- `treatments.ts` — the presets (the default is `terraced`, below; v4: `sage`, `relief` and `graphic` are continuous
   plates printed by `palette.ts`; `aquatint` is the v3 traced plate, with its tone steps, night
   plate and inked contours), and one declarative treatment per study: the **frame** (a window into the
   study's real grid, by centre and width; height from the 320:284 aspect), drift, lighting
@@ -238,18 +238,20 @@ Resolver (`resolvePalette`): an explicit known `palette` id wins; an unknown exp
 an unknown or missing biome falls back to California Modernist. Biome keys are unique across
 palettes. The biome taxonomy is an artistic grouping, not a scientific biome classification.
 
-Only California Modernist is approved art direction. The other seven palettes, and the provisional
-night grade (pigments mixed 55 % x night toward the shadow ink in OKLab), are proposals pending
-owner review. `StudyData` exposes `biome` and `paletteId` to the client.
+California Modernist was the approved mock's palette; the palettes in use (Modernist, Maritime,
+Limestone, Spruce & Moss) and the night grade (pigments mixed 55 % x night toward the shadow ink in
+OKLab) were approved by the owner in December 2026. The remaining palettes are unused proposals. `StudyData` exposes `biome` and `paletteId` to the client.
 
 Current assignments: santa-ynez-crest-01 `mediterranean`, point-arguello-01 `coastal_scrub`
-(Modernist); mount-desert-island-01 `rocky_coast`, casco-bay-01 `temperate_coastal` (Maritime
-Cyanotype); lake-travis-01, colorado-river-01 `limestone_hills` (Limestone & Sienna).
+(Modernist); casco-bay-01 `temperate_coastal` (Maritime Cyanotype); mount-desert-island-01
+`rocky_coast` with the owner's explicit override `palette: "spruce"` (Spruce & Moss);
+lake-travis-01, colorado-river-01 `limestone_hills` (Limestone & Sienna). All approved by the
+owner in December 2026, along with the provisional night grade.
 
-## Terraced preset (`?preset=terraced`, feature flag, Dec 2026)
+## Terraced preset (the default since Dec 2026)
 
-The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md`), behind
-`?preset=terraced` until the owner approves it; `sage` stays the default. Stages in
+The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md`), approved by
+the owner and the default preset since December 2026 (`?preset=sage` etc. still switch). Stages in
 `render/terraced/` (quantize, shadow, light, raster, palettes; `plate.ts` chains them, pure).
 
 - **Spec per study** (`render/terraced/studies.ts`): a fixed domain `lo`/`hi`/`gamma`, five
@@ -292,7 +294,7 @@ The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md
   smeared winter-morning ends over 30+ units. Rays are walked as a supercover, so a thin shelf
   cannot leave a lit streak in its shadow. The lip of a cut stays at its fixed blend toward the
   ink (as in the reference), so it reads lighter than a shelf top in full shadow.
-- **Night** is provisional (owner review): the real moon casts the shadows (`skyLight`), and the
+- **Night** (owner-approved Dec 2026): the real moon casts the shadows (`skyLight`), and the
   pigments are darkened toward the ink by `gradeFor` (55 % × night, OKLab). Water stays paper.
 - Cost (Chromium, worker, Santa Ynez): resting plate ≈ 0.65 s at 390 px DPR 3 (scale 4.5,
   ≈ 2.5 MP) and ≈ 0.9–1.1 s at 1440 px DPR 2 (scale 6, ≈ 4.5 MP), of which geometry ≈ 0.07 s

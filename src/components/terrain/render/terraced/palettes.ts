@@ -6,7 +6,8 @@
  * Pure and erasable-only TypeScript.
  *
  * The biome taxonomy is an artistic grouping, not a scientific classification. Only California
- * Modernist is approved art direction; the other palettes are proposals pending owner review.
+ * Modernist was the approved mock's palette; Maritime, Limestone and Spruce & Moss, as assigned,
+ * and the night grade were approved by the owner in Dec 2026; the rest are unused proposals.
  */
 import catalogJson from "./palettes.json" with { type: "json" };
 import type { Grade, RGB } from "./types.ts";
@@ -116,8 +117,8 @@ function fromOklab([L, a, b]: [number, number, number]): RGB {
   return [Math.round(fromLin(r)), Math.round(fromLin(g)), Math.round(fromLin(bl))] as RGB;
 }
 
-/** PROVISIONAL moonlit darkening: fraction of the way each pigment moves toward the shadow ink
- * at night = 1. The approved mock is daylight only; night colour needs owner review. */
+/** Moonlit darkening: fraction of the way each pigment moves toward the shadow ink at night = 1
+ * (the mock was daylight only; this grade was approved by the owner, Dec 2026). */
 export const NIGHT_INK_MIX = 0.55;
 
 /** Site page colour (--color-paper in src/styles/global.css), the default water/outside colour. */
