@@ -27,6 +27,7 @@
  *   6. client/relief*.ts    (lazy, on Relief)   — layered relief (WebGL, Canvas 2D fallback).
  */
 import { DAILY_PICK_SOURCE, dailyIndex, loadStudies } from "./studies";
+import { DEFAULT_PRESET } from "./render/treatments";
 
 interface Props {
   class?: string;
@@ -70,10 +71,16 @@ const prepaint = `(function (pick) {
   // Hold the time-neutral placeholder back so the first plate seen is lit by the real sky
   // (client/live.ts reveals it); show the placeholder anyway if lighting never arrives.
   var ly = q("layer"); ly.classList.add("terrain__layer--waiting");
-  setTimeout(function () { ly.classList.remove("terrain__layer--waiting"); }, 3000);
+  // The placeholder is the default preset's. When ?preset= switches to or from terraced (a
+  // different drawing, not just a different light), the paper holds until the plate is lit
+  // (up to 10 s, then the placeholder after all; client/main.ts waits as long for a new study).
+  var other = false;
+  try { var p = new URLSearchParams(location.search).get("preset"); other = !!p && (p === "terraced") !== (fig.getAttribute("data-terrain-preset") === "terraced"); } catch (e) {}
+  if (other) fig.setAttribute("data-terrain-hold", "");
+  setTimeout(function () { ly.classList.remove("terrain__layer--waiting"); }, other ? 10000 : 3000);
 })(${DAILY_PICK_SOURCE});`;
 ---
-<figure class:list={["terrain", className]} data-terrain data-index={buildIndex} aria-labelledby="terrain-fig terrain-loc" aria-describedby="terrain-sky">
+<figure class:list={["terrain", className]} data-terrain data-terrain-preset={DEFAULT_PRESET} data-index={buildIndex} aria-labelledby="terrain-fig terrain-loc" aria-describedby="terrain-sky">
   <script is:inline type="application/json" data-terrain-data set:html={JSON.stringify(studies).replace(/</g, "\\u003c")} />
   <p class="visually-hidden" aria-live="polite" data-t="live"></p>
   <div class="terrain__plate" data-t="plate">
@@ -272,6 +279,21 @@ const prepaint = `(function (pick) {
   .terrain--exploring :global(.lt-pri),
   .terrain--exploring :global(.lt-sec) {
     opacity: 1;
+  }
+  /* Terraced preset: the oblique plate at rest; in Explore its plan view (drawn on first use)
+     under the same grid and contours, crossfaded once it is there. */
+  .terrain :global(.lt-plan),
+  .terrain :global(.lt-oblique) {
+    transition: opacity var(--dur-large) var(--ease);
+  }
+  .terrain :global(.lt-plan) {
+    opacity: 0;
+  }
+  .terrain--exploring :global(.lt-plan) {
+    opacity: 1;
+  }
+  .terrain--exploring :global(.terrain__live:has(.lt-plan) .lt-oblique) {
+    opacity: 0;
   }
 
   /* Small plates: crowded hairlines would alias into moiré (static.svg does the same). */

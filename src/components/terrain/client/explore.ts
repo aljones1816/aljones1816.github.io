@@ -9,7 +9,7 @@
 import type { Layer } from "./layer";
 import type { ReliefHandle } from "./relief";
 import { loadElevation, sampleAt, type Elevation } from "./elevation";
-import { currentOffset, setCamera } from "./live";
+import { currentOffset, ensurePlan, setCamera } from "./live";
 import { clampCamera, formatLonLat, gridToLonLat, gridToView, viewToGrid, type Camera } from "./geom";
 
 export interface ExploreCtx {
@@ -565,6 +565,8 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     showPoint = true;
     canMove = await ctx.ensureLive(l);
     if (layer !== l || !active) return;
+    // Terraced plates are oblique at rest; Explore shows their plan view (drawn on first use).
+    void ensurePlan(l);
     const [ox, oy] = keepOffset ? currentOffset(l) : [0, 0];
     ctx.stopAmbient(l);
     cam = { x: s.view.x + ox, y: s.view.y + oy, w: s.view.w, h: s.view.h };

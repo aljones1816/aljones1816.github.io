@@ -152,7 +152,15 @@ How the JS is layered (each step is optional; without JS the build-day study's s
   letting go eases back to now and into the live plate. It holds the drift and the light clock
   (`lightState.scrub`) while in use and is off in Explore;
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
-- `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback. Its interface:
+- `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback.
+- `?preset=terraced` (feature flag, pending the owner's approval; `sage` is the default) draws the
+  approved stacked-plate relief from `render/terraced/` (six flat shelves, oblique 25° camera,
+  real-sky cast shadows, biome palettes; per-study specs in `render/terraced/studies.ts`) through
+  the same worker, slider and drift; Explore swaps to its plan view. Flipping `DEFAULT_PRESET`
+  in `render/treatments.ts` makes it the default, static.svg included. See
+  `docs/TERRAIN_CONTRACT.md` and `terrain/reference/terraced/`.
+
+The component's interface:
 `<LivingTerrain class? />`, a root `<figure class="terrain">` that fills its container, plate
 aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure. The plate
 has no frame or fill and water is drawn in the page colour, so the land rises out of the page;

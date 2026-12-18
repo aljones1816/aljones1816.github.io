@@ -66,6 +66,11 @@ export interface RenderOptions {
   /** The plate's tone position (0–1) at grid coordinates: contours crossing deep shade take
    * the pale ink (Inks.lineOnDark), so they keep their contrast against what they cross. */
   toneAt?: (x: number, y: number) => number;
+  /** Terraced relief (./terraced/): `raster` is the oblique image (class lt-oblique), placed by
+   * the rasteriser in grid units; no vector water or shoreline (the image draws water as paper
+   * and the plate has no outlines). `plan`, when given, is the same plate seen from overhead
+   * (class lt-plan), shown only in Explore under its grid and contours. */
+  terraced?: { plan?: { href: string; x: number; y: number; w: number; h: number } };
 }
 
 export interface ShadeLayer {
@@ -502,13 +507,15 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
     ground = k.water;
     const L = k.lines;
     const sc = k.lineScale;
-    if (o.raster) {
-      const r = o.raster;
+    // Image placement keeps 3 decimals: the terraced image sits on a pixel grid (1/scale).
+    const f3 = o.terraced ? (v: number) => String(+v.toFixed(3)) : f1;
+    const img = (r: NonNullable<RenderOptions["raster"]>, cls: string) =>
       parts.push(
-        `<image href="${r.href}" x="${f1(r.x)}" y="${f1(r.y)}" width="${f1(r.w)}" height="${f1(r.h)}" preserveAspectRatio="none"/>`,
+        `<image href="${r.href}"${cls ? ` class="${cls}"` : ""} x="${f3(r.x)}" y="${f3(r.y)}" width="${f3(r.w)}" height="${f3(r.h)}" preserveAspectRatio="none"/>`,
       );
-    }
-    path(water, fill(k.water));
+    if (o.raster) img(o.raster, o.terraced ? "lt-oblique" : "");
+    if (o.terraced?.plan) img(o.terraced.plan, "lt-plan");
+    if (!o.terraced) path(water, fill(k.water));
     if (o.grid) path(gridPath(s), `${LINE}stroke:${k.line};stroke-width:0.5px;stroke-opacity:${+(0.1 * sc).toFixed(3)}`, "lt-grid");
     // Explore only: every other level as hairlines (crowded steep runs dropped on small plates).
     path(serialise(secCrowd), stroke(k.line, 0.55, 0.3 * sc), "lt-sec lt-crowd");
@@ -529,7 +536,7 @@ export function renderSvg(c: ContoursV2, s: RenderStudy, t: Treatment, o: Render
       inked2(hi, w, L.primary.opacity * sc);
     });
     // The coast as a lichen hairline: the land simply stops, no ink outline.
-    path(shoreline, stroke(LICHEN, t.shore.width, t.shore.opacity * sc));
+    if (!o.terraced) path(shoreline, stroke(LICHEN, t.shore.width, t.shore.opacity * sc));
   } else {
     for (const sh of o.shade ?? []) if (sh.opacity > 0.005) path(serialise(fills(sh.d)), fill(sh.fill, sh.opacity));
     path(water, fill(mix(t.water, NIGHT.water, night)));

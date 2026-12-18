@@ -17,7 +17,10 @@ import { surface, tones } from "./shade.ts";
 import { planPlate } from "./plate.ts";
 import { inks, lattice, platePixels, STYLES, toneSampler, weights, type PlateRaster } from "./palette.ts";
 import { compose, type ManifestLike } from "./study.ts";
-import { isRaster, treatmentFor } from "./treatments.ts";
+import { isRaster, isTerraced, treatmentFor } from "./treatments.ts";
+import { TERRACED_INKS, terracedSpec, terracedYc } from "./terraced/studies.ts";
+import { geometry, image, lighting } from "./terraced/plate.ts";
+import { resolvePalette } from "./terraced/palettes.ts";
 
 /** First-paint image: pixels per grid cell and WebP quality. The plate is smooth tone, which
  * WebP holds well at a modest quality; the live plate replaces it within a second or two. */
@@ -97,7 +100,22 @@ export async function renderStatics(root: string): Promise<{ id: string; bytes: 
       for (let i = 0; i < data.length; i++) data[i] = buf.readInt16LE(i * 2);
       const grid = { cols: m.grid.cols, rows: m.grid.rows, data };
       let opts: RenderOptions;
-      if (isRaster(t.preset)) {
+      if (isTerraced(t.preset)) {
+        // Used only when DEFAULT_PRESET is "terraced". The build cannot know the hour: no cast
+        // shadow, walls at their permanent (sculptural) contrast. The oblique image of the frame's
+        // columns (plus the margin) over every ground row, so the frame is filled whatever the
+        // camera lifts into it; placed in grid units like the live plate's.
+        const spec = terracedSpec(id);
+        const geo = geometry(data, m.grid.cols, m.grid.rows, spec);
+        const art = m.composition as { biome?: string | null; palette?: string | null };
+        const L = lighting(geo, resolvePalette({ biome: art.biome ?? null, paletteId: art.palette ?? null }), null);
+        const mg = Math.max(view.w, view.h) * 0.04 + 2;
+        const x0 = Math.max(0, Math.floor(view.x - mg));
+        const x1 = Math.min(m.grid.cols, Math.ceil(view.x + view.w + mg));
+        const img = image(geo, L, { scale: STATIC_SCALE, view: { x: x0, y: 0, w: x1 - x0, h: m.grid.rows }, yc: terracedYc(id, view) });
+        const px: PlateRaster = { rgba: img.rgba, w: img.w, h: img.h, x: 0, y: 0, gw: 0, gh: 0 };
+        opts = { inks: TERRACED_INKS, raster: { href: await encode(px), ...img.place }, terraced: {} };
+      } else if (isRaster(t.preset)) {
         // Time-neutral first paint: light from overhead, tone by steepness alone, clipped to the
         // frame (plus the same margin as the vector clip).
         const style = STYLES[t.preset];

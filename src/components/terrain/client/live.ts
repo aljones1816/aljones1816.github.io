@@ -17,11 +17,13 @@ import { gridToView, type Camera } from "./geom";
 import { loadElevation } from "./elevation";
 import { lightState, now } from "./light-state";
 import { renderSvg, type ContoursV2, type RenderOptions, type RenderStudy, type ShadeLayer } from "../render/svg";
-import { isRaster, treatmentFor, type RasterPreset } from "../render/treatments";
+import { isRaster, isTerraced, treatmentFor, type RasterPreset } from "../render/treatments";
+import { TERRACED_INKS, terracedSpec, terracedYc } from "../render/terraced/studies";
+import { resolvePalette } from "../render/terraced/palettes";
 import { planPlate, type ToneJob } from "../render/plate";
 import { inks, styleFor, toneSampler, weights } from "../render/ramp";
 import { localClock, skyAt, skyCaptionAt, skyPhrase, type Sky } from "../render/sun";
-import type { RasterJob, ToneRequest, ToneResponse } from "./sun-worker";
+import type { RasterJob, TerracedJob, ToneRequest, ToneResponse } from "./sun-worker";
 
 export type Contours = ContoursV2;
 
@@ -119,7 +121,7 @@ function getWorker(): Worker | null {
 }
 
 /** One request to the worker (the elevation grid goes with the first one for a study). */
-async function ask(s: StudyData, job: Pick<ToneRequest, "jobs" | "raster" | "svg">): Promise<ToneResponse> {
+async function ask(s: StudyData, job: Pick<ToneRequest, "jobs" | "raster" | "terraced" | "svg">): Promise<ToneResponse> {
   const e = await loadElevation(s);
   const w = getWorker();
   if (!w) throw new Error("no worker");
@@ -193,13 +195,95 @@ async function rasterFor(
   return { href: encodeHere(px.rgba, px.w, px.h), tone, ms: performance.now() - t0 };
 }
 
+// ── Terraced relief ───────────────────────────────────────────────────────
+
+/** Explore has been entered: from then on terraced plates carry their plan view too (drawn
+ * lazily, so the resting plate never pays for it). */
+let planWanted = false;
+/** Pixels per grid unit of the plan view (Explore zooms to 4×; the contours carry detail). */
+const PLAN_SCALE = 2;
+
+function terracedJob(s: StudyData, sky: Sky, scale: number, plan: boolean): TerracedJob {
+  return {
+    sky,
+    spec: terracedSpec(s.id),
+    palette: resolvePalette({ biome: s.biome, paletteId: s.paletteId }),
+    scale,
+    yc: terracedYc(s.id, s.view),
+    plan: plan ? PLAN_SCALE : undefined,
+  };
+}
+
+/** The terraced plate for this sky: the finished markup from the worker, else its images
+ * (worker, else drawn here) for the page to place. */
+async function terracedFor(
+  s: StudyData,
+  sky: Sky,
+  scale: number,
+  lean: boolean,
+): Promise<{ markup?: string; opts?: RenderOptions; ms: number; timing?: Record<string, number> }> {
+  const job = terracedJob(s, sky, scale, planWanted && !lean);
+  const opts = (imgs: { href: string; place: { x: number; y: number; w: number; h: number } }[]): RenderOptions => ({
+    inks: TERRACED_INKS,
+    raster: { href: imgs[0].href, ...imgs[0].place },
+    terraced: { plan: imgs[1] ? { href: imgs[1].href, ...imgs[1].place } : undefined },
+  });
+  try {
+    const svg = { contours: new URL(s.assets.contours, location.href).href, study: renderStudy(s), lean };
+    const r = await ask(s, { jobs: [], terraced: job, svg });
+    if (r.svg) return { markup: r.svg, ms: r.ms ?? 0, timing: r.timing };
+    if (r.images) {
+      const imgs = r.images.map((im) => ({ href: im.href ?? encodeHere(im.rgba!, im.w, im.h), place: im.place }));
+      return { opts: opts(imgs), ms: r.ms ?? 0, timing: r.timing };
+    }
+  } catch {
+    /* fall through to the main thread */
+  }
+  if (lean) return { ms: 0 }; // keyframes are never drawn on the main thread
+  const e = await loadElevation(s);
+  const t0 = performance.now();
+  const { geometry, image, lighting } = await import("../render/terraced/plate");
+  const geo = geometry(e.data, s.cols, s.rows, job.spec);
+  const L = lighting(geo, job.palette, sky);
+  const whole = { x: 0, y: 0, w: s.cols, h: s.rows };
+  const views = [image(geo, L, { scale, view: whole, yc: job.yc })];
+  if (job.plan) views.push(image(geo, L, { scale: job.plan, view: whole, yc: job.yc, tilt: 0 }));
+  const imgs = views.map((v) => ({ href: encodeHere(v.rgba, v.w, v.h), place: v.place }));
+  return { opts: opts(imgs), ms: performance.now() - t0 };
+}
+
+/** Explore was entered on a terraced plate: make sure the live plate has its plan view (redrawn
+ * once, for the sky it shows; the oblique image stays until it arrives). */
+export async function ensurePlan(layer: Layer): Promise<void> {
+  if (!isTerraced(lightState.preset)) return;
+  planWanted = true;
+  if (!layer.live || layer.live.querySelector(".lt-plan")) return;
+  const s = layer.study;
+  const sky = layer.sky ?? skyFor(s);
+  try {
+    const lit = await light(s, sky);
+    const c = lit.markup ? null : await loadContours(s);
+    if (!layer.el.isConnected || !layer.live || layer.live.querySelector(".lt-plan")) return;
+    crossfade(layer, build(c, s, lit), layer.live);
+    const fig = layer.el.closest<HTMLElement>("[data-terrain]");
+    if (fig && lastTiming) fig.dataset.sunTiming = JSON.stringify(lastTiming);
+  } catch {
+    /* Explore keeps the oblique plate */
+  }
+}
+
 /** One keyframe for the sun slider (./slider.ts): the plate for this sky, drawn by the worker
  * exactly as the resting plate is (same treatment, ramp and inks) but lean (no Explore-only
  * layers) and at `scale` pixels per cell. Null without a worker that can finish the markup: the
  * slider then stays off rather than loading the main thread. */
 export async function keyframe(s: StudyData, sky: Sky, scale: number): Promise<{ markup: string; ms: number } | null> {
   const preset = lightState.preset;
-  if (!isRaster(preset) || saveData()) return null;
+  if (saveData()) return null;
+  if (isTerraced(preset)) {
+    const r = await terracedFor(s, sky, scale, true);
+    return r.markup ? { markup: r.markup, ms: r.ms } : null;
+  }
+  if (!isRaster(preset)) return null;
   const t = treatmentFor(s.id, preset);
   const job: RasterJob = { sky, style: preset, daylight: lightState.daylight, ve: t.light.ve, sigma: t.light.sigma * styleFor(preset).sigma, scale };
   try {
@@ -229,6 +313,9 @@ function renderStudy(s: StudyData): RenderStudy {
   return { id, cols, rows, interval, indexInterval, view, rot, originX, originY, cell, gridSpacing };
 }
 
+/** Stage timings of the last terraced plate (worker), shown on the figure for diagnostics. */
+let lastTiming: Record<string, number> | null = null;
+
 interface Lit {
   opts: RenderOptions;
   /** The finished plate markup, when the worker rendered it. */
@@ -242,6 +329,19 @@ interface Lit {
  * (Save-Data, or it failed): an honest unlit plate in the right colours for the hour. */
 async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
   const preset = lightState.preset;
+  if (isTerraced(preset)) {
+    const bareOpts: RenderOptions = { inks: TERRACED_INKS, terraced: {} };
+    if (bare) return { opts: bareOpts, ms: 0, kind: "none" };
+    try {
+      const r = await terracedFor(s, sky, SCALE, false);
+      if (r.timing) lastTiming = r.timing;
+      if (r.markup) return { opts: bareOpts, markup: r.markup, ms: r.ms, kind: "terraced" };
+      if (r.opts) return { opts: r.opts, ms: r.ms, kind: "terraced" };
+    } catch {
+      /* below */
+    }
+    return { opts: bareOpts, ms: 0, kind: "none" };
+  }
   if (isRaster(preset)) {
     const k = inks(styleFor(preset, lightState.daylight), weights(sky));
     if (bare) return { opts: { inks: k }, ms: 0, kind: "none" };
@@ -331,7 +431,7 @@ export async function attachLive(layer: Layer): Promise<void> {
   const sky = skyFor(s);
   // The continuous treatments normally get finished markup from the worker, which fetches the
   // contours itself; the page fetches them only to draw the plate on its own.
-  const contours = isRaster(lightState.preset) ? null : loadContours(s);
+  const contours = isRaster(lightState.preset) || isTerraced(lightState.preset) ? null : loadContours(s);
   const lit = await light(s, sky, saveData());
   const c = lit.markup ? null : await (contours ?? loadContours(s));
   if (layer.live) return;
@@ -347,6 +447,7 @@ export async function attachLive(layer: Layer): Promise<void> {
     fig.dataset.sunMs = String(Math.round(lit.ms));
     fig.dataset.sunTotalMs = String(Math.round(performance.now() - t0));
     fig.dataset.sky = lit.kind;
+    if (lastTiming) fig.dataset.sunTiming = JSON.stringify(lastTiming);
   }
 }
 

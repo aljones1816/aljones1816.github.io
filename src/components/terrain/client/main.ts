@@ -205,7 +205,9 @@ function init(fig: HTMLElement) {
     next.el.classList.add(WAITING);
     art.append(next.el);
     // Fade in the lit plate; the placeholder only if lighting is slow or fails.
-    const lit = await Promise.race([ensureLive(next), new Promise<false>((r) => setTimeout(() => r(false), LIGHT_WAIT_MS))]);
+    // A placeholder of another preset's drawing (see the pre-paint script) waits longer.
+    const wait = fig.hasAttribute("data-terrain-hold") ? 10_000 : LIGHT_WAIT_MS;
+    const lit = await Promise.race([ensureLive(next), new Promise<false>((r) => setTimeout(() => r(false), wait))]);
     if (!lit) {
       next.el.classList.remove(WAITING);
       await whenLoaded(next.img!);

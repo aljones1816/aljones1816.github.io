@@ -90,8 +90,8 @@ In the browser, `client/live.ts` computes the sky for the frame centre, has
 `elevation.bin`, and fades the lit plate up from the paper (with JS, the static plate is held back
 until then, or for at most 3 s; a new study waits up to 2.5 s for its lit plate before showing it); it recomputes every two
 minutes while visible (no animated transition under reduced motion). `?sun=<ISO instant>` fixes
-the instant (sun and moon) for tests and screenshots; `?preset=sage|relief|graphic|aquatint`
-switches the preset. For the continuous presets the worker paints the plate at twice the grid's
+the instant (sun and moon) for tests and screenshots; `?preset=sage|relief|graphic|aquatint|terraced`
+switches the preset (terraced: see below). For the continuous presets the worker paints the plate at twice the grid's
 resolution and encodes it (OffscreenCanvas → WebP data URL, JPEG where WebP cannot be encoded;
 the page encodes it if the worker cannot); CSP `img-src 'self' data:` covers it. The worker also
 fetches `contours.json` and runs `render/svg.ts` itself, returning the finished plate markup, so
@@ -245,6 +245,42 @@ owner review. `StudyData` exposes `biome` and `paletteId` to the client.
 Current assignments: santa-ynez-crest-01 `mediterranean`, point-arguello-01 `coastal_scrub`
 (Modernist); mount-desert-island-01 `rocky_coast`, casco-bay-01 `temperate_coastal` (Maritime
 Cyanotype); lake-travis-01, colorado-river-01 `limestone_hills` (Limestone & Sienna).
+
+## Terraced preset (`?preset=terraced`, feature flag, Dec 2026)
+
+The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md`), behind
+`?preset=terraced` until the owner approves it; `sage` stays the default. Stages in
+`render/terraced/` (quantize, shadow, light, raster, palettes; `plate.ts` chains them, pure).
+
+- **Spec per study** (`render/terraced/studies.ts`): a fixed domain `lo`/`hi`/`gamma`, five
+  thresholds, land-only smoothing `sigma` (3–3.5 cells) and `step = STEP_OF_FRAME × 284` grid
+  units per tier; the metres at which each tier begins are written beside each study. Optional
+  `back` (composition only): the ground row shown at the frame centre moves that many units north
+  (`terracedYc`). Palette from the manifest's biome / palette (`resolvePalette`).
+- **Worker** (`client/sun-worker.ts`, `terraced` job): the study's field and tier grid are built
+  once per spec; per sky `skyLight` → `castShadow` → `gradeFor` → `renderTerraces` over the
+  whole grid at 3 px per grid unit (2 for slider keyframes), WebP-encoded, returned as finished
+  markup: `renderSvg` with `raster` placed at the image's own placement (the oblique image is
+  taller than the grid and shifted up; the live SVG has `overflow: visible`), class `lt-oblique`,
+  and no vector water or shoreline (the raster draws water as paper). The grid's back and front
+  edges are cuts, so the oblique image fades to paper over the camera's lift plus 24 grid units
+  at both (`plate.ts fadeEdges`). Drift, the light clock, the caption, `?sun=`, the stepper,
+  pause and the sun slider are unchanged.
+- **Explore**: entering Explore asks for the plan view too (`live.ts ensurePlan`; tilt 0, same
+  light and grade, 2 px per unit, class `lt-plan`). It is drawn only once Explore has been used
+  (then with every later plate), shown only under `.terrain--exploring` while the oblique image
+  hides; grid, hairlines and contours print over it as before. Relief mode is unchanged.
+- **First paint**: `static.svg` is the default preset's. Under `?preset=terraced` the pre-paint
+  script marks the figure `data-terrain-hold` and holds the placeholder back up to 10 s (not 3),
+  and a new study waits as long, so the sage plate does not flash before the terraced one.
+  `render/static.ts` can write a terraced `static.svg` (no sky: no cast shadow, walls at their
+  permanent contrast; whole grid depth over the frame's columns) when `DEFAULT_PRESET` is
+  `"terraced"`: flipping the default is one line in `render/treatments.ts`.
+- **Night** is provisional (owner review): the real moon casts the shadows (`skyLight`), and the
+  pigments are darkened toward the ink by `gradeFor` (55 % × night, OKLab). Water stays paper.
+- Cost (Chromium, desktop, worker): resting plate ≈ 0.4–0.7 s on first light of a study
+  (≈ 0.1 s of it the cached geometry), slider keyframe ≈ 150 ms, plan view +70–120 ms; nothing
+  on the main thread but parsing the markup.
 
 ## `contours.json` (version 3)
 

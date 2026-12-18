@@ -16,7 +16,8 @@
 //    u and v scales differ, so its shadows run ≈ 20 % longer east–west and ≈ 13 % shorter
 //    north–south than the same sun gives here) and a longer reach cap (10 steps vs ≈ 3.9);
 //    production tiers are evaluated at output resolution and antialiased.
-// 3. A real study (Santa Ynez, defaultSpec over its frame) under the real sun → study-*.png.
+// 3. A real study (Santa Ynez, defaultSpec over its frame) under the real sun → study-*.png;
+//    the night frame graded by gradeFor (the provisional moonlit grade; raster.ts never re-grades).
 // 4. Timings for the full 376 × 312 grid at scale 3 and 2 (printed).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -27,6 +28,7 @@ import { defaultSpec, field, tierGrid } from "../src/components/terrain/render/t
 import { castShadow } from "../src/components/terrain/render/terraced/shadow.ts";
 import { renderTerraces } from "../src/components/terrain/render/terraced/raster.ts";
 import { skyLight } from "../src/components/terrain/render/terraced/light.ts";
+import { gradeFor, resolvePalette } from "../src/components/terrain/render/terraced/palettes.ts";
 import { STEP_OF_FRAME } from "../src/components/terrain/render/terraced/types.ts";
 import { skyAt } from "../src/components/terrain/render/sun.ts";
 
@@ -167,7 +169,7 @@ for (const sigma of [1, 2]) {
     const sky = skyAt(new Date(iso), lat, lon);
     const { light, night } = skyLight(sky);
     const shadow = light ? { sub: 2, data: castShadow(grid, spec.step, light) } : undefined;
-    const img = renderTerraces(f, spec, { scale: S, view: rect, yc: rect.y + rect.h / 2, light, shadow, grade: { ...studyGrade, night } });
+    const img = renderTerraces(f, spec, { scale: S, view: rect, yc: rect.y + rect.h / 2, light, shadow, grade: gradeFor(resolvePalette({ biome: meta.composition.biome, paletteId: meta.composition.palette }), night, studyGrade.paper) });
     await png(img.rgba, img.w, img.h, 4, `study-santa-ynez-s${sigma}-${tag}.png`);
     const what = light ? `${light === null ? "" : sky.sun.altitude > 0 ? "sun" : "moon"} ${light.azimuth.toFixed(1)}° / ${light.altitude.toFixed(1)}° × ${light.strength.toFixed(2)}` : "no light";
     console.log(`santa-ynez σ${sigma} ${tag}: ${what}, night ${night.toFixed(2)} → ${img.w}×${img.h}`);

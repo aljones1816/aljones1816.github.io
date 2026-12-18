@@ -11,12 +11,41 @@
  * page would run), so the main thread only parses and inserts it: the contours are fetched,
  * parsed and inked here, never on the main thread. The sun slider (./slider.ts) asks for the
  * same plate at other times of the day, lean and at a lower scale, one keyframe per request.
+ * A terraced job (render/terraced/) builds the study's shelves once per spec, then per request
+ * lights them (cast shadow from the real sun or moon, palette grade), draws the oblique plate
+ * (and, once Explore has been used, the plan view) and returns the finished markup.
  */
 import { surface, tones, type Light, type Surface, type ToneStep } from "../render/shade";
 import { inks, lattice, platePixels, styleFor, toneSampler, weights, type DaylightName, type Lattice, type StyleName } from "../render/palette";
 import { renderSvg, type ContoursV2, type RenderStudy } from "../render/svg";
 import { treatmentFor } from "../render/treatments";
 import { localClock, type Sky } from "../render/sun";
+import { geometry, image, lighting, specKey, type Geometry } from "../render/terraced/plate";
+import { TERRACED_INKS } from "../render/terraced/studies";
+import type { ResolvedPalette } from "../render/terraced/palettes";
+import type { Placement, TerraceSpec } from "../render/terraced/types";
+
+/** The terraced relief (render/terraced/): geometry cached per study and spec, lit per request. */
+export interface TerracedJob {
+  sky: Sky | null;
+  spec: TerraceSpec;
+  palette: ResolvedPalette;
+  /** Pixels per grid unit of the oblique image. */
+  scale: number;
+  /** Ground row fixed under the tilt (render/terraced/studies.ts terracedYc). */
+  yc: number;
+  /** Also draw the plan view (tilt 0) for Explore, at this many pixels per grid unit. */
+  plan?: number;
+}
+
+/** A terraced image, encoded (href) or raw (rgba) where this worker cannot encode. */
+export interface TerracedImage {
+  href?: string;
+  rgba?: Uint8ClampedArray;
+  w: number;
+  h: number;
+  place: Placement;
+}
 
 export interface RasterJob {
   sky: Sky | null;
@@ -39,6 +68,7 @@ export interface ToneRequest {
   data?: Int16Array;
   jobs: { light: Light; sigma: number; steps: ToneStep[] }[];
   raster?: RasterJob;
+  terraced?: TerracedJob;
   /** Format a local clock time here instead ("HH:MM" at `at` ms in `tz`): the first time
    * format loads the time-zone data, ~45 ms that should not land on the main thread. */
   clock?: { at: number; tz: string };
@@ -59,6 +89,10 @@ export interface ToneResponse {
   tone?: Uint8Array;
   /** The live plate's markup, when the request asked for it and the image could be encoded. */
   svg?: string;
+  /** Terraced, when the markup could not be finished here: the oblique image, then the plan. */
+  images?: TerracedImage[];
+  /** Terraced: stage timings (ms), for diagnostics. */
+  timing?: Record<string, number>;
   /** Clock request: the formatted local time. */
   time?: string;
   ms?: number;
@@ -68,6 +102,7 @@ export interface ToneResponse {
 const grids = new Map<string, { cols: number; rows: number; data: Int16Array }>();
 const surfaces = new Map<string, Surface>();
 const lattices = new Map<string, Lattice>();
+const terraces = new Map<string, Geometry>();
 const contours = new Map<string, Promise<ContoursV2>>();
 
 function loadContours(url: string): Promise<ContoursV2> {
@@ -93,7 +128,7 @@ function touch(id: string) {
   recent.unshift(id);
   const keep = new Set(recent.slice(0, KEEP));
   recent.length = Math.min(recent.length, KEEP);
-  for (const m of [surfaces, lattices] as Map<string, unknown>[]) for (const k of m.keys()) if (!keep.has(k.slice(0, k.indexOf(":")))) m.delete(k);
+  for (const m of [surfaces, lattices, terraces] as Map<string, unknown>[]) for (const k of m.keys()) if (!keep.has(k.slice(0, k.indexOf(":")))) m.delete(k);
 }
 
 function surf(id: string, g: { cols: number; rows: number; data: Int16Array }, sigma: number) {
@@ -138,6 +173,61 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
     const g = grids.get(r.id);
     if (!g) throw new Error("no elevation for " + r.id);
     touch(r.id);
+    if (r.terraced) {
+      const j = r.terraced;
+      const c = r.svg ? loadContours(r.svg.contours) : null;
+      const timing: Record<string, number> = {};
+      let t = performance.now();
+      const lap = (k: string) => {
+        const n = performance.now();
+        timing[k] = Math.round((n - t) * 10) / 10;
+        t = n;
+      };
+      const gk = `${r.id}:${specKey(j.spec)}`;
+      let geo = terraces.get(gk);
+      if (!geo) {
+        terraces.set(gk, (geo = geometry(g.data, g.cols, g.rows, j.spec)));
+        lap("geometry");
+      }
+      const L = lighting(geo, j.palette, j.sky);
+      lap("shadow");
+      const whole = { x: 0, y: 0, w: g.cols, h: g.rows };
+      const views = [image(geo, L, { scale: j.scale, view: whole, yc: j.yc })];
+      lap("oblique");
+      if (j.plan) {
+        views.push(image(geo, L, { scale: j.plan, view: whole, yc: j.yc, tilt: 0 }));
+        lap("plan");
+      }
+      const hrefs: (string | null)[] = [];
+      for (const v of views) hrefs.push(await encode(v.rgba, v.w, v.h));
+      lap("encode");
+      if (hrefs.every(Boolean) && r.svg && c) {
+        try {
+          const [ob, pl] = views;
+          const svg = renderSvg(await c, r.svg.study, treatmentFor(r.id, "terraced"), {
+            grid: !r.svg.lean,
+            secondaries: !r.svg.lean,
+            primaries: !r.svg.lean,
+            inks: TERRACED_INKS,
+            raster: { href: hrefs[0]!, ...ob.place },
+            terraced: { plan: pl ? { href: hrefs[1]!, ...pl.place } : undefined },
+          });
+          lap("svg");
+          post({ seq: r.seq, svg, ms: performance.now() - t0, timing });
+          return;
+        } catch {
+          /* contours unavailable here: hand back the images */
+        }
+      }
+      const images: TerracedImage[] = views.map((v, i) =>
+        hrefs[i] ? { href: hrefs[i]!, w: v.w, h: v.h, place: v.place } : { rgba: v.rgba, w: v.w, h: v.h, place: v.place },
+      );
+      post(
+        { seq: r.seq, images, ms: performance.now() - t0, timing },
+        images.flatMap((im) => (im.rgba ? [im.rgba.buffer] : [])),
+      );
+      return;
+    }
     if (r.raster) {
       const j = r.raster;
       const c = r.svg ? loadContours(r.svg.contours) : null; // in flight while the plate is lit
