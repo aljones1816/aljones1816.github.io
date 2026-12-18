@@ -16,14 +16,16 @@
  *
  * Limits (documented, stylistic):
  *  - altitude is clamped to [MIN_ALT, 89.9]°: below 2° the rays would cross the whole plate;
- *  - the reach is capped at MAX_REACH_STEPS × step horizontally (≈ 69 % of the frame depth at
- *    the default step), so a sun near the horizon lays long directional shadows without flooding
- *    the plate. (The reference capped at ≈ 3.9 steps; production keeps more of the real length.)
+ *  - the reach is capped at MAX_REACH_STEPS × step horizontally: the approved reference's own
+ *    reach (its march stopped at ≈ 0.338 domain units, ≈ 4.5 of its 0.0747 shelf heights). The
+ *    relief is exaggerated (a shelf is ≈ 24 grid units tall), so uncapped real low-sun shadows
+ *    would turn every winter morning into a shadow map; the sun's direction and altitude stay
+ *    real, and the shadows still lengthen as it sinks, up to this reach.
  */
 import { TIERS, WATER, type Light, type TierGrid } from "./types.ts";
 
 export const MIN_ALT = 2;
-export const MAX_REACH_STEPS = 8;
+export const MAX_REACH_STEPS = 4.5;
 /** Soft clearance edge, in steps (reference .045 / .172). */
 export const EDGE_STEPS = 0.26;
 

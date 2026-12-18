@@ -4,7 +4,7 @@
  * By day the sun, at full strength above 3° and fading smoothly to nothing at the horizon (so the
  * long dawn shadows arrive gradually rather than switching on). Only once the sun is below the
  * horizon, the moon if it is up: strength = illuminated fraction × smoothstep over its first 10°
- * of altitude. Neither up (or no sky): no light, and the plate keeps only its sculptural base
+ * of altitude × sky.night, so moon shadows fade in through civil twilight. Neither up (or no sky): no light, and the plate keeps only its sculptural base
  * (permanent wall contrast, no cast shadow). Nothing is invented. `night` passes through
  * sky.night (civil-twilight crossfade) for the grade.
  */
@@ -28,7 +28,10 @@ export function skyLight(sky: Sky | null): { light: Light | null; night: number 
     return { light: strength > 0 ? { azimuth: sun.azimuth, altitude: sun.altitude, strength } : null, night };
   }
   if (moon.altitude > 0) {
-    const strength = moon.fraction * smooth(0, MOON_FULL, moon.altitude);
+    // × night: the moon's shadows fade in through civil twilight as the sun's have faded out,
+    // instead of switching on at full strength the moment the sun sets (a moon already high at
+    // sunset jumped from no shadow to ≈ 0.7 between two frames).
+    const strength = moon.fraction * smooth(0, MOON_FULL, moon.altitude) * night;
     if (strength > 0) return { light: { azimuth: moon.azimuth, altitude: moon.altitude, strength }, night };
   }
   return { light: null, night };

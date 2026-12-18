@@ -253,8 +253,9 @@ The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md
 `render/terraced/` (quantize, shadow, light, raster, palettes; `plate.ts` chains them, pure).
 
 - **Spec per study** (`render/terraced/studies.ts`): a fixed domain `lo`/`hi`/`gamma`, five
-  thresholds, land-only smoothing `sigma` (3–3.5 cells) and `step = STEP_OF_FRAME × 284` grid
-  units per tier; the metres at which each tier begins are written beside each study. Optional
+  thresholds, land-only smoothing `sigma` (3–5 cells) and `step = STEP_OF_FRAME × 284 × stepK`
+  grid units per tier (`stepK`, default 1, is the optional per-landscape vertical scale: 0.6 for
+  Mount Desert Island, 0.65 for Casco Bay, whose compact relief otherwise stands in columns); the metres at which each tier begins are written beside each study. Optional
   `back` (composition only): the ground row shown at the frame centre moves that many units north
   (`terracedYc`). Palette from the manifest's biome / palette (`resolvePalette`).
 - **Worker** (`client/sun-worker.ts`, `terraced` job): the study's field and tier grid are built
@@ -276,6 +277,9 @@ The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md
   `render/static.ts` can write a terraced `static.svg` (no sky: no cast shadow, walls at their
   permanent contrast; whole grid depth over the frame's columns) when `DEFAULT_PRESET` is
   `"terraced"`: flipping the default is one line in `render/treatments.ts`.
+- **Cast shadows** follow the real sun or moon's azimuth and altitude, but their reach is held to
+  the approved reference's (`shadow.ts MAX_REACH_STEPS` = 4.5 steps): with the exaggerated
+  relief, uncapped winter shadows would cover most of the plate.
 - **Night** is provisional (owner review): the real moon casts the shadows (`skyLight`), and the
   pigments are darkened toward the ink by `gradeFor` (55 % × night, OKLab). Water stays paper.
 - Cost (Chromium, desktop, worker): resting plate ≈ 0.4–0.7 s on first light of a study

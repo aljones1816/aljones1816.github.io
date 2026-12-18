@@ -4,7 +4,7 @@
  * Each study has a fixed TerraceSpec (types.ts): never per frame, never per hour. The domain was
  * started from defaultSpec over the frame + drift footprint (σ 2: lo = p1, hi = p99.5 of land)
  * and then curated by eye against the approved mock (terrain/reference/terraced/):
- *  - sigma: real 120 m cells are far rougher than the mock's synthetic field; σ ≈ 3 cells (land
+ *  - sigma: real 120 m cells are far rougher than the mock's synthetic field; σ 3–5 cells (land
  *    only, before quantisation) turns one-cell spires and slivers into broad shelves while
  *    keeping coastlines, crests and valleys;
  *  - hi above the footprint's p99.5 (as the reference's ×0.89 does), so the navy top tiers stay
@@ -16,6 +16,11 @@
  * (quantize.ts boundaryMetres). The boundary metres are written beside each study; tier 0 is
  * all land below the first. Water / NoData is never a shelf. The shelves are a stylised relief:
  * each tier is one flat plate of height step (grid units), not to scale.
+ *
+ * `stepK` (optional, default 1): the per-landscape vertical scale the brief allows. The shelf
+ * step is STEP_OF_FRAME × frame height × stepK. Steep, compact relief (Mount Desert Island's
+ * domes, Casco Bay's islands) at the full step stacks into thin columns; a lower step keeps
+ * them broad plates. It never adds relief: the tiers come from the same fixed domain.
  *
  * `back` (grid units, optional): composition only. The oblique camera compresses ground depth by
  * cos 25°, so the frame sees ≈ 10 % more ground than its plan window; on inland grids that runs
@@ -36,38 +41,45 @@ const step = STEP_OF_FRAME * FRAME_H; // ≈ 24.37 grid units per tier
 interface StudySpec {
   spec: TerraceSpec;
   back?: number;
+  stepK?: number;
 }
 
-const s = (lo: number, hi: number, sigma: number, gamma = 1, back = 0): StudySpec => ({
-  spec: { lo, hi, gamma, thresholds: EVEN, sigma, step },
+const s = (lo: number, hi: number, sigma: number, gamma = 1, back = 0, stepK = 1): StudySpec => ({
+  spec: { lo, hi, gamma, thresholds: EVEN, sigma, step: step * stepK },
   back,
+  stepK,
 });
 
 export const TERRACED: Record<string, StudySpec> = {
-  // Lake Travis: dissected limestone hills 184–400 m (p1–p99.5 at σ 2) over 115 m cells.
-  // Tiers begin at 228, 267, 305, 343, 382 m. σ 3.5: the most dissected study. back 32: the
-  // drift runs south (+16), toward the grid's front edge.
-  "lake-travis-01": s(190, 420, 3.5, 1, 32),
+  // Lake Travis: dissected limestone hills 184–400 m (p1–p99.5 at σ 2) over 115 m cells, the
+  // reservoir at 208 m. σ 5 and γ 1.3: the valley floor and lower benches become broad tier
+  // 0–2 shelves around the lake and only the divides reach the upper tiers, instead of every
+  // small hill crossing every boundary (a camouflage mosaic at σ 3.5). Tiers begin at 264, 306,
+  // 343, 377, 409 m. back 32: the drift runs south (+16), toward the grid's front edge.
+  "lake-travis-01": s(205, 440, 5, 1.3, 32),
   // Santa Ynez: sea level to the crest (p99.5 1644 m, max 1753 at σ 2) at 120 m cells.
   // Tiers begin at 304, 603, 903, 1202, 1501 m: the top tier only on the crest's summits.
   // back 40: the crest sits mid-plate instead of under the upper mist (the sea in front).
   "santa-ynez-crest-01": s(5, 1800, 3, 1, 40),
   // Mount Desert Island: most land is 0–50 m, the granite domes rise to 466 m (Cadillac).
-  // σ 3.5: the domes are steep, and lighter smoothing stacks them into spires.
-  // γ 0.8 lifts the domes' flanks into the middle tiers, while islets below 44 m stay flat
-  // tier 0. Tiers begin at 44, 103, 169, 242, 319 m.
-  "mount-desert-island-01": s(2, 400, 3.5, 0.8),
+  // σ 3.5, step × 0.6: at the full step the domes stacked into thin candles. hi 470 (above the
+  // smoothed maximum) keeps the upper boundaries to the real summits; γ 0.8 lifts the domes'
+  // flanks into the middle tiers while islets below 52 m stay flat tier 0.
+  // Tiers begin at 52, 121, 199, 284, 375 m.
+  "mount-desert-island-01": s(2, 470, 3.5, 0.8, 0, 0.6),
   // Colorado River: canyonlands 129–342 m over 95 m cells, the escarpment to the plain.
-  // Tiers begin at 168, 206, 245, 283, 322 m. back 30: an inland grid; keeps its front edge in
-  // the lower mist.
-  "colorado-river-01": s(129, 360, 3, 1, 30),
+  // σ 5, γ 1.2: the plain and the river's valley read as broad low shelves under the
+  // escarpment. Tiers begin at 192, 232, 269, 304, 338 m. back 30: an inland grid; keeps its
+  // front edge low.
+  "colorado-river-01": s(140, 370, 5, 1.2, 30),
   // Point Arguello: coastal terraces to Tranquillon ridge (p99.5 488 m, max 573 at σ 2).
   // Tiers begin at 95, 180, 265, 350, 435 m. back 20: Tranquillon ridge mid-plate.
   "point-arguello-01": s(10, 520, 3, 1, 20),
   // Casco Bay: drowned ridges, 0–150 m (p99.5 111 m at σ 2). γ 0.85 spreads the low islands
-  // and peninsulas over the lower tiers; islets below 16 m stay flat tier 0. Tiers begin at 16,
-  // 34, 54, 75, 97 m; the upper tiers occur only on the inland hills, as the relief allows.
-  "casco-bay-01": s(2, 120, 3, 0.85),
+  // and peninsulas over the lower tiers; islets below 18 m stay flat tier 0. step × 0.65: the
+  // islands are small, and at the full step they stood as columns. Tiers begin at 18, 37, 59,
+  // 81, 105 m; the upper tiers occur only on the inland hills, as the relief allows.
+  "casco-bay-01": s(2, 130, 3, 0.85, 0, 0.65),
 };
 
 const FALLBACK = s(0, 1000, 3);

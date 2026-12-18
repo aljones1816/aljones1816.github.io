@@ -17,8 +17,10 @@ test("specs are fixed, valid and keep the approved riser proportion", () => {
     assert.ok(spec.gamma > 0, id);
     assert.equal(spec.thresholds.length, 5, id);
     for (let k = 1; k < 5; k++) assert.ok(spec.thresholds[k] > spec.thresholds[k - 1], id);
-    assert.ok(spec.sigma >= 2 && spec.sigma <= 3.5, `${id} sigma ${spec.sigma}`);
-    assert.equal(spec.step, STEP_OF_FRAME * FRAME_H, id);
+    assert.ok(spec.sigma >= 2 && spec.sigma <= 5, `${id} sigma ${spec.sigma}`);
+    const k = TERRACED[id].stepK ?? 1;
+    assert.ok(k > 0.4 && k <= 1, `${id} stepK ${k}`);
+    assert.ok(Math.abs(spec.step - STEP_OF_FRAME * FRAME_H * k) < 1e-9, id);
     // Boundaries in metres rise, and a value at each boundary is in the tier above it.
     const b = boundaryMetres(spec);
     for (let k = 0; k < 5; k++) {

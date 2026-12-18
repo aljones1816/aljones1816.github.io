@@ -221,3 +221,11 @@ test("light: sun by day, the real moon by night, nothing invented", () => {
   assert.ok((crescent.light?.strength ?? 0) <= 0.15);
   assert.equal(skyLight(sky(-30, -10, 1, 1)).light, null, "moon down: no light");
 });
+
+test("light: no jump at sunset; moon shadows fade in through civil twilight", () => {
+  const justSet = skyLight(sky(-0.1, 45, 0.7, 0.001)).light;
+  assert.ok((justSet?.strength ?? 0) < 0.01, `just after sunset ${justSet?.strength}`);
+  const mid = skyLight(sky(-3, 45, 0.7, 0.5)).light?.strength ?? 0;
+  const dark = skyLight(sky(-8, 45, 0.7, 1)).light?.strength ?? 0;
+  assert.ok(mid > 0.2 && mid < dark, `${mid} < ${dark}`);
+});
