@@ -209,6 +209,8 @@ const PLAN_MAX_PX = 4.5e6;
 /** Device-matched scales are rounded up to this step, so a resize rarely changes them. */
 const SCALE_STEP = 0.5;
 const SCALE_MIN = 2;
+/** The scale each layer's terraced plate was last drawn at (a resize redraws when it changes). */
+const drawnScale = new WeakMap<Layer, number>();
 
 /** Image pixels per grid unit for the plate as the device draws it: the stage is the study's
  * frame (view.w grid units across, overhanging the plate where it is cropped to fit), so one
@@ -497,7 +499,9 @@ export async function attachLive(layer: Layer): Promise<void> {
   // contours itself; the page fetches them only to draw the plate on its own.
   const contours = isRaster(lightState.preset) || isTerraced(lightState.preset) ? null : loadContours(s);
   const terraced = isTerraced(lightState.preset);
-  const lit = await light(s, sky, saveData(), terraced ? terracedScales(layer) : undefined);
+  const px = terraced ? terracedScales(layer) : undefined;
+  const lit = await light(s, sky, saveData(), px);
+  if (px) drawnScale.set(layer, px.scale);
   const c = lit.markup ? null : await (contours ?? loadContours(s));
   if (layer.live) return;
   const svg = build(c, s, lit);
@@ -518,9 +522,9 @@ export async function attachLive(layer: Layer): Promise<void> {
 
 /** Keep the light current: every two minutes, while this layer is on screen. Returns a stop. */
 export function startClock(layer: Layer, fig: HTMLElement): () => void {
-  if (lightState.fixed || saveData()) return () => {};
+  if (saveData()) return () => {};
   let busy = false;
-  const tick = async () => {
+  const tick = async (force = false) => {
     // Held while the sun slider is in use: it hands the plate back to the clock when done.
     if (busy || lightState.scrub || document.hidden || !layer.live || !layer.el.isConnected) return;
     const s = layer.study;
@@ -533,13 +537,15 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
       Math.abs(sky.sun.azimuth - last.sun.azimuth) > 0.3 ||
       Math.abs(sky.moon.altitude - last.moon.altitude) > 0.3 ||
       Math.abs(sky.night - last.night) > 0.01;
-    if (!moved) return;
+    if (!moved && !force) return;
     busy = true;
     try {
-      const lit = await light(s, sky, false, isTerraced(lightState.preset) ? terracedScales(layer) : undefined);
+      const px = isTerraced(lightState.preset) ? terracedScales(layer) : undefined;
+      const lit = await light(s, sky, false, px);
       const c = lit.markup ? null : await loadContours(s);
       if (!layer.el.isConnected || !layer.live) return;
       crossfade(layer, build(c, s, lit), layer.live);
+      if (px) drawnScale.set(layer, px.scale);
       layer.sky = sky;
       lightState.sky = sky;
     } catch {
@@ -548,13 +554,30 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
       busy = false;
     }
   };
-  const id = setInterval(tick, UPDATE_MS);
-  const onVis = () => !document.hidden && tick();
+  // The terraced plate is drawn at the device's resolution: when a rotation or resize changes the
+  // scale it needs, redraw it (debounced; the same sky, so only the pixel density changes).
+  let ro: ResizeObserver | null = null;
+  let rt = 0;
+  if (typeof ResizeObserver === "function") {
+    ro = new ResizeObserver(() => {
+      clearTimeout(rt);
+      rt = window.setTimeout(() => {
+        if (!isTerraced(lightState.preset) || !layer.live) return;
+        const want = terracedScales(layer).scale;
+        if (want !== drawnScale.get(layer)) void tick(true);
+      }, 400);
+    });
+    ro.observe(layer.stage);
+  }
+  const id = lightState.fixed ? 0 : window.setInterval(() => void tick(), UPDATE_MS);
+  const onVis = () => !document.hidden && !lightState.fixed && tick();
   document.addEventListener("visibilitychange", onVis);
   layer.tick = tick;
   return () => {
     layer.tick = undefined;
-    clearInterval(id);
+    if (id) clearInterval(id);
+    clearTimeout(rt);
+    ro?.disconnect();
     document.removeEventListener("visibilitychange", onVis);
   };
 }

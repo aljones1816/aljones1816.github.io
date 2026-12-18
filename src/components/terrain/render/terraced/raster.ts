@@ -30,7 +30,7 @@ import { CAST_MAX, TIERS, TILT_DEG, WATER, type Field, type RenderOptions, type 
 export const WALL = { base: 0.38, facing: 0.11, cast: 0.17, min: 0.17, max: 0.65 } as const;
 /** The lip: a thin band at the top of each riser, blended toward the ink by `blend`; thickness
  * as a fraction of the projected riser (reference ≈ 1.5–2 px of a 30 px riser at 1050 px). */
-export const LIP = { blend: 0.36, ofRiser: 0.06 } as const;
+export const LIP = { blend: 0.36, over: 0.08, ofRiser: 0.06 } as const;
 /** Print grain: ± amplitude (0–255 units, reference ±2.5) on a lattice of `perUnit` cells per
  * grid unit in artwork coordinates — fixed to the plate, never to pixels or time. Land only. */
 export const GRAIN = { amp: 2.5, perUnit: 3 } as const;
@@ -190,7 +190,6 @@ export function renderTerraces(f: Field, spec: TerraceSpec, o: RenderOptions): T
   // The grade arrives finished (palettes.ts gradeFor applies the provisional night darkening);
   // the renderer never re-grades it.
   const pig: RGB[] = g.pigments.slice(0, TIERS);
-  const lipCol = pig.map((p) => mixc(p, ink, LIP.blend));
 
   // ── Field access (cached per Field).
   const P = prepare(f);
@@ -313,6 +312,7 @@ export function renderTerraces(f: Field, spec: TerraceSpec, o: RenderOptions): T
     }
   };
   const wallCol: RGB = [0, 0, 0];
+  const lipC: RGB = [0, 0, 0];
   /** The riser from level l − 1 up to l at ground row y; tUp = the shelf directly behind it. */
   const wall = (l: number, y: number, tUp: number, coastal: boolean) => {
     const a = A + y * kY - l * step * kZ;
@@ -340,7 +340,13 @@ export function renderTerraces(f: Field, spec: TerraceSpec, o: RenderOptions): T
     wallCol[2] = p[2] + (ink[2] - p[2]) * d;
     const lip = Math.min(lipPx, b - a);
     spanFlat(a + lip, b, wallCol); // nearer (lower on screen) first
-    spanFlat(a, a + lip, lipCol[l]);
+    // The lip is the darkest line of the cut: never lighter than the wall below it or a shadowed
+    // shelf above it (a fixed lip read as a lit contour line across cast shadows).
+    const dl = d + LIP.over > LIP.blend ? d + LIP.over : LIP.blend;
+    lipC[0] = p[0] + (ink[0] - p[0]) * dl;
+    lipC[1] = p[1] + (ink[1] - p[1]) * dl;
+    lipC[2] = p[2] + (ink[2] - p[2]) * dl;
+    spanFlat(a, a + lip, lipC);
   };
 
   // Segment state for the column walk (see below).
