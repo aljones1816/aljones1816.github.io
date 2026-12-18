@@ -1,0 +1,59 @@
+{
+  "paper": "#EEECE2",
+  "annotation": "#A84932",
+  "foreground": "#294747",
+  "fallback": "modernist",
+  "palettes": {
+    "modernist": {
+      "name": "California Modernist",
+      "biomes": ["mediterranean", "chaparral", "coastal_scrub"],
+      "pigments": ["#E5D8B5", "#D6B253", "#C68139", "#B94D3B", "#4D5B75", "#23374E"],
+      "shadowInk": "#18293E",
+      "suggestedLandscape": "Santa Ynez Mountains"
+    },
+    "maritime": {
+      "name": "Maritime Cyanotype",
+      "biomes": ["temperate_coastal", "coastal_forest", "rocky_coast"],
+      "pigments": ["#DCD7BD", "#A8C1C9", "#719BBD", "#456F9E", "#304B80", "#202E55"],
+      "shadowInk": "#141E3D",
+      "suggestedLandscape": "Maine coast"
+    },
+    "limestone": {
+      "name": "Limestone & Sienna",
+      "biomes": ["semi_arid_woodland", "savanna", "limestone_hills"],
+      "pigments": ["#E5D4AD", "#D6B17E", "#C58A55", "#A85339", "#78372E", "#48272C"],
+      "shadowInk": "#39232B",
+      "suggestedLandscape": "Texas Hill Country"
+    },
+    "spruce": {
+      "name": "Spruce & Moss",
+      "biomes": ["temperate_forest", "mixed_forest", "boreal_forest"],
+      "pigments": ["#DACFAA", "#ADB58C", "#739573", "#376955", "#1A4137", "#132D2B"],
+      "shadowInk": "#0F2723"
+    },
+    "desert": {
+      "name": "Desert Lithograph",
+      "biomes": ["desert", "xeric_shrubland", "badlands"],
+      "pigments": ["#E9DCBA", "#D9BD83", "#B67D4B", "#A45241", "#805057", "#483848"],
+      "shadowInk": "#31263B"
+    },
+    "alpine": {
+      "name": "Alpine Mineral",
+      "biomes": ["alpine", "tundra", "highland"],
+      "pigments": ["#E4DFD1", "#C3C8BE", "#9CAAB1", "#738C9D", "#4E6880", "#303F59"],
+      "shadowInk": "#222F46"
+    },
+    "prairie": {
+      "name": "Prairie Press",
+      "biomes": ["grassland", "prairie", "steppe"],
+      "pigments": ["#E7D9B4", "#C9B375", "#A69655", "#87724D", "#615D55", "#394B4B"],
+      "shadowInk": "#273C40"
+    },
+    "pacific": {
+      "name": "Pacific Copper",
+      "biomes": ["temperate_rainforest", "wet_coastal_forest", "oceanic"],
+      "pigments": ["#DFC9A2", "#B6AE79", "#729C91", "#397D85", "#245260", "#18363F"],
+      "shadowInk": "#102B38"
+    }
+  }
+}
