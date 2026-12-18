@@ -109,10 +109,17 @@ test("cast shadow: east sun shades the west side, west sun the east; a shelf nev
 test("cast shadow length shortens as the real sun climbs (≈ rise / tan altitude)", () => {
   const g = tiers(plateau());
   const len = (alt: number) => shadowRow(castShadow(g, 2, sunAt(90, alt)), 60, 30).slice(0, 20).filter((v) => v > 0.5).length;
-  const low = len(20), high = len(50);
+  const low = len(40), high = len(65);
   assert.ok(low > high, `${low} > ${high}`);
-  assert.ok(Math.abs(low - 6 / Math.tan((20 * Math.PI) / 180)) <= 2.5, `low ${low}`);
-  assert.ok(Math.abs(high - 6 / Math.tan((50 * Math.PI) / 180)) <= 2, `high ${high}`);
+  assert.ok(Math.abs(low - 6 / Math.tan((40 * Math.PI) / 180)) <= 2, `low ${low}`);
+  assert.ok(Math.abs(high - 6 / Math.tan((65 * Math.PI) / 180)) <= 2, `high ${high}`);
+});
+
+test("near the horizon the shadow reach is held to the approved reference's (≈ 4.5 steps)", () => {
+  const g = tiers(plateau());
+  const row = shadowRow(castShadow(g, 2, sunAt(90, 3)), 60, 30);
+  const reach = row.slice(0, 20).filter((v) => v > 0.05).length;
+  assert.ok(reach >= 7 && reach <= 10, `reach ${reach} cells for a 2-unit step`);
 });
 
 test("cast shadow crosses onto lower shelves (it lands on a flat tier-1 terrace below a tier-4 block)", () => {
