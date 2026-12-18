@@ -34,6 +34,9 @@ export interface StudyData {
   marker: [number, number];
   markerLabel: string | null;
   markerElevation: number | null;
+  /** Curated biome key and optional palette override from the manifest (resolved by terraced/palettes.ts). */
+  biome: string | null;
+  paletteId: string | null;
   interval: number;
   indexInterval: number;
   min: number;

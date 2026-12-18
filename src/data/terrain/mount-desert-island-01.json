@@ -141,6 +141,7 @@
     },
     "markerLabel": "Cadillac Mountain",
     "markerElevation": 461.7,
+    "biome": "rocky_coast",
     "palette": null
   },
   "assets": {

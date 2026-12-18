@@ -131,6 +131,8 @@ Order in `studies.yaml` is the order in `index.json` (Study 01, 02, … and the 
 | `simplify`, `min_ring_area` | simplification tolerance (grid units), minimum ring area (cells²) |
 | `bands` | `[]` (default), `auto`, or up to 4 `[from, to]` in metres (`to: null` = to the top) |
 | `marker` | `{lonlat, snap: max, radius_m, label}`; omitted = highest land in the viewport |
+| `biome` | curated artistic biome key (e.g. `mediterranean`, `rocky_coast`); written to `composition.biome`; picks the palette, see `docs/TERRAIN_CONTRACT.md` |
+| `palette` | optional explicit palette id override (`composition.palette`); an unknown id fails the site build |
 | `expect` | `[min, max]` plausible marker elevation, checked by `verify.py` |
 | `flat_lakes`, `lake_min_area_m2` | hydro-flattened water detection |
 | `style` | candidate-sheet render only (production art direction lives in the render layer) |

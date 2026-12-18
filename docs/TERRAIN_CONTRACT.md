@@ -212,7 +212,8 @@ can drift through real terrain without running off the data.
     "drift": { "dx": 40, "dy": -12 },      // total ambient translation over one cycle, grid units; must stay inside the grid
     "cycleSeconds": 180,                   // one full ambient cycle, out and back (SPEC §6.5: 60–180 s)
     "marker": { "x": 210, "y": 140 },      // resting survey marker position, grid units (a meaningful point: a summit, a confluence)
-    "palette": null                        // optional named palette override
+    "biome": "mediterranean",              // curated artistic biome key (see Palettes below); null/absent → fallback palette
+    "palette": null                        // optional explicit palette id; wins over biome, unknown id fails the build
   },
 
   "assets": {
@@ -222,6 +223,28 @@ can drift through real terrain without running off the data.
   }
 }
 ```
+
+## Palettes and biomes (terraced relief)
+
+`src/components/terrain/render/terraced/palettes.json` is the versioned catalog (six pigments,
+lowest to highest elevation, plus a shadow ink per palette; `palettes.ts` validates it on import).
+Each manifest carries a human-curated `composition.biome` (chosen once, never inferred from the
+terrain or a remote service) and an optional `composition.palette` override. Both are copied from
+the study's entry in `terrain/pipeline/studies.yaml` by `build.py`.
+
+Resolver (`resolvePalette`): an explicit known `palette` id wins; an unknown explicit id throws
+(`studies.ts` runs it for every study, so it fails the build); otherwise the biome is normalised
+(trim, lowercase, runs of whitespace/hyphens to `_`) and matched against the palettes' `biomes`;
+an unknown or missing biome falls back to California Modernist. Biome keys are unique across
+palettes. The biome taxonomy is an artistic grouping, not a scientific biome classification.
+
+Only California Modernist is approved art direction. The other seven palettes, and the provisional
+night grade (pigments mixed 55 % x night toward the shadow ink in OKLab), are proposals pending
+owner review. `StudyData` exposes `biome` and `paletteId` to the client.
+
+Current assignments: santa-ynez-crest-01 `mediterranean`, point-arguello-01 `coastal_scrub`
+(Modernist); mount-desert-island-01 `rocky_coast`, casco-bay-01 `temperate_coastal` (Maritime
+Cyanotype); lake-travis-01, colorado-river-01 `limestone_hills` (Limestone & Sienna).
 
 ## `contours.json` (version 3)
 

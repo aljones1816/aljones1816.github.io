@@ -14,6 +14,7 @@ import type { StudyData } from "./client/types";
 import { markerPercent } from "./client/geom";
 import { compose } from "./render/study";
 import { treatmentFor } from "./render/treatments";
+import { resolvePalette } from "./render/terraced/palettes.ts";
 
 interface Manifest {
   id: string;
@@ -40,6 +41,8 @@ interface Manifest {
     marker: { x: number; y: number };
     markerLabel?: string | null;
     markerElevation?: number | null;
+    biome?: string | null;
+    palette?: string | null;
   };
   assets: { staticArtwork: string; contours: string; elevationGrid: string };
 }
@@ -95,6 +98,8 @@ export function loadStudies(): StudyData[] {
     const sigma = Number(m.processing.smoothing?.match(/sigma=([\d.]+)/)?.[1] ?? 1.5);
     const n = i + 1;
     const elev = c.markerElevation ?? null;
+    // Fails the build on an unknown explicit palette id; a missing biome falls back to Modernist.
+    resolvePalette({ biome: c.biome ?? null, paletteId: c.palette ?? null });
     const study: StudyData = {
       id,
       n,
@@ -117,6 +122,8 @@ export function loadStudies(): StudyData[] {
       marker: [c.marker.x, c.marker.y],
       markerLabel: c.markerLabel ?? null,
       markerElevation: elev,
+      biome: c.biome ?? null,
+      paletteId: c.palette ?? null,
       interval: m.elevation.contourInterval,
       indexInterval: m.elevation.indexContourInterval,
       min: m.elevation.min,

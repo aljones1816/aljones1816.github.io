@@ -330,7 +330,8 @@ def build_study(s: dict, *, production: bool, out_root: str) -> dict:
             "marker": marker,
             "markerLabel": s.get("marker", {}).get("label"),
             "markerElevation": round(marker_elev, 1),
-            "palette": None,
+            "biome": s.get("biome"),
+            "palette": s.get("palette"),
         },
         "assets": {
             "staticArtwork": f"/terrain/{sid}/static.svg",

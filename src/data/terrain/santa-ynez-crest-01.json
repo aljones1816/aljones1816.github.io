@@ -173,6 +173,7 @@
     },
     "markerLabel": "La Cumbre Peak",
     "markerElevation": 1198.4,
+    "biome": "mediterranean",
     "palette": null
   },
   "assets": {

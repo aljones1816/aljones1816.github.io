@@ -23,6 +23,7 @@ defaults:
 
 studies:
   - id: lake-travis-01
+    biome: limestone_hills        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
     region: texas-hill-country
     title: Lake Travis
     caption: Lake Travis, Texas Hill Country
@@ -43,6 +44,7 @@ studies:
       (candidate tx-a).
 
   - id: santa-ynez-crest-01
+    biome: mediterranean        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
     region: santa-barbara
     title: Santa Ynez Mountains
     caption: Santa Ynez Mountains, California
@@ -62,6 +64,7 @@ studies:
       the crest (candidate sb-b).
 
   - id: mount-desert-island-01
+    biome: rocky_coast        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
     region: coastal-maine
     title: Mount Desert Island
     caption: Mount Desert Island, Maine
@@ -82,6 +85,7 @@ studies:
       80 m view of the island alone (candidate me-c).
 
   - id: colorado-river-01
+    biome: limestone_hills        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
     region: texas-hill-country
     title: Colorado River, Balcones Escarpment
     caption: Colorado River, Texas Hill Country
@@ -102,6 +106,7 @@ studies:
       one meander (candidate tx-b). Shifted east of the Lake Travis study so the two do not overlap.
 
   - id: point-arguello-01
+    biome: coastal_scrub        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
     region: santa-barbara
     title: Point Arguello
     caption: Point Arguello, California
@@ -121,6 +126,7 @@ studies:
       the places the studies come from. Marker = highest land in view.
 
   - id: casco-bay-01
+    biome: temperate_coastal        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
     region: coastal-maine
     title: Casco Bay
     caption: Casco Bay, Maine

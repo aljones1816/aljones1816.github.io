@@ -103,6 +103,7 @@
     },
     "markerLabel": null,
     "markerElevation": 42.4,
+    "biome": "temperate_coastal",
     "palette": null
   },
   "assets": {
