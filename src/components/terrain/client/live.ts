@@ -9,7 +9,8 @@
  * minutes as the sky moves; dusk and night are part of the same continuous palette. The
  * drawing covers the whole processing grid, so the composition can drift and Explore can pan
  * and zoom across real terrain; hairlines and the survey grid are drawn too, hidden until
- * Explore.
+ * Explore. (The terraced relief's oblique image covers the frame over its drift, at the
+ * device's own resolution; its plan view, drawn on entering Explore, the whole grid.)
  */
 import type { Layer } from "./layer";
 import type { StudyData } from "./types";
@@ -18,8 +19,9 @@ import { loadElevation } from "./elevation";
 import { lightState, now } from "./light-state";
 import { renderSvg, type ContoursV2, type RenderOptions, type RenderStudy, type ShadeLayer } from "../render/svg";
 import { isRaster, isTerraced, treatmentFor, type RasterPreset } from "../render/treatments";
-import { TERRACED_INKS, terracedSpec, terracedYc } from "../render/terraced/studies";
+import { TERRACED_INKS, obliqueView, terracedSpec, terracedYc } from "../render/terraced/studies";
 import { resolvePalette } from "../render/terraced/palettes";
+import { TIERS, TILT_DEG } from "../render/terraced/types";
 import { planPlate, type ToneJob } from "../render/plate";
 import { inks, styleFor, toneSampler, weights } from "../render/ramp";
 import { localClock, skyAt, skyCaptionAt, skyPhrase, type Sky } from "../render/sun";
@@ -200,17 +202,48 @@ async function rasterFor(
 /** Explore has been entered: from then on terraced plates carry their plan view too (drawn
  * lazily, so the resting plate never pays for it). */
 let planWanted = false;
-/** Pixels per grid unit of the plan view (Explore zooms to 4×; the contours carry detail). */
-const PLAN_SCALE = 2;
+/** Image budgets (pixels): the oblique image covers the frame over its drift, the plan view the
+ * whole grid (Explore pans and zooms across it). */
+const OBLIQUE_MAX_PX = 4.5e6;
+const PLAN_MAX_PX = 4.5e6;
+/** Device-matched scales are rounded up to this step, so a resize rarely changes them. */
+const SCALE_STEP = 0.5;
+const SCALE_MIN = 2;
 
-function terracedJob(s: StudyData, sky: Sky, scale: number, plan: boolean): TerracedJob {
+/** Image pixels per grid unit for the plate as the device draws it: the stage is the study's
+ * frame (view.w grid units across, overhanging the plate where it is cropped to fit), so one
+ * grid unit spans stage width × devicePixelRatio / view.w device pixels. Rounded up to
+ * SCALE_STEP; held to `budget` pixels over `area` grid units². */
+function deviceScale(layer: Layer, area: number, budget: number): number {
+  const s = layer.study;
+  const css = layer.stage.offsetWidth;
+  const want = css > 0 ? (css * (devicePixelRatio || 1)) / s.view.w : SCALE;
+  const up = Math.ceil(want / SCALE_STEP - 1e-6) * SCALE_STEP;
+  const cap = Math.floor(Math.sqrt(budget / area) / SCALE_STEP) * SCALE_STEP;
+  return Math.max(SCALE_MIN, Math.min(up, cap));
+}
+
+/** The oblique crop and both scales for a layer's terraced plates. */
+function terracedScales(layer: Layer): { scale: number; plan: number } {
+  const s = layer.study;
+  const spec = terracedSpec(s.id);
+  const v = obliqueView(spec, terracedYc(s.id, s.view), s.view, s.drift, s);
+  const t = (TILT_DEG * Math.PI) / 180;
+  const area = v.w * (v.h * Math.cos(t) + (TIERS - 1) * spec.step * Math.sin(t)); // the image, grid units²
+  return { scale: deviceScale(layer, area, OBLIQUE_MAX_PX), plan: deviceScale(layer, s.cols * s.rows, PLAN_MAX_PX) };
+}
+
+function terracedJob(s: StudyData, sky: Sky, scale: number, plan: number | undefined): TerracedJob {
+  const spec = terracedSpec(s.id);
+  const yc = terracedYc(s.id, s.view);
   return {
     sky,
-    spec: terracedSpec(s.id),
+    spec,
     palette: resolvePalette({ biome: s.biome, paletteId: s.paletteId }),
     scale,
-    yc: terracedYc(s.id, s.view),
-    plan: plan ? PLAN_SCALE : undefined,
+    view: obliqueView(spec, yc, s.view, s.drift, s),
+    yc,
+    plan,
   };
 }
 
@@ -221,8 +254,9 @@ async function terracedFor(
   sky: Sky,
   scale: number,
   lean: boolean,
+  plan?: number,
 ): Promise<{ markup?: string; opts?: RenderOptions; ms: number; timing?: Record<string, number> }> {
-  const job = terracedJob(s, sky, scale, planWanted && !lean);
+  const job = terracedJob(s, sky, scale, planWanted && !lean ? (plan ?? scale) : undefined);
   const opts = (imgs: { href: string; place: { x: number; y: number; w: number; h: number } }[]): RenderOptions => ({
     inks: TERRACED_INKS,
     raster: { href: imgs[0].href, ...imgs[0].place },
@@ -246,27 +280,57 @@ async function terracedFor(
   const geo = geometry(e.data, s.cols, s.rows, job.spec);
   const L = lighting(geo, job.palette, sky);
   const whole = { x: 0, y: 0, w: s.cols, h: s.rows };
-  const views = [image(geo, L, { scale, view: whole, yc: job.yc })];
+  const views = [image(geo, L, { scale, view: job.view ?? whole, yc: job.yc })];
   if (job.plan) views.push(image(geo, L, { scale: job.plan, view: whole, yc: job.yc, tilt: 0 }));
   const imgs = views.map((v) => ({ href: encodeHere(v.rgba, v.w, v.h), place: v.place }));
   return { opts: opts(imgs), ms: performance.now() - t0 };
 }
 
-/** Explore was entered on a terraced plate: make sure the live plate has its plan view (redrawn
- * once, for the sky it shows; the oblique image stays until it arrives). */
+/** The plan view alone (tilt 0, whole grid) for this sky: worker, else drawn here. */
+async function planImage(s: StudyData, sky: Sky, scale: number): Promise<{ href: string; place: { x: number; y: number; w: number; h: number }; timing?: Record<string, number> }> {
+  const job: TerracedJob = { ...terracedJob(s, sky, scale, scale), planOnly: true };
+  try {
+    const r = await ask(s, { jobs: [], terraced: job });
+    const im = r.images?.[0];
+    if (im) return { href: im.href ?? encodeHere(im.rgba!, im.w, im.h), place: im.place, timing: r.timing };
+  } catch {
+    /* below */
+  }
+  const e = await loadElevation(s);
+  const { geometry, image, lighting } = await import("../render/terraced/plate");
+  const geo = geometry(e.data, s.cols, s.rows, job.spec);
+  const v = image(geo, lighting(geo, job.palette, sky), { scale, view: { x: 0, y: 0, w: s.cols, h: s.rows }, yc: job.yc, tilt: 0 });
+  return { href: encodeHere(v.rgba, v.w, v.h), place: v.place };
+}
+
+/** Explore was entered on a terraced plate: give the live plate its plan view. Only the plan is
+ * drawn (for the sky the plate shows) and slipped in beside the oblique image, which Explore
+ * hides once it is there; the light clock's later plates carry both. */
 export async function ensurePlan(layer: Layer): Promise<void> {
   if (!isTerraced(lightState.preset)) return;
   planWanted = true;
-  if (!layer.live || layer.live.querySelector(".lt-plan")) return;
+  const live = layer.live;
+  if (!live || live.querySelector(".lt-plan")) return;
+  const ob = live.querySelector(".lt-oblique");
+  if (!ob) return; // an unlit plate: nothing to explore in plan
   const s = layer.study;
   const sky = layer.sky ?? skyFor(s);
   try {
-    const lit = await light(s, sky);
-    const c = lit.markup ? null : await loadContours(s);
-    if (!layer.el.isConnected || !layer.live || layer.live.querySelector(".lt-plan")) return;
-    crossfade(layer, build(c, s, lit), layer.live);
+    const t0 = performance.now();
+    const im = await planImage(s, sky, terracedScales(layer).plan);
+    if (!layer.el.isConnected || layer.live !== live || live.querySelector(".lt-plan")) return;
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "image");
+    el.setAttribute("href", im.href);
+    el.setAttribute("class", "lt-plan");
+    const f3 = (v: number) => String(+v.toFixed(3));
+    el.setAttribute("x", f3(im.place.x));
+    el.setAttribute("y", f3(im.place.y));
+    el.setAttribute("width", f3(im.place.w));
+    el.setAttribute("height", f3(im.place.h));
+    el.setAttribute("preserveAspectRatio", "none");
+    ob.after(el);
     const fig = layer.el.closest<HTMLElement>("[data-terrain]");
-    if (fig && lastTiming) fig.dataset.sunTiming = JSON.stringify(lastTiming);
+    if (fig) fig.dataset.planTiming = JSON.stringify({ ...im.timing, total: Math.round(performance.now() - t0) });
   } catch {
     /* Explore keeps the oblique plate */
   }
@@ -327,14 +391,14 @@ interface Lit {
 
 /** Light the study for this sky, under the current treatment. `bare` = no elevation download
  * (Save-Data, or it failed): an honest unlit plate in the right colours for the hour. */
-async function light(s: StudyData, sky: Sky, bare = false): Promise<Lit> {
+async function light(s: StudyData, sky: Sky, bare = false, px?: { scale: number; plan: number }): Promise<Lit> {
   const preset = lightState.preset;
   if (isTerraced(preset)) {
     const bareOpts: RenderOptions = { inks: TERRACED_INKS, terraced: {} };
     if (bare) return { opts: bareOpts, ms: 0, kind: "none" };
     try {
-      const r = await terracedFor(s, sky, SCALE, false);
-      if (r.timing) lastTiming = r.timing;
+      const r = await terracedFor(s, sky, px?.scale ?? SCALE, false, px?.plan);
+      if (r.timing) lastTiming = { ...r.timing, scale: px?.scale ?? SCALE, ...(planWanted && px ? { planScale: px.plan } : {}) };
       if (r.markup) return { opts: bareOpts, markup: r.markup, ms: r.ms, kind: "terraced" };
       if (r.opts) return { opts: r.opts, ms: r.ms, kind: "terraced" };
     } catch {
@@ -432,7 +496,8 @@ export async function attachLive(layer: Layer): Promise<void> {
   // The continuous treatments normally get finished markup from the worker, which fetches the
   // contours itself; the page fetches them only to draw the plate on its own.
   const contours = isRaster(lightState.preset) || isTerraced(lightState.preset) ? null : loadContours(s);
-  const lit = await light(s, sky, saveData());
+  const terraced = isTerraced(lightState.preset);
+  const lit = await light(s, sky, saveData(), terraced ? terracedScales(layer) : undefined);
   const c = lit.markup ? null : await (contours ?? loadContours(s));
   if (layer.live) return;
   const svg = build(c, s, lit);
@@ -471,7 +536,7 @@ export function startClock(layer: Layer, fig: HTMLElement): () => void {
     if (!moved) return;
     busy = true;
     try {
-      const lit = await light(s, sky);
+      const lit = await light(s, sky, false, isTerraced(lightState.preset) ? terracedScales(layer) : undefined);
       const c = lit.markup ? null : await loadContours(s);
       if (!layer.el.isConnected || !layer.live) return;
       crossfade(layer, build(c, s, lit), layer.live);

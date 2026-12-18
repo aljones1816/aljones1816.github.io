@@ -45,7 +45,11 @@ export function lighting(g: Geometry, palette: ResolvedPalette, sky: Sky | null)
 
 export function image(g: Geometry, L: Lighting, o: { scale: number; view: Placement; yc: number; tilt?: number }): TerraceImage {
   const img = renderTerraces(g.field, g.spec, { ...o, light: L.light, shadow: L.shadow, grade: L.grade });
-  if ((o.tilt ?? TILT_DEG) !== 0) fadeEdges(img, g.spec, o, L.grade.paper);
+  if ((o.tilt ?? TILT_DEG) !== 0) {
+    // Only where the image reaches the grid's own back or front edge: a crop's edges lie
+    // outside everything the plate can show.
+    fadeEdges(img, g.spec, o, L.grade.paper, { back: o.view.y <= 0, front: o.view.y + o.view.h >= g.field.rows });
+  }
   return img;
 }
 
@@ -60,14 +64,20 @@ export const EDGE_FADE = 24;
  * the land eases in over the next EDGE_FADE grid units (smoothstep). Fixed to the image (the
  * grid), so it drifts with the plate and never changes with time.
  */
-export function fadeEdges(img: TerraceImage, spec: TerraceSpec, o: { scale: number; tilt?: number }, paper: [number, number, number]): void {
+export function fadeEdges(
+  img: TerraceImage,
+  spec: TerraceSpec,
+  o: { scale: number; tilt?: number },
+  paper: [number, number, number],
+  edges: { back: boolean; front: boolean } = { back: true, front: true },
+): void {
   const t = ((o.tilt ?? TILT_DEG) * Math.PI) / 180;
   const lift = (TIERS - 1) * spec.step * Math.sin(t) * o.scale;
   const band = EDGE_FADE * o.scale;
   const { rgba, w, h } = img;
-  if (h < 3 * (lift + band)) return; // a crop, not the whole grid's depth
+  if (!edges.back && !edges.front) return;
   for (let r = 0; r < h; r++) {
-    const d = Math.min(r + 0.5, h - r - 0.5) - lift;
+    const d = Math.min(edges.back ? r + 0.5 : Infinity, edges.front ? h - r - 0.5 : Infinity) - lift;
     if (d >= band) continue;
     let k = d <= 0 ? 0 : d / band;
     k = k * k * (3 - 2 * k); // share of the land kept

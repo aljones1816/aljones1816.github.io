@@ -229,3 +229,27 @@ test("light: no jump at sunset; moon shadows fade in through civil twilight", ()
   const dark = skyLight(sky(-8, 45, 0.7, 1)).light?.strength ?? 0;
   assert.ok(mid > 0.2 && mid < dark, `${mid} < ${dark}`);
 });
+
+test("shadow penumbra: a bounded width on the ground, alike at a low and a high sun and on the sides", () => {
+  // A one-step shelf (x, y ∈ [70, 90)) 8 units tall, so its shadow ends by clearance, not by the
+  // reach cap, at both altitudes: ≈ 30 units long at 15°, ≈ 4.6 at 60°.
+  const n = 100, W = n * 2;
+  const g = tierGrid(fieldOf(n, (x, y) => (x >= 70 && x < 90 && y >= 30 && y < 70 ? 150 : 50)), spec(), 2);
+  /** Ground (grid units) over which the shade falls from > 0.9 to < 0.1 along a run of samples. */
+  const width = (vals: number[]) => {
+    const a = vals.findIndex((v) => v < 0.9);
+    const b = vals.findIndex((v) => v < 0.1);
+    assert.ok(a > 0 && b >= a, `profile ${vals.map((v) => v.toFixed(2)).join(" ")}`);
+    return (b - a) * 0.5;
+  };
+  const end = (alt: number) => {
+    const sh = castShadow(g, 8, sunAt(90, alt)); // falls west of x = 70, along y = 50
+    return width(Array.from({ length: 139 }, (_, k) => sh[100 * W + 139 - k]));
+  };
+  const low = end(15), high = end(60);
+  assert.ok(low <= 1.5 && high <= 1.5, `end penumbra ${low} (15°) / ${high} (60°) grid units`);
+  assert.ok(Math.abs(low - high) <= 0.5, `alike: ${low} vs ${high}`);
+  const sh = castShadow(g, 8, sunAt(90, 30)); // side: across y = 30 at x = 66
+  const side = width(Array.from({ length: 30 }, (_, k) => sh[(75 - k) * W + 132]));
+  assert.ok(side <= 1.5, `side penumbra ${side}`);
+});

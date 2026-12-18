@@ -30,7 +30,7 @@
  * fadeEdges).
  */
 import type { Inks } from "../ramp.ts";
-import { STEP_OF_FRAME, TILT_DEG, type TerraceSpec } from "./types.ts";
+import { STEP_OF_FRAME, TIERS, TILT_DEG, type Placement, type TerraceSpec } from "./types.ts";
 import { CATALOG } from "./palettes.ts";
 
 /** Frame height every study is composed for (320 × 284 frame). */
@@ -111,3 +111,35 @@ export const TERRACED_INKS: Inks = {
   lineScale: 1,
   lines: { primary: { width: 1.1, opacity: 0.85 }, intermediate: { width: 0.6, opacity: 0.3 } },
 };
+
+/** Ground (grid units) kept around the frame and its drift when the oblique image is cropped. */
+export const CROP_MARGIN = 8;
+
+/**
+ * The ground the oblique image needs to cover everything the plate can show: the frame (screen
+ * space) swept over its drift, plus CROP_MARGIN, mapped back through the camera. At the top of
+ * the window the ground at height 0 suffices (anything behind it and taller is drawn higher
+ * up); at the bottom the ground reaches further forward by the highest shelf's lift, whose top
+ * can stand in the window. Whole grid units, clamped to the grid.
+ */
+export function obliqueView(
+  spec: TerraceSpec,
+  yc: number,
+  frame: Placement,
+  drift: readonly [number, number],
+  grid: { cols: number; rows: number },
+  tilt = TILT_DEG,
+): Placement {
+  const t = (tilt * Math.PI) / 180;
+  const ct = Math.cos(t);
+  const zLift = (TIERS - 1) * spec.step * Math.sin(t);
+  const X0 = frame.x + Math.min(0, drift[0]) - CROP_MARGIN;
+  const X1 = frame.x + frame.w + Math.max(0, drift[0]) + CROP_MARGIN;
+  const Y0 = frame.y + Math.min(0, drift[1]) - CROP_MARGIN;
+  const Y1 = frame.y + frame.h + Math.max(0, drift[1]) + CROP_MARGIN;
+  const x0 = Math.max(0, Math.floor(X0));
+  const x1 = Math.min(grid.cols, Math.ceil(X1));
+  const y0 = Math.max(0, Math.floor(yc + (Y0 - yc) / ct));
+  const y1 = Math.min(grid.rows, Math.ceil(yc + (Y1 + zLift - yc) / ct));
+  return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+}

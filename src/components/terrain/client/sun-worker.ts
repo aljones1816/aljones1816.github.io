@@ -30,12 +30,17 @@ export interface TerracedJob {
   sky: Sky | null;
   spec: TerraceSpec;
   palette: ResolvedPalette;
-  /** Pixels per grid unit of the oblique image. */
+  /** Pixels per grid unit of the oblique image (matched to the device by the page). */
   scale: number;
+  /** Ground the oblique image covers (plate.ts obliqueView: the frame over its drift); the
+   * whole grid if unset. */
+  view?: Placement;
   /** Ground row fixed under the tilt (render/terraced/studies.ts terracedYc). */
   yc: number;
   /** Also draw the plan view (tilt 0) for Explore, at this many pixels per grid unit. */
   plan?: number;
+  /** Draw only the plan view (Explore was entered on a plate that has its oblique image). */
+  planOnly?: boolean;
 }
 
 /** A terraced image, encoded (href) or raw (rgba) where this worker cannot encode. */
@@ -192,8 +197,8 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
       const L = lighting(geo, j.palette, j.sky);
       lap("shadow");
       const whole = { x: 0, y: 0, w: g.cols, h: g.rows };
-      const views = [image(geo, L, { scale: j.scale, view: whole, yc: j.yc })];
-      lap("oblique");
+      const views = j.planOnly ? [] : [image(geo, L, { scale: j.scale, view: j.view ?? whole, yc: j.yc })];
+      if (!j.planOnly) lap("oblique");
       if (j.plan) {
         views.push(image(geo, L, { scale: j.plan, view: whole, yc: j.yc, tilt: 0 }));
         lap("plan");
@@ -201,7 +206,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
       const hrefs: (string | null)[] = [];
       for (const v of views) hrefs.push(await encode(v.rgba, v.w, v.h));
       lap("encode");
-      if (hrefs.every(Boolean) && r.svg && c) {
+      if (!j.planOnly && hrefs.every(Boolean) && r.svg && c) {
         try {
           const [ob, pl] = views;
           const svg = renderSvg(await c, r.svg.study, treatmentFor(r.id, "terraced"), {

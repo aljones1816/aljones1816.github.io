@@ -260,17 +260,24 @@ The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md
   (`terracedYc`). Palette from the manifest's biome / palette (`resolvePalette`).
 - **Worker** (`client/sun-worker.ts`, `terraced` job): the study's field and tier grid are built
   once per spec; per sky `skyLight` → `castShadow` → `gradeFor` → `renderTerraces` over the
-  whole grid at 3 px per grid unit (2 for slider keyframes), WebP-encoded, returned as finished
+  ground the plate can show (`studies.ts obliqueView`: the frame swept over its drift, 8 units
+  of margin, mapped back through the camera, the bottom reaching forward by the highest shelf's
+  lift). The resting plate's scale matches the device (`live.ts deviceScale`: stage width ×
+  devicePixelRatio / frame width, rounded up to 0.5 px per grid unit, at least 2, held to 4.5 MP:
+  ≈ 4.5 on a 390 px phone at DPR 3, 6 on a 1440 px desktop at DPR 2, 3 at DPR 1); slider
+  keyframes stay at 2 and hand back to the crisp plate on release. WebP-encoded, returned as finished
   markup: `renderSvg` with `raster` placed at the image's own placement (the oblique image is
   taller than the grid and shifted up; the live SVG has `overflow: visible`), class `lt-oblique`,
-  and no vector water or shoreline (the raster draws water as paper). The grid's back and front
-  edges are cuts, so the oblique image fades to paper over the camera's lift plus 24 grid units
-  at both (`plate.ts fadeEdges`). Drift, the light clock, the caption, `?sun=`, the stepper,
+  and no vector water or shoreline (the raster draws water as paper). Where the image reaches the
+  grid's back or front edge (a cut, not a landform) it fades to paper over the camera's lift plus
+  24 grid units (`plate.ts fadeEdges`). Drift, the light clock, the caption, `?sun=`, the stepper,
   pause and the sun slider are unchanged.
-- **Explore**: entering Explore asks for the plan view too (`live.ts ensurePlan`; tilt 0, same
-  light and grade, 2 px per unit, class `lt-plan`). It is drawn only once Explore has been used
-  (then with every later plate), shown only under `.terrain--exploring` while the oblique image
-  hides; grid, hairlines and contours print over it as before. Relief mode is unchanged.
+- **Explore**: entering Explore draws the plan view alone (`live.ts ensurePlan`, a `planOnly`
+  job; tilt 0, same light and grade, over the whole grid at the device scale, held to 4.5 MP so
+  1:1 at Explore's resting zoom on a 1440 px DPR 2 screen) and slips it in beside the oblique
+  image as `lt-plan`; later plates of the light clock carry both. It shows only under
+  `.terrain--exploring` while the oblique image hides; grid, hairlines and contours print over
+  it as before. Relief mode is unchanged.
 - **First paint**: `static.svg` is the default preset's. Under `?preset=terraced` the pre-paint
   script marks the figure `data-terrain-hold` and holds the placeholder back up to 10 s (not 3),
   and a new study waits as long, so the sage plate does not flash before the terraced one.
@@ -279,12 +286,19 @@ The approved stacked-plate relief (`terrain/reference/terraced/IMPLEMENTATION.md
   `"terraced"`: flipping the default is one line in `render/treatments.ts`.
 - **Cast shadows** follow the real sun or moon's azimuth and altitude, but their reach is held to
   the approved reference's (`shadow.ts MAX_REACH_STEPS` = 4.5 steps): with the exaggerated
-  relief, uncapped winter shadows would cover most of the plate.
+  relief, uncapped winter shadows would cover most of the plate. Their soft edge is a fixed
+  width on the ground (`PENUMBRA` = 0.75 grid units at the ends, any altitude; the sides
+  antialiased by a 1-sample tent blur within each shelf, `SIDE_BLUR`), not a clearance ramp, which
+  smeared winter-morning ends over 30+ units. Rays are walked as a supercover, so a thin shelf
+  cannot leave a lit streak in its shadow. The lip of a cut stays at its fixed blend toward the
+  ink (as in the reference), so it reads lighter than a shelf top in full shadow.
 - **Night** is provisional (owner review): the real moon casts the shadows (`skyLight`), and the
   pigments are darkened toward the ink by `gradeFor` (55 % × night, OKLab). Water stays paper.
-- Cost (Chromium, desktop, worker): resting plate ≈ 0.4–0.7 s on first light of a study
-  (≈ 0.1 s of it the cached geometry), slider keyframe ≈ 150 ms, plan view +70–120 ms; nothing
-  on the main thread but parsing the markup.
+- Cost (Chromium, worker, Santa Ynez): resting plate ≈ 0.65 s at 390 px DPR 3 (scale 4.5,
+  ≈ 2.5 MP) and ≈ 0.9–1.1 s at 1440 px DPR 2 (scale 6, ≈ 4.5 MP), of which geometry ≈ 0.07 s
+  (first light of a study only), shadow ≈ 0.04 s, oblique 0.3–0.5 s, WebP encode 0.2–0.45 s;
+  0.45 s at DPR 1. Slider keyframes ≈ 140 ms each (44 in ≈ 6 s). Plan view on entering Explore
+  0.5 s (phone) to 1.0 s (desktop). Nothing on the main thread but parsing the markup.
 
 ## `contours.json` (version 3)
 

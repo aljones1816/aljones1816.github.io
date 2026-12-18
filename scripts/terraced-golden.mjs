@@ -14,21 +14,28 @@
 //    candidate) and crop-<time>.png (a 3× nearest-neighbour detail of both).
 //    Known, deliberate differences: production shadows use isotropic grid units (the reference's
 //    u and v scales differ, so its shadows run ≈ 20 % longer east–west and ≈ 13 % shorter
-//    north–south than the same sun gives here) and a longer reach cap (10 steps vs ≈ 3.9);
+//    north–south than the same sun gives here) and the same reach cap (MAX_REACH_STEPS = 4.5, the reference's own ≈ 4.5 shelf
+//    heights) but a fixed ground penumbra (PENUMBRA) where the reference eases by clearance;
 //    production tiers are evaluated at output resolution and antialiased.
-// 3. A real study (Santa Ynez, defaultSpec over its frame) under the real sun → study-*.png;
-//    the night frame graded by gradeFor (the provisional moonlit grade; raster.ts never re-grades).
-// 4. Timings for the full 376 × 312 grid at scale 3 and 2 (printed).
+// 3. Every shipped study with its production spec (studies.ts), biome palette, oblique crop and
+//    framing under the real sun at 09:18 / 12:00 / 16:30 local on 18 Dec 2026, plus Santa Ynez
+//    at the June solstice's solar noon and at night → study-<id>-<moment>.png (the frame at rest).
+//    Night is graded by gradeFor (the provisional moonlit grade; raster.ts never re-grades).
+// 4. Timings for Santa Ynez over its production crop at scale 3, 4 and 5 (printed).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { defaultSpec, field, tierGrid } from "../src/components/terrain/render/terraced/quantize.ts";
+import { tierGrid } from "../src/components/terrain/render/terraced/quantize.ts";
+import { geometry, image, lighting } from "../src/components/terrain/render/terraced/plate.ts";
+import { obliqueView, terracedSpec, terracedYc } from "../src/components/terrain/render/terraced/studies.ts";
+import { compose } from "../src/components/terrain/render/study.ts";
+import { treatmentFor } from "../src/components/terrain/render/treatments.ts";
 import { castShadow } from "../src/components/terrain/render/terraced/shadow.ts";
 import { renderTerraces } from "../src/components/terrain/render/terraced/raster.ts";
 import { skyLight } from "../src/components/terrain/render/terraced/light.ts";
-import { gradeFor, resolvePalette } from "../src/components/terrain/render/terraced/palettes.ts";
+import { resolvePalette } from "../src/components/terrain/render/terraced/palettes.ts";
 import { STEP_OF_FRAME } from "../src/components/terrain/render/terraced/types.ts";
 import { skyAt } from "../src/components/terrain/render/sun.ts";
 
@@ -141,43 +148,59 @@ for (const [tag, hour] of TIMES) {
   console.log(`synthetic ${tag}: sun ${light.azimuth.toFixed(1)}° az, ${light.altitude.toFixed(1)}° alt → side-${tag}.png`);
 }
 
-// ── 3. A real study: Santa Ynez under the real sun.
-const meta = JSON.parse(readFileSync(path.join(root, "src/data/terrain/santa-ynez-crest-01.json"), "utf8"));
-const bin = readFileSync(path.join(root, "public/terrain/santa-ynez-crest-01/elevation.bin"));
-const dem = new Int16Array(meta.grid.cols * meta.grid.rows);
-for (let i = 0; i < dem.length; i++) dem[i] = bin.readInt16LE(i * 2);
-const rect = { x: 10, y: 18, w: 320, h: 284 };
-const lat = (meta.bounds.south + meta.bounds.north) / 2, lon = (meta.bounds.west + meta.bounds.east) / 2;
-// defaultSpec's σ = 1 (the contract), and σ = 2 for comparison: real 120 m terrain is far rougher
-// than the reference's synthetic field, and σ 1 leaves one-cell spires and slivers.
-const studyGrade = { ...grade, paper: rgb(catalog.paper) };
-const moments = [
-  ["dec18-0918", "2026-12-18T17:18:00Z"],
-  ["dec18-1200", "2026-12-18T20:00:00Z"],
-  ["dec18-1630", "2026-12-19T00:30:00Z"],
-  ["jun21-1300pdt-solar-noon", "2026-06-21T20:00:00Z"],
-  ["dec18-2300-night", "2026-12-19T07:00:00Z"],
-];
-let realSpec, real;
-for (const sigma of [1, 2]) {
-  const f = field(dem, meta.grid.cols, meta.grid.rows, sigma);
-  const spec = { ...defaultSpec(f, rect, rect.h), sigma };
-  if (sigma === 1) ((realSpec = spec), (real = f));
-  console.log(`santa-ynez spec σ${sigma}`, JSON.stringify(spec));
-  const grid = tierGrid(f, spec, 2);
-  for (const [tag, iso] of moments) {
-    const sky = skyAt(new Date(iso), lat, lon);
-    const { light, night } = skyLight(sky);
-    const shadow = light ? { sub: 2, data: castShadow(grid, spec.step, light) } : undefined;
-    const img = renderTerraces(f, spec, { scale: S, view: rect, yc: rect.y + rect.h / 2, light, shadow, grade: gradeFor(resolvePalette({ biome: meta.composition.biome, paletteId: meta.composition.palette }), night, studyGrade.paper) });
-    await png(img.rgba, img.w, img.h, 4, `study-santa-ynez-s${sigma}-${tag}.png`);
-    const what = light ? `${light === null ? "" : sky.sun.altitude > 0 ? "sun" : "moon"} ${light.azimuth.toFixed(1)}° / ${light.altitude.toFixed(1)}° × ${light.strength.toFixed(2)}` : "no light";
-    console.log(`santa-ynez σ${sigma} ${tag}: ${what}, night ${night.toFixed(2)} → ${img.w}×${img.h}`);
+// ── 3. The shipped studies: production specs, palettes, crop and framing, under the real sun.
+// Each study's frame (render/study.ts compose) at 09:18, 12:00 and 16:30 local on 18 Dec 2026,
+// plus Santa Ynez at solar noon on the June solstice and at 23:00 (moonlit). Exactly the live
+// plate's path: plate.ts geometry → lighting (castShadow, gradeFor) → image over obliqueView.
+const DEC_UTC_OFFSET = { "America/Los_Angeles": 8, "America/Chicago": 6, "America/New_York": 5 }; // standard time
+const ids = JSON.parse(readFileSync(path.join(root, "src/data/terrain/index.json"), "utf8")).studies;
+const geos = new Map();
+for (const id of ids) {
+  const m = JSON.parse(readFileSync(path.join(root, `src/data/terrain/${id}.json`), "utf8"));
+  const bin = readFileSync(path.join(root, `public/terrain/${id}/elevation.bin`));
+  const dem = new Int16Array(m.grid.cols * m.grid.rows);
+  for (let i = 0; i < dem.length; i++) dem[i] = bin.readInt16LE(i * 2);
+  const { view, drift } = compose(m, treatmentFor(id, "terraced"));
+  const spec = terracedSpec(id);
+  const yc = terracedYc(id, view);
+  const palette = resolvePalette({ biome: m.composition.biome, paletteId: m.composition.palette });
+  const cx = view.x + view.w / 2, cy = view.y + view.h / 2;
+  const lon = m.geo.a + m.geo.b * cx + m.geo.c * cy, lat = m.geo.d + m.geo.e * cx + m.geo.f * cy;
+  const geo = geometry(dem, m.grid.cols, m.grid.rows, spec);
+  const crop = obliqueView(spec, yc, view, drift, m.grid);
+  geos.set(id, { m, geo, palette, view, crop, yc, lat, lon });
+  const off = DEC_UTC_OFFSET[m.timeZone];
+  const moments = [["0918", 9, 18], ["1200", 12, 0], ["1630", 16, 30]].map(([tag, h, mi]) => [`dec18-${tag}`, new Date(Date.UTC(2026, 11, 18, h + off, mi))]);
+  if (id === "santa-ynez-crest-01") moments.push(["jun21-solar-noon", new Date("2026-06-21T20:00:00Z")], ["dec18-2300-night", new Date("2026-12-19T07:00:00Z")]);
+  console.log(`${id} spec ${JSON.stringify(spec)} crop ${JSON.stringify(crop)}`);
+  for (const [tag, at] of moments) {
+    const sky = skyAt(at, lat, lon);
+    const L = lighting(geo, palette, sky);
+    const img = image(geo, L, { scale: S, view: crop, yc });
+    // The frame only, as the plate shows it at rest (drift 0).
+    const fw = Math.round(view.w * S), fh = Math.round(view.h * S);
+    const fx = Math.round((view.x - img.place.x) * S), fy = Math.round((view.y - img.place.y) * S);
+    const px = new Uint8Array(fw * fh * 4).fill(255);
+    for (let r = 0; r < fh; r++) {
+      const sy = r + fy;
+      if (sy < 0 || sy >= img.h) continue;
+      for (let c = 0; c < fw; c++) {
+        const sx = c + fx;
+        if (sx < 0 || sx >= img.w) continue;
+        px.set(img.rgba.subarray((sy * img.w + sx) * 4, (sy * img.w + sx) * 4 + 4), (r * fw + c) * 4);
+      }
+    }
+    await png(px, fw, fh, 4, `study-${id}-${tag}.png`);
+    const l = L.light;
+    const what = l ? `${sky.sun.altitude > 0 ? "sun" : "moon"} ${l.azimuth.toFixed(1)}° / ${l.altitude.toFixed(1)}° × ${l.strength.toFixed(2)}` : "no light";
+    console.log(`  ${tag}: ${what} → study-${id}-${tag}.png`);
   }
 }
 
-// ── 4. Timings: the full study grid, 2× TierGrid shadow.
-const timeIt = (fn, n = 7) => {
+// ── 4. Timings (Santa Ynez): geometry once, then per lighting change the shadow and the oblique
+// image over the production crop, at scale 3 and at the device-matched scales of a 390 px phone
+// at DPR 3 (≈ 4) and a 1440 px desktop at DPR 2 (≈ 5).
+const timeIt = (fn, n = 5) => {
   fn();
   const ts = [];
   let r;
@@ -189,12 +212,17 @@ const timeIt = (fn, n = 7) => {
   ts.sort((a, b) => a - b);
   return [ts[n >> 1], r];
 };
-const whole = { x: 0, y: 0, w: meta.grid.cols, h: meta.grid.rows };
-const lightT = skyLight(skyAt(new Date("2026-12-18T17:18:00Z"), lat, lon)).light;
-const [tField, fT] = timeIt(() => field(dem, meta.grid.cols, meta.grid.rows, 1));
-const [tGrid, gT] = timeIt(() => tierGrid(fT, realSpec, 2));
-const [tShadow, shT] = timeIt(() => castShadow(gT, realSpec.step, lightT));
-for (const scale of [3, 2]) {
-  const [tRender, im] = timeIt(() => renderTerraces(fT, realSpec, { scale, view: whole, yc: whole.h / 2, light: lightT, shadow: { sub: 2, data: shT }, grade: studyGrade }));
-  console.log(`timing scale ${scale} (${im.w}×${im.h}): field ${tField.toFixed(1)} ms, tierGrid×2 ${tGrid.toFixed(1)} ms, castShadow ${tShadow.toFixed(1)} ms, render ${tRender.toFixed(1)} ms; total ${(tField + tGrid + tShadow + tRender).toFixed(1)} ms (lighting change only: ${(tShadow + tRender).toFixed(1)} ms)`);
+{
+  const { m, palette, crop, yc, lat, lon } = geos.get("santa-ynez-crest-01");
+  const sky = skyAt(new Date("2026-12-18T17:18:00Z"), lat, lon);
+  const spec = terracedSpec("santa-ynez-crest-01");
+  const bin = readFileSync(path.join(root, "public/terrain/santa-ynez-crest-01/elevation.bin"));
+  const raw = new Int16Array(m.grid.cols * m.grid.rows);
+  for (let i = 0; i < raw.length; i++) raw[i] = bin.readInt16LE(i * 2);
+  const [tGeo, geo] = timeIt(() => geometry(raw, m.grid.cols, m.grid.rows, spec), 3);
+  const [tLight, L] = timeIt(() => lighting(geo, palette, sky));
+  for (const scale of [3, 4, 5]) {
+    const [tImg, im] = timeIt(() => image(geo, L, { scale, view: crop, yc }), 3);
+    console.log(`timing scale ${scale} (${im.w}×${im.h}, ${((im.w * im.h) / 1e6).toFixed(2)} MP): geometry ${tGeo.toFixed(1)} ms (once per spec), lighting ${tLight.toFixed(1)} ms, oblique ${tImg.toFixed(1)} ms; per lighting change ${(tLight + tImg).toFixed(1)} ms`);
+  }
 }
