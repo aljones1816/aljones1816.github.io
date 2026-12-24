@@ -50,9 +50,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   <section class="hero wrap grid" aria-labelledby="hero-title">
     <div class="hero__text">
       <h1 class="hero__title" id="hero-title">
-        <span>{hero.headline[0]}</span>
-        <span>{hero.headline[1]}</span>
-        <span>{hero.headline[2]}</span>
+        {hero.headline.join(" ")}
       </h1>
       <div class="hero__foot">
         <p class="hero__intro">{hero.intro}</p>
@@ -208,15 +206,13 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .hero__title {
-    font-size: var(--step-hero);
+    /* A whole sentence, so it wraps to the column instead of keeping set lines. */
+    font-size: clamp(2rem, 9.4vw, 3.25rem);
     font-weight: 720;
-    line-height: 0.95;
-    letter-spacing: -0.045em;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
     color: var(--color-ink);
-  }
-
-  .hero__title span {
-    display: block;
+    text-wrap: balance;
   }
 
   .hero__foot {
@@ -289,11 +285,10 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
 
   }
 
-  /* Tablet split: the column is narrow, so the headline steps down to keep the
-     text block no taller than the terrain. */
-  @media (min-width: 900px) and (max-width: 1099px) {
+  /* Split: the headline follows the width of its column. */
+  @media (min-width: 900px) {
     .hero__title {
-      font-size: 7.4vw;
+      font-size: min(3.9vw, 3.75rem);
     }
   }
 

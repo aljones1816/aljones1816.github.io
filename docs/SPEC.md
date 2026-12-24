@@ -234,7 +234,7 @@ Primary headline:
 
 Set the final word in Newsreader italic. The headline should be oversized and expressive, with a deliberately composed three-line arrangement on desktop. Do not replace it with generic professional marketing copy.
 
-Supporting text: *I'm Alan. I'm a data engineer in Maine, and I used to be an earth scientist. This is where I put things I make.*
+Supporting text: *I'm Alan. I live in Maine, and I used to be an earth scientist. This is where I put things I make.*
 
 Supporting link: *A little more about me ↗*
 
@@ -831,7 +831,7 @@ Made after a review for generic, template-like patterns. Where these differ from
 
 Replaces §3.1 and the headline typeface in §3.2, and the palette named in §19.
 
-The page is sea level (§4.3), so it is now the colour of water: the pale blue tint of printed USGS topographic maps. The accent is the purple the USGS overprinted on those maps to mark revisions made since the original survey, which suits a site that calls itself a work in progress. Cream paper with a serif headline and a rust accent had become a generic look.
+The page is sea level (§4.3), so it is now the colour of water: the pale blue tint of printed USGS topographic maps. The accent is the purple the USGS overprinted on those maps to mark revisions made since the original survey. Cream paper with a serif headline and a rust accent had become a generic look.
 
 | Token | Hex | Purpose |
 |---|---|---|
@@ -848,5 +848,7 @@ The page is sea level (§4.3), so it is now the colour of water: the pale blue t
 **Type.** Bricolage Grotesque, heavy, sets every heading of the site. Newsreader is for writing: body text, intros and the titles of notes.
 
 **Terrain.** Water stays the page colour. Casco Bay uses Spruce & Moss, because blue hills read as water on a blue page.
+
+**Headline.** *I'm a software engineer who builds programs to store and move huge amounts of data.* Alan's own words. It replaces "A curious work in progress" (§5.2, §6) and wraps to its column at a smaller size than the old three-line headline.
 
 **Copy.** Plain first person, saying what a thing is. No slogans, no "not X, but Y", no lists of three for rhythm, no describing the site's own restraint ("slowly and on purpose", "it is not a feed").
