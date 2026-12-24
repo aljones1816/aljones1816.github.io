@@ -172,7 +172,7 @@ async function samePixels(page, a, b) {
 
     // Headers: every page, the feed, the 404 page and an asset carry the policy; _headers is not served.
     const list = pages(path.join(ROOT, "dist"));
-    const asset = /src="(\/_astro\/[^"]+\.js)"/.exec(fs.readFileSync(path.join(ROOT, "dist/index.html"), "utf8"))?.[1];
+    const asset = /src="(\/_assets\/[^"]+\.js)"/.exec(fs.readFileSync(path.join(ROOT, "dist/index.html"), "utf8"))?.[1];
     for (const p of [...list, asset].filter(Boolean)) {
       const r = await fetch(base + p, { redirect: "manual" });
       const csp = r.headers.get("content-security-policy") ?? "";

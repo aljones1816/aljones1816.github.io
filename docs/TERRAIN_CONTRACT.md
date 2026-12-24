@@ -130,7 +130,7 @@ Delivery: `elevation.bin` is octet-stream, which Cloudflare's static assets do n
 the build writes `dist/terrain/<id>/elevation.bin.gz` (never committed). `client/elevation.ts`
 reads it through `DecompressionStream` (any failure, or a wrong length, falls back to the raw
 file); live light, Explore and Relief share one fetch per study. `public/_headers` caches
-`/_astro/*` (content-hashed) for a year, immutable, and `/terrain/*` (requested with a `?v=` content version by `studies.ts`, so a rewritten file is
+`/_assets/*` (content-hashed) for five minutes (the rule also applies to 404s), and `/terrain/*` (requested with a `?v=` content version by `studies.ts`, so a rewritten file is
 never served stale) for an hour, then
 stale-while-revalidate for a day (ETag). The relief model (`client/relief-gl.ts`, `relief-canvas.ts`) takes its colours, tone
 steps and light direction (the real sun when it is above 5°) from the same treatment.

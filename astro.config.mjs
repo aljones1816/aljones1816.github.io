@@ -28,7 +28,8 @@ export default defineConfig({
   site: "https://alanjones.dev",
   output: "static",
   trailingSlash: "ignore",
-  build: { format: "directory" },
+  // Scripts, styles and fonts. Its cache rule is in public/_headers; keep the two in step.
+  build: { format: "directory", assets: "_assets" },
   redirects,
   // Review builds with SHOW_DRAFTS=true keep a separate content cache, so rendered draft
   // placeholders can never leak into a normal production build (and vice versa).

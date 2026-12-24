@@ -18,10 +18,12 @@
   Strict-Transport-Security: max-age=31536000
 
 # Caching. Cloudflare's default for static assets is `public, max-age=0, must-revalidate`
-# (every use revalidates by ETag). Astro's /_astro/ files carry a content hash in their name, so
-# they never change at a given URL: cache them for a year without revalidation.
-/_astro/*
-  Cache-Control: public, max-age=31536000, immutable
+# (every use revalidates by ETag). Astro's /_assets/ files (build.assets in astro.config.mjs) carry
+# a content hash in their name, but do not cache them for long: these headers also go on a 404,
+# and for a few minutes after a deploy some requests for a new file still get one. With a year and
+# `immutable`, a browser that met one kept an unstyled page. Five minutes, then an ETag check.
+/_assets/*
+  Cache-Control: public, max-age=300
 
 # Terrain data and first-paint artwork keep their names across deploys (the pipeline and the
 # render layer rewrite them in place), but the page requests them with a content version
