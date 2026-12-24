@@ -1,7 +1,5 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import ProjectArtwork from "../../components/artwork/ProjectArtwork.astro";
-import Arrow from "../../components/Arrow.astro";
 import { render, type CollectionEntry } from "astro:content";
 import { getProjects, showDrafts } from "../../lib/content";
 
@@ -16,7 +14,7 @@ interface Props {
 
 const { project } = Astro.props;
 const { Content, remarkPluginFrontmatter } = await render(project);
-const { title, description, summary, category, status, theme, artwork, needsContent, links, published } =
+const { title, description, summary, category, status, theme, needsContent, links, published } =
   project.data;
 ---
 <BaseLayout title={title} description={summary ?? description} math={remarkPluginFrontmatter?.hasMath === true}>
@@ -24,17 +22,9 @@ const { title, description, summary, category, status, theme, artwork, needsCont
     <header class:list={["masthead", `masthead--${theme}`, "on-dark"]}>
       <div class="wrap grid masthead__inner">
         <div class="masthead__text">
-          <p class="masthead__kicker">
-            <a href="/projects/">Projects</a>
-            <span aria-hidden="true">/</span>
-            <span>{category}</span>
-            {!published && <span class="draft-badge">Unpublished</span>}
-          </p>
+          {!published && <p><span class="draft-badge">Unpublished</span></p>}
           <h1 class="masthead__title">{title}</h1>
           <p class="masthead__desc">{description}</p>
-        </div>
-        <div class="masthead__art">
-          <ProjectArtwork variant={artwork} theme={theme} />
         </div>
       </div>
     </header>
@@ -42,14 +32,14 @@ const { title, description, summary, category, status, theme, artwork, needsCont
     <div class="wrap grid body">
       <aside class="facts" aria-label="Project details">
         <dl>
-          <div><dt class="mono-label">Category</dt><dd>{category}</dd></div>
-          <div><dt class="mono-label">Status</dt><dd class="status">{status}</dd></div>
+          <div><dt class="label">Category</dt><dd>{category}</dd></div>
+          <div><dt class="label">Status</dt><dd class="status">{status}</dd></div>
           {links.length > 0 && (
             <div>
-              <dt class="mono-label">Links</dt>
+              <dt class="label">Links</dt>
               <dd>
                 <ul role="list">
-                  {links.map((l) => <li><a class="link-arrow" href={l.href}>{l.label}<Arrow /></a></li>)}
+                  {links.map((l) => <li><a class="link" href={l.href}>{l.label}</a></li>)}
                 </ul>
               </dd>
             </div>
@@ -59,7 +49,7 @@ const { title, description, summary, category, status, theme, artwork, needsCont
       <div class="prose">
         {summary && <p class="summary">{summary}</p>}
         {needsContent && !showDrafts && (
-          <p class="pending">The full write-up is still being written.</p>
+          <p class="pending">I'm still writing this one up.</p>
         )}
         <Content />
       </div>
@@ -78,7 +68,7 @@ const { title, description, summary, category, status, theme, artwork, needsCont
 
   .masthead__inner {
     row-gap: var(--space-6);
-    padding-block: var(--space-7) 0;
+    padding-block: var(--space-8) var(--space-7);
   }
 
   .masthead__text {
@@ -86,28 +76,7 @@ const { title, description, summary, category, status, theme, artwork, needsCont
     align-self: end;
   }
 
-  .masthead__kicker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    font-family: var(--font-mono);
-    font-size: var(--step-mono);
-    font-weight: 500;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    color: var(--color-on-ink-muted);
-  }
-
-  .masthead--oxide .masthead__kicker {
-    color: var(--color-paper);
-  }
-
-  .masthead__kicker a {
-    color: inherit;
-  }
-
   .masthead__title {
-    margin-top: var(--space-5);
     font-family: var(--font-sans);
     font-size: clamp(3rem, 1.6rem + 5.5vw, 6.5rem);
     font-weight: 740;
@@ -120,27 +89,6 @@ const { title, description, summary, category, status, theme, artwork, needsCont
     font-family: var(--font-serif);
     font-size: var(--step-lede);
     line-height: 1.4;
-  }
-
-  .masthead__art {
-    grid-column: 1 / -1;
-    aspect-ratio: 3 / 2;
-    overflow: hidden;
-  }
-
-  @media (min-width: 900px) {
-    .masthead__inner {
-      padding-block: var(--space-8) 0;
-    }
-
-    .masthead__text {
-      grid-column: 1 / 6;
-      padding-bottom: var(--space-7);
-    }
-
-    .masthead__art {
-      grid-column: 6 / 13;
-    }
   }
 
   .body {
@@ -180,7 +128,6 @@ const { title, description, summary, category, status, theme, artwork, needsCont
   }
 
   .pending {
-    font-style: italic;
     color: var(--color-muted);
   }
 

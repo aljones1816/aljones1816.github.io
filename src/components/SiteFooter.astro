@@ -1,5 +1,4 @@
 ---
-import Arrow from "./Arrow.astro";
 import Monogram from "./Monogram.astro";
 import { contact, site } from "../data/site";
 const year = new Date().getFullYear();
@@ -11,10 +10,10 @@ const year = new Date().getFullYear();
       <span>{site.signoff}</span>
     </p>
     <ul class="site-footer__links" role="list">
-      <li><a class="link-arrow" href="/colophon">Colophon<Arrow /></a></li>
-      <li><a class="link-arrow" href="/rss.xml">RSS<Arrow /></a></li>
-      <li><a class="link-arrow" href={contact.github} rel="me">GitHub<Arrow /></a></li>
-      <li><a class="link-arrow" href={`mailto:${contact.email}`}>Email<Arrow /></a></li>
+      <li><a class="link" href="/colophon">Colophon</a></li>
+      <li><a class="link" href="/rss.xml">RSS</a></li>
+      <li><a class="link" href={contact.github} rel="me">GitHub</a></li>
+      <li><a class="link" href={`mailto:${contact.email}`}>Email</a></li>
     </ul>
     <p class="site-footer__copy">© {year} {site.name}</p>
   </div>
@@ -31,9 +30,8 @@ const year = new Date().getFullYear();
     align-items: center;
     gap: var(--space-4) var(--space-7);
     padding-block: var(--space-5) var(--space-7);
-    border-top: var(--rule-strong);
-    font-family: var(--font-mono);
-    font-size: var(--step-mono);
+    border-top: var(--hairline);
+    font-size: var(--step-small);
     line-height: 1.4;
     color: var(--color-muted);
   }
@@ -54,8 +52,6 @@ const year = new Date().getFullYear();
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-5);
     margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
   }
 
   .site-footer__links a {

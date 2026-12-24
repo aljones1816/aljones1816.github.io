@@ -9,18 +9,18 @@ const { Content } = await render(page);
 const notes = await getNotes();
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <PageHeader label="Notes" title="Notes">
+  <PageHeader title="Notes">
     <div class="intro lede"><Content /></div>
   </PageHeader>
 
   <section class="wrap section" aria-label="All notes">
     {notes.length === 0 ? (
-      <p class="lede">Nothing published yet.</p>
+      <p class="lede">No notes published yet.</p>
     ) : (
       <ol class="index" role="list">
         {notes.map((note) => (
           <li class="index__row grid">
-            <time class="index__date mono" datetime={isoDate(note.data.date)}>{formatDate(note.data.date)}</time>
+            <time class="index__date meta" datetime={isoDate(note.data.date)}>{formatDate(note.data.date)}</time>
             <div class="index__main">
               <h2 class="index__title">
                 <a href={`/notes/${note.id}/`}>{note.data.title}</a>
@@ -28,7 +28,7 @@ const notes = await getNotes();
               </h2>
               <p class="index__desc">{note.data.description}</p>
             </div>
-            <p class="index__meta mono">
+            <p class="index__meta meta">
               {readingTime(note)} read<br />
               {note.data.tags.slice(0, 2).join(", ")}
             </p>
@@ -53,19 +53,17 @@ const notes = await getNotes();
 
   .index {
     margin: 0;
-    border-top: var(--rule-strong);
   }
 
   .index__row {
     position: relative;
     row-gap: var(--space-2);
     padding-block: var(--space-5) var(--space-6);
-    border-bottom: var(--hairline);
+    border-top: var(--hairline);
   }
 
   .index__date {
     grid-column: 1 / -1;
-    font-variant-numeric: tabular-nums;
     padding-top: 0.5em;
   }
 

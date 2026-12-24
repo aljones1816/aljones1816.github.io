@@ -100,7 +100,6 @@ const prepaint = `(function (pick) {
     <span class="terrain__fig visually-hidden" id="terrain-fig" data-t="fig">{s.fig}</span>
     <button type="button" class="terrain__btn terrain__explore" data-js data-t="explore" aria-pressed="false">
       <span data-t="explore-label">Explore</span>
-      <svg viewBox="0 0 10 10" aria-hidden="true"><path class="go" d="M2 8L8 2M3.2 2H8V6.8" /><path class="x" d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8" /></svg>
     </button>
     <span class="terrain__location" id="terrain-loc" data-t="caption">{s.caption}</span>
     <span class="terrain__tools" data-js>
@@ -309,11 +308,8 @@ const prepaint = `(function (pick) {
     top: -1.35em;
     padding: 0 2px;
     font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 500;
+    font-size: var(--step-mono);
     line-height: 1.2;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     white-space: nowrap;
     color: var(--color-ink);
     background: rgb(241 239 230 / 0.82);
@@ -340,12 +336,9 @@ const prepaint = `(function (pick) {
     gap: var(--space-1) var(--space-4);
     padding-top: var(--space-3);
     border-top: 1px solid var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: var(--step-mono);
-    font-weight: 500;
+    font-family: var(--font-sans);
+    font-size: var(--step-small);
     line-height: 1.4;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     color: var(--color-ink);
   }
 
@@ -356,7 +349,7 @@ const prepaint = `(function (pick) {
 
   .terrain__location {
     grid-area: 1 / 1;
-    color: var(--color-oxide-deep);
+    font-weight: 600;
     text-wrap: balance;
   }
 
@@ -407,29 +400,6 @@ const prepaint = `(function (pick) {
 
   .terrain__explore:hover {
     text-decoration-color: currentColor;
-  }
-
-  .terrain__explore svg {
-    width: 0.65em;
-    height: 0.65em;
-    transition: transform var(--dur-hover) var(--ease);
-  }
-
-  .terrain__explore:hover svg {
-    transform: translate(1px, -1px);
-  }
-
-  .terrain__explore .x,
-  .terrain__explore[aria-pressed="true"] .go {
-    display: none;
-  }
-
-  .terrain__explore[aria-pressed="true"] .x {
-    display: inline;
-  }
-
-  .terrain__explore[aria-pressed="true"]:hover svg {
-    transform: none;
   }
 
   .terrain__tools {
@@ -503,16 +473,15 @@ const prepaint = `(function (pick) {
     align-items: center;
     column-gap: var(--space-4);
     min-height: 1.4em;
-    font-size: var(--step-mono-sm);
-    letter-spacing: 0.08em;
+    font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
     color: var(--color-muted);
   }
 
   .terrain__sky-text {
-    /* As wide as the longest sun reading ("SUN 000° · −00° — 00:00 LOCAL"), so dragging never
-       nudges the plot beside it. */
-    min-width: calc(29 * (1ch + 0.08em));
+    /* As wide as the longest sun reading ("00:00 there, sun 00° high in the northwest"), so
+       dragging never nudges the plot beside it. */
+    min-width: 21em;
     white-space: nowrap;
     opacity: 0;
     transition: opacity var(--dur-large) var(--ease), color var(--dur-state) var(--ease);
@@ -701,16 +670,9 @@ const prepaint = `(function (pick) {
     }
   }
 
-  /* Its words for assistive technology: sentence case, not the caption's capitals. */
-  .terrain__caption [data-t="sky-desc"] {
-    text-transform: none;
-    letter-spacing: normal;
-  }
-
   /* Narrow figures: the location takes its own line, tools drop beneath it. */
   @container terrain (max-width: 19rem) {
     .terrain__caption {
-      letter-spacing: 0.06em;
       column-gap: var(--space-3);
     }
   }
@@ -753,12 +715,9 @@ const prepaint = `(function (pick) {
     inset: 0;
     z-index: 2; /* over the mist */
     pointer-events: none;
-    font-family: var(--font-mono);
-    font-size: var(--step-mono-sm);
-    font-weight: 500;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
     line-height: 1.3;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--color-ink);
   }
 
@@ -844,7 +803,7 @@ const prepaint = `(function (pick) {
     display: flex;
     align-items: flex-end;
     gap: 6px;
-    font-size: 0.625rem;
+    font-size: var(--step-mono);
   }
 
   .terrain :global(.tx-scale i) {
@@ -860,7 +819,7 @@ const prepaint = `(function (pick) {
     bottom: calc(var(--terrain-ui-bottom, 0px) + var(--space-3));
     max-width: calc(62% - var(--terrain-ui-left, 0px) - var(--terrain-ui-right, 0px));
     padding: 1px 4px;
-    font-size: 0.625rem;
+    font-size: var(--step-mono);
     text-align: right;
     color: var(--color-muted);
     background: rgb(241 239 230 / 0.85);
@@ -915,6 +874,8 @@ const prepaint = `(function (pick) {
     display: grid;
     padding: 3px 5px;
     white-space: pre;
+    font-family: var(--font-mono);
+    font-size: var(--step-mono);
     font-variant-numeric: tabular-nums;
     background: rgb(241 239 230 / 0.9);
   }
@@ -969,7 +930,7 @@ const prepaint = `(function (pick) {
 
     .terrain :global(.tx-label::before) {
       content: "Vert. exag.";
-      font-size: 0.625rem;
+      font-size: var(--step-mono);
     }
   }
 </style>

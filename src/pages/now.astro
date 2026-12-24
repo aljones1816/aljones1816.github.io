@@ -9,11 +9,11 @@ const { Content } = await render(page);
 const items = visibleItems(page.data.currently);
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <PageHeader label="Now" title="Now">
+  <PageHeader title="Now">
     {page.data.updated ? (
-      <p class="updated mono">Last updated <time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></p>
+      <p class="updated meta">Last updated <time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></p>
     ) : showDrafts && (
-      <p class="updated mono"><span class="draft-badge">Draft</span> No “updated” date set in now.md</p>
+      <p class="updated meta"><span class="draft-badge">Draft</span> No “updated” date set in now.md</p>
     )}
   </PageHeader>
 
@@ -22,7 +22,7 @@ const items = visibleItems(page.data.currently);
     <dl class="now__list">
       {items.map((item) => (
         <div class:list={["now__item", { draft: item.draft }]}>
-          <dt class="mono-label">{item.label}</dt>
+          <dt class="label">{item.label}</dt>
           <dd>{item.href ? <a href={item.href}>{item.text}</a> : item.text}</dd>
         </div>
       ))}
@@ -36,7 +36,7 @@ const items = visibleItems(page.data.currently);
   }
 
   .now {
-    padding-top: var(--space-7);
+    padding-top: var(--space-5);
     row-gap: var(--space-7);
   }
 
@@ -47,18 +47,17 @@ const items = visibleItems(page.data.currently);
 
   .now__list {
     margin: 0;
-    border-top: var(--rule-strong);
   }
 
   .now__item {
     display: grid;
     gap: var(--space-2);
     padding-block: var(--space-4) var(--space-5);
-    border-bottom: var(--hairline);
+    border-top: var(--hairline);
   }
 
   .now__item dt {
-    padding-top: 0.55em;
+    padding-top: 0.45em;
   }
 
   .now__item dd {

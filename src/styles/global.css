@@ -245,69 +245,38 @@ a {
   padding-block: var(--space-section);
 }
 
-.section + .section {
-  border-top: var(--hairline);
-}
-
 /* ---------- Shared typographic pieces --------------------------------------- */
 
-/* Technical annotation: mono, small, tracked caps. */
-.mono-label {
-  font-family: var(--font-mono);
-  font-size: var(--step-mono);
-  font-weight: 500;
+/* Names a fact or a field ("Reading", "Published"). */
+.label {
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
+  font-weight: 600;
   line-height: 1.4;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+/* Dates, reading times, tags. */
+.meta {
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
   color: var(--color-muted);
 }
 
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--step-mono);
-  line-height: 1.4;
-  letter-spacing: 0.02em;
-  color: var(--color-muted);
-}
-
-/* The small oxide survey square used before annotations. */
-.survey-mark {
-  display: inline-block;
-  width: 0.625rem;
-  height: 0.625rem;
-  background: var(--color-oxide);
-  flex: none;
-}
-
-/* Arrow-tailed text link: "All work ↗". */
-.link-arrow {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4em;
+/* A link that stands on its own, outside running text. */
+.link {
   color: var(--color-ink);
   text-decoration: underline;
   text-decoration-color: var(--color-rule);
   text-underline-offset: 0.28em;
-  transition: text-decoration-color var(--dur-hover) var(--ease),
-    text-underline-offset var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+  transition: text-decoration-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
 }
 
-.link-arrow:hover {
+.link:hover {
   color: var(--color-oxide-deep);
   text-decoration-color: currentColor;
-  text-underline-offset: 0.34em;
-}
-
-.link-arrow .arrow {
-  width: 0.62em;
-  height: 0.62em;
-  flex: none;
-  align-self: center;
-  transition: transform var(--dur-hover) var(--ease);
-}
-
-.link-arrow:hover .arrow {
-  transform: translate(1px, -1px);
 }
 
 .page-title {
@@ -367,13 +336,12 @@ li.draft {
 
 .draft::before,
 .draft-badge {
-  content: "DRAFT · NOT PUBLISHED";
+  content: "Draft, not published";
   display: block;
   margin-bottom: var(--space-1);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--step-mono-sm);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
   color: var(--color-oxide-deep);
 }
 
@@ -453,8 +421,6 @@ li.draft {
 
 .prose li::marker {
   color: var(--color-muted);
-  font-family: var(--font-mono);
-  font-size: 0.8em;
 }
 
 .prose hr {
@@ -467,11 +433,9 @@ li.draft {
 
 /* Pull quote */
 .prose blockquote {
-  margin-block: 1.8em;
-  padding: 0.1em 0 0.1em 1.1em;
-  border-left: 2px solid var(--color-oxide);
+  margin-block: 1.6em;
+  margin-inline: 0;
   font-size: 1.32em;
-  font-style: italic;
   line-height: 1.38;
   color: var(--color-ink);
 }
@@ -533,8 +497,8 @@ li.draft {
 
 .prose figcaption {
   margin-top: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--step-mono);
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
   line-height: 1.5;
   color: var(--color-muted);
 }
@@ -551,12 +515,8 @@ li.draft {
 }
 
 .prose thead th {
-  font-family: var(--font-mono);
-  font-size: var(--step-mono-sm);
-  font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--color-muted);
+  font-weight: 600;
+  color: var(--color-ink);
   text-align: left;
   border-bottom: var(--rule-strong);
 }
@@ -571,7 +531,7 @@ li.draft {
 /* Footnotes (GFM) */
 .prose sup a,
 .prose a[data-footnote-ref] {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.7em;
   text-decoration: none;
   color: var(--color-oxide-deep);
@@ -588,12 +548,9 @@ li.draft {
 
 .prose .footnotes h2 {
   margin-top: 0;
-  font-family: var(--font-mono);
-  font-size: var(--step-mono);
-  font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--color-muted);
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
+  font-weight: 600;
 }
 
 .prose .footnotes ol {
@@ -602,7 +559,7 @@ li.draft {
 
 .prose .data-footnote-backref {
   text-decoration: none;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   color: var(--color-muted);
 }
 

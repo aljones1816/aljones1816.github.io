@@ -808,3 +808,19 @@ If the answer to any of these is no, continue refining.
 The desired result is not simply a website that fulfills a specification. It is a small, permanent place on the internet with a distinct identity, an interesting relationship to real geography, and enough personality to feel genuinely inhabited.
 
 *Build with intention. Favor craftsmanship. Stay curious.*
+
+---
+
+## 21. Amendments, December 2026
+
+Made after a review for generic, template-like patterns. Where these differ from the sections above, these apply.
+
+- **Headline (§5.2).** All roman. No italic on the last word, and no annotation above it; "Based in Maine" sits beside the about link.
+- **Section labels (§5).** Sections have plain headings in Newsreader ("Selected work"), not numbered mono labels. Page titles have no label above them.
+- **Mono (§3.2).** IBM Plex Mono is for code and the survey readout in Explore. Dates, labels, captions and the footer are Bricolage Grotesque in sentence case, without tracking.
+- **Links (§12).** Underlined text, no arrows.
+- **Project artwork (§5.3).** The geometric motif system is retired. Projects are identified by name, set large; pictures of a project should show the project itself.
+- **Rules (§4.3).** Hairlines separate rows in a list and the footer. Sections are separated by space.
+- **Terrain caption (§6).** The sky line is a sentence ("14:07 there, sun 32° high in the southwest").
+- **Footer (§5.6).** "Made in Maine."
+- **Recent notes (§5.4).** Left off the homepage while nothing is published.

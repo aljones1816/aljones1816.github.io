@@ -10,7 +10,7 @@ export const site = {
     "The personal site of Alan Jones: a data engineer, former earth scientist and habitual maker of things, based in Maine.",
   locale: "en",
   /** Footer sign-off. */
-  signoff: "Made with intention in Maine.",
+  signoff: "Made in Maine.",
   ogImage: "/og.png",
   repo: "https://github.com/aljones1816/aljones1816.github.io",
 } as const;

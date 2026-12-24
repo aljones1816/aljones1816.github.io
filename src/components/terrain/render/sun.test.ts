@@ -98,10 +98,10 @@ test("civil twilight crossfade and captions", () => {
   const lat = 30.42, lon = -97.95;
   const day = skyAt(new Date("2026-12-15T18:30:00Z"), lat, lon);
   assert.equal(day.night, 0);
-  assert.match(skyCaption(day, "America/Chicago"), /^SUN 1\d\d° · 3\d° — 12:30 LOCAL$/);
+  assert.match(skyCaption(day, "America/Chicago"), /^12:30 there, sun 3\d° high in the south$/);
   const night = skyAt(new Date("2026-12-16T02:30:00Z"), lat, lon);
   assert.equal(night.night, 1);
-  assert.match(skyCaption(night, "America/Chicago"), /^(MOON \d{3}° · \d+° · \d+%|NIGHT · MOON BELOW HORIZON) — 20:30 LOCAL$/);
+  assert.match(skyCaption(night, "America/Chicago"), /^20:30 there, moon (\d+° high in the \w+|below the horizon)$/);
 });
 
 test("local clock across the 2026 DST changes", () => {

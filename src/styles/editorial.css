@@ -9,25 +9,13 @@
 /* ---------- Interior page masthead (src/components/PageHeader.astro) ---------- */
 
 .page-header {
-  padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-7);
-  border-bottom: var(--hairline);
+  padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--space-6);
 }
 
 /* Global and zero-specificity so it also reaches slotted content (e.g. a page's intro),
    which pages can still place on the grid at wider widths. */
 :where(.page-header) > * {
   grid-column: 1 / -1;
-}
-
-.page-header__label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-ink);
-}
-
-.page-header__title {
-  margin-top: var(--space-5);
 }
 
 .page-header__lede {
@@ -48,7 +36,7 @@
 /* ---------- Interior text page (src/layouts/ProsePage.astro) ---------- */
 
 .prose-page {
-  padding-top: var(--space-7);
+  padding-top: var(--space-5);
   row-gap: var(--space-6);
 }
 
@@ -87,37 +75,17 @@
   grid-column: 1 / -1;
 }
 
-.note__kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-ink);
-}
-
-.note__kicker a {
-  text-decoration-color: var(--color-rule);
-}
-
-.note__kicker a:hover {
-  color: var(--color-oxide-deep);
-}
-
 .note__title {
-  margin-top: var(--space-5);
   max-width: 18ch;
 }
 
 .note__deck {
   margin-top: var(--space-5);
   max-width: 46ch;
-  font-style: italic;
   color: var(--color-body);
 }
 
 .note__body {
-  padding-top: var(--space-6);
-  border-top: var(--rule-strong);
   row-gap: var(--space-6);
 }
 
@@ -166,8 +134,8 @@
 
 .note__nav {
   margin-top: var(--space-section);
-  padding-top: var(--space-5);
-  border-top: var(--rule-strong);
+  padding-top: var(--space-6);
+  border-top: var(--hairline);
   row-gap: var(--space-5);
 }
 
@@ -202,7 +170,6 @@
 
   .note__nav-link--newer {
     grid-column: 7 / 13;
-    text-align: right;
   }
 
   .note__nav > span:first-child {

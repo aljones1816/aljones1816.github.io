@@ -39,8 +39,6 @@
 }
 .prose .compare__item { margin: 0; }
 .prose .compare__label {
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
 }
 
 /* ---- Gallery ---- */
@@ -79,17 +77,15 @@
 /* ---- Field note: a ruled aside within the measure ---- */
 .prose .fieldnote {
   margin-block: 1.8em;
-  padding: var(--space-3) 0 var(--space-3) var(--space-4);
-  border-left: 2px solid var(--color-lichen);
+  padding-block: var(--space-4);
+  border-block: var(--hairline);
   font-size: 0.9375em;
 }
-.prose .fieldnote--update { border-left-color: var(--color-oxide); }
 .prose .fieldnote__label {
   margin: 0 0 var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--step-mono);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
+  font-weight: 600;
   color: var(--color-muted);
 }
 .prose .fieldnote > :last-child { margin-bottom: 0; }
@@ -114,7 +110,7 @@
 .prose .chart__line { fill: none; stroke-width: 2; }
 .prose .chart__area { fill-opacity: 0.18; stroke: none; }
 .prose .chart__data { margin-top: var(--space-3); font-size: var(--step-small); }
-.prose .chart__data summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-family: var(--font-mono); font-size: var(--step-mono); text-transform: uppercase; letter-spacing: var(--tracking-label); }
+.prose .chart__data summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-family: var(--font-sans); font-size: var(--step-small); }
 .prose .chart__data table { margin-block: var(--space-2); }
 
 /* ---- Terrain embed ---- */
@@ -132,7 +128,7 @@
   color: var(--color-ink);
 }
 .prose .ref-card__link:hover .ref-card__title { color: var(--color-oxide-deep); }
-.prose .ref-card__kind { font-family: var(--font-mono); font-size: var(--step-mono); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--color-muted); }
+.prose .ref-card__kind { font-family: var(--font-sans); font-size: var(--step-small); color: var(--color-muted); }
 .prose .ref-card__title { font-family: var(--font-sans); font-size: var(--step-listing); font-weight: 600; line-height: 1.2; transition: color var(--dur-hover) var(--ease); }
 .prose .ref-card__desc { color: var(--color-body); font-size: 0.9375em; }
 

@@ -53,7 +53,6 @@ src/
   styles/global.css        tokens, grid, shared type, prose
   layouts/                 BaseLayout (head/meta/header/footer), ProsePage
   components/              header, footer, monogram, section heads, photo frame
-  components/artwork/      shared geometric project artwork system
   components/terrain/      Living Terrain: real USGS contour studies, explore and relief modes
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
@@ -94,7 +93,7 @@ and images.
 ### A project
 Projects (built to `src/content/projects/<slug>.md`) have `title`, `description`, `category`, `status`
 (`active|paused|complete|archived`), `theme` (`ink|oxide|fog`), `artwork`
-(`rings|bench|map|grid`), optional `summary`, `links`, `order`, `published`, `needsContent`.
+(`rings|bench|map|grid`; still in the studio's form, no longer drawn), optional `summary`, `links`, `order`, `published`, `needsContent`.
 To feature it on the homepage, add its id to `selectedWork.projects` in
 `src/content/pages/home.md`.
 
@@ -103,8 +102,8 @@ Workbench entries (built to `src/content/workbench/<slug>.md`) have `title`, `de
 (`idea|in progress|paused|abandoned|done`), optional `tags`, `links`, `draft`.
 
 ### Homepage copy
-All homepage text is frontmatter in `src/content/pages/home.md`: hero annotation, the
-three-line headline (last line italic), intro, about link, workbench card, and the
+All homepage text is frontmatter in `src/content/pages/home.md`: hero annotation (set
+before the about link), the three-line headline, intro, about link, workbench card, and the
 "Away from the keyboard" section. "Currently" items come from `currently` in
 `src/content/pages/now.md` (they also drive the Now page).
 
@@ -126,8 +125,12 @@ Set visibility to `dev` before launch if real photos are not in yet.
 - Palette tokens in `src/styles/global.css`. `--color-muted` and `--color-oxide-deep` are
   AA-adjusted; use `--color-oxide-deep` for oxide *text* and oxide fields with text,
   brand `--color-oxide` only for marks and artwork. Lichen and Survey Rule are never text colours.
-- Serif for editorial text and headlines, Bricolage for UI and project titles, Plex Mono only
-  for annotations. Radius 0, hairline rules, no shadows, no gradients, no card grids.
+- Serif for editorial text and headlines, Bricolage for UI, labels, dates and project titles.
+  Plex Mono only for code and the coordinates readout in Explore. Radius 0, no shadows, no
+  gradients, no card grids. Hairlines only between rows of a list.
+- Do not bring back (SPEC §21): eyebrow labels above headings, numbered sections, tracked
+  capitals, arrows on links, one italic word in a headline, abstract geometric artwork,
+  a label repeating the page title. The terrain is the one showpiece; the rest stays plain.
 - 12-column grid (`.wrap.grid`), max 1320px. Spacing scale tokens `--space-1…10`.
 - Check 1440, 1280, 1024, 768, 390 and 320px widths; no horizontal overflow.
 

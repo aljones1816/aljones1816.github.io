@@ -1,8 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SectionHead from "../components/SectionHead.astro";
-import Arrow from "../components/Arrow.astro";
-import ProjectArtwork from "../components/artwork/ProjectArtwork.astro";
 import PhotoFrame from "../components/PhotoFrame.astro";
 import LivingTerrain from "../components/terrain/LivingTerrain.astro";
 import { getEntry } from "astro:content";
@@ -28,7 +26,9 @@ const currently = visibleItems(now.data.currently);
 const featured = (
   await Promise.all(selectedWork.projects.map((id) => getEntry("projects", id)))
 ).filter((p): p is NonNullable<typeof p> => Boolean(p) && (showDrafts || p!.data.published));
-const lead = featured[0];
+
+/** Titles from the studio may end in a full stop ("The workbench."); set as names, without it. */
+const plainTitle = (t: string) => t.replace(/\.$/, "");
 
 const showAway = away.visibility === "always" || (away.visibility === "dev" && showDrafts);
 ---
@@ -48,18 +48,14 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   <!-- ── Hero ─────────────────────────────────────────────────────────── -->
   <section class="hero wrap grid" aria-labelledby="hero-title">
     <div class="hero__text">
-      <p class="hero__annotation mono-label">
-        <span class="survey-mark" aria-hidden="true"></span>
-        {hero.annotation}
-      </p>
       <h1 class="hero__title" id="hero-title">
         <span>{hero.headline[0]}</span>
         <span>{hero.headline[1]}</span>
-        <em>{hero.headline[2]}</em>
+        <span>{hero.headline[2]}</span>
       </h1>
       <div class="hero__foot">
         <p class="hero__intro">{hero.intro}</p>
-        <a class="hero__link link-arrow" href={hero.link.href}>{hero.link.label}<Arrow /></a>
+        <p class="hero__more">{hero.annotation}. <a class="link" href={hero.link.href}>{hero.link.label}</a></p>
       </div>
     </div>
     <div class="hero__figure">
@@ -67,92 +63,74 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     </div>
   </section>
 
-  <!-- ── 01 Selected work ──────────────────────────────────────────────── -->
+  <!-- ── Selected work ─────────────────────────────────────────────────── -->
   <section class="section wrap" aria-labelledby="selected-work">
-    <SectionHead
-      number="01"
-      label="Selected work"
-      id="selected-work"
-      link={{ label: "All work", href: "/projects" }}
-    />
-    <div class="work grid">
-      {lead && (
-        <a class:list={["work-card", `work-card--${lead.data.theme}`, "artwork-host", "on-dark"]} href={`/projects/${lead.id}`}>
-          <div class="work-card__art">
-            <ProjectArtwork variant={lead.data.artwork} theme={lead.data.theme} />
-          </div>
-          <div class="work-card__body">
-            <p class="work-card__label">{lead.data.category}</p>
-            <h3 class="work-card__title">{lead.data.title}</h3>
-            <p class="work-card__desc">{lead.data.description}</p>
-            <span class="work-card__go" aria-hidden="true"><Arrow /></span>
-          </div>
+    <SectionHead label="Selected work" id="selected-work" link={{ label: "All projects", href: "/projects" }} />
+    <ul class="work" role="list">
+      {featured.map((project) => (
+        <li>
+          <a class="work-row grid" href={`/projects/${project.id}`}>
+            <h3 class="work-row__title">{project.data.title}</h3>
+            <p class="work-row__desc">{project.data.description}</p>
+          </a>
+        </li>
+      ))}
+      <li>
+        <a class="work-row grid" href="/workbench">
+          <h3 class="work-row__title">{plainTitle(selectedWork.workbench.title)}</h3>
+          <p class="work-row__desc">{selectedWork.workbench.description}</p>
         </a>
-      )}
-      <a class="work-card work-card--oxide artwork-host on-dark" href="/workbench">
-        <div class="work-card__art">
-          <ProjectArtwork variant="bench" theme="oxide" />
-        </div>
-        <div class="work-card__body">
-          <p class="work-card__label">{selectedWork.workbench.label}</p>
-          <h3 class="work-card__title work-card__title--serif">{selectedWork.workbench.title}</h3>
-          <p class="work-card__desc">{selectedWork.workbench.description}</p>
-          <span class="work-card__go" aria-hidden="true"><Arrow /></span>
-        </div>
-      </a>
-    </div>
+      </li>
+    </ul>
   </section>
 
-  <!-- ── 02 Recent notes · 03 Currently ────────────────────────────────── -->
-  <section class="section wrap grid journal">
-    <section class="journal__notes" aria-labelledby="recent-notes">
-      <SectionHead
-        number="02"
-        label="Recent notes"
-        id="recent-notes"
-        link={{ label: "All notes", href: "/notes" }}
-      />
-      <ol class="note-index" role="list">
-        {notes.map((note) => (
-          <li>
-            <a class="note-row" href={`/notes/${note.id}/`}>
-              <span class="note-row__title">
-                {note.data.title}
-                {note.data.draft && <span class="draft-badge">Draft</span>}
-              </span>
-              <span class="note-row__desc">{note.data.description}</span>
-              <time class="note-row__date mono" datetime={isoDate(note.data.date)}>{formatDate(note.data.date)}</time>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
+  <!-- ── Recent notes, beside Currently ────────────────────────────────── -->
+  <div class:list={["section wrap grid journal", { "journal--now-only": notes.length === 0 }]}>
+    {notes.length > 0 && (
+      <section class="journal__notes" aria-labelledby="recent-notes">
+        <SectionHead label="Recent notes" id="recent-notes" link={{ label: "All notes", href: "/notes" }} />
+        <ol class="note-index" role="list">
+          {notes.map((note) => (
+            <li>
+              <a class="note-row" href={`/notes/${note.id}/`}>
+                <span class="note-row__title">
+                  {note.data.title}
+                  {note.data.draft && <span class="draft-badge">Draft</span>}
+                </span>
+                <span class="note-row__desc">{note.data.description}</span>
+                <time class="note-row__date meta" datetime={isoDate(note.data.date)}>{formatDate(note.data.date)}</time>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
 
-    <aside class="journal__now" aria-labelledby="currently">
-      <SectionHead number="03" label="Currently" id="currently" />
+    <section class="journal__now" aria-labelledby="currently">
+      <SectionHead label="Currently" id="currently" />
       <dl class="now-list">
         {currently.map((item) => (
           <div class:list={["now-list__item", { draft: item.draft }]}>
-            <dt class="mono-label">{item.label}</dt>
+            <dt class="label">{item.label}</dt>
             <dd>{item.href ? <a href={item.href}>{item.text}</a> : item.text}</dd>
           </div>
         ))}
       </dl>
       <p class="now-more">
-        <a class="link-arrow" href="/now">The full Now page<Arrow /></a>
+        <a class="link" href="/now">More on the Now page</a>
         {now.data.updated ? (
-          <span class="mono">Updated <time datetime={isoDate(now.data.updated)}>{formatDate(now.data.updated)}</time></span>
+          <span class="meta">Updated <time datetime={isoDate(now.data.updated)}>{formatDate(now.data.updated)}</time></span>
         ) : showDrafts && (
-          <span class="mono"><span class="draft-badge">Draft</span> Updated date not set</span>
+          <span class="meta"><span class="draft-badge">Draft</span> Updated date not set</span>
         )}
       </p>
-    </aside>
-  </section>
+    </section>
+  </div>
 
-  <!-- ── 04 Away from the keyboard ─────────────────────────────────────── -->
+  <!-- ── Away from the keyboard ─────────────────────────────────────── -->
   {showAway && (
     <section class="section wrap away" aria-labelledby="away">
-      <SectionHead number="04" label="Away from the keyboard" id="away" />
+      <SectionHead label="Away from the keyboard" id="away" />
       <div class="grid away__body">
         <div class="away__photos">
           {away.photos.map((photo, i) => (
@@ -227,15 +205,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     flex-direction: column;
   }
 
-  .hero__annotation {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    color: var(--color-ink);
-  }
-
   .hero__title {
-    margin-top: var(--space-6);
     font-family: var(--font-serif);
     font-size: var(--step-hero);
     /* Newsreader ships here as the weight-axis-only build (text optical size). A touch
@@ -246,14 +216,8 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     color: var(--color-ink);
   }
 
-  .hero__title span,
-  .hero__title em {
+  .hero__title span {
     display: block;
-  }
-
-  .hero__title em {
-    font-style: italic;
-    letter-spacing: -0.026em;
   }
 
   .hero__foot {
@@ -272,10 +236,9 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     text-wrap: pretty;
   }
 
-  .hero__link {
+  .hero__more {
     margin-top: var(--space-5);
-    font-size: var(--step-ui);
-    font-weight: 500;
+    font-size: 1rem;
   }
 
   @media (min-width: 600px) {
@@ -285,7 +248,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   /* Split hero from 900px (SPEC §5.2), text about 40%, terrain about 60%. The terrain bleeds
-     off the right edge of the screen, up to the header rule, and leftward under the text
+     off the right edge of the screen, up to the header, and leftward under the text
      column, fading into mist on the left, top and bottom. */
   @media (min-width: 900px) {
     .hero {
@@ -303,9 +266,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
 
     .hero__text {
       grid-column: 1;
-      align-self: stretch;
-      /* Bottom of the intro block lines up with the caption under the terrain. */
-      padding-bottom: var(--terrain-caption-height, 3.25rem);
+      padding-top: var(--space-6);
     }
 
     .hero__figure {
@@ -316,7 +277,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
       --terrain-ui-left: var(--hero-reach);
       --terrain-ui-right: var(--hero-bleed);
       grid-column: 2;
-      /* Up to the header rule, never over it. */
+      /* Up to the header, never over it. */
       margin-top: calc(-1 * var(--hero-pad-top));
       margin-left: calc(-1 * var(--hero-reach));
       margin-right: calc(-1 * var(--hero-bleed));
@@ -327,10 +288,6 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
       margin-right: var(--hero-bleed);
     }
 
-    .hero__foot {
-      margin-top: auto;
-      padding-top: var(--space-6);
-    }
   }
 
   /* Tablet split: the column is narrow, so the headline steps down to keep the
@@ -345,197 +302,56 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     .hero {
       --hero-reach: var(--space-9);
     }
-
-    .hero__title {
-      margin-top: var(--space-7);
-    }
   }
 
   /* ── Selected work ────────────────────────────────────────────────── */
   .work {
-    row-gap: var(--gutter);
+    margin: 0;
   }
 
-  .work-card {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-    color: var(--color-paper);
+  .work-row {
+    align-items: baseline;
+    row-gap: var(--space-2);
+    padding-block: var(--space-5);
+    border-top: var(--hairline);
+    color: var(--color-body);
     text-decoration: none;
   }
 
-  .work-card--ink {
-    background: var(--color-ink);
+  :where(.work-row) > * {
+    grid-column: 1 / -1;
   }
 
-  .work-card--oxide {
-    background: var(--color-oxide-deep);
-  }
-
-  .work-card--fog {
-    background: var(--color-fog);
-    color: var(--color-ink);
-  }
-
-  .work-card__art {
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-  }
-
-  .work-card__body {
-    position: relative;
-    flex: 1;
-    display: grid;
-    align-content: end;
-    padding: var(--space-5) calc(var(--space-6) + 2rem) var(--space-6) var(--space-6);
-  }
-
-  .work-card__label {
-    font-family: var(--font-mono);
-    font-size: var(--step-mono);
-    font-weight: 500;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    color: var(--color-on-ink-muted);
-  }
-
-  .work-card--oxide .work-card__label {
-    color: var(--color-paper);
-  }
-
-  .work-card__title {
-    margin-top: var(--space-3);
-    font-family: var(--font-sans);
-    font-size: var(--step-project);
+  .work-row__title {
+    font-size: clamp(2.5rem, 1.4rem + 4.4vw, 5rem);
     font-weight: 720;
-    line-height: 1.02;
-    letter-spacing: -0.02em;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    color: var(--color-ink);
+    transition: color var(--dur-hover) var(--ease);
   }
 
-  .work-card__title--serif {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-style: italic;
-    letter-spacing: -0.015em;
-  }
-
-  .work-card__desc {
-    margin-top: var(--space-2);
+  .work-row__desc {
     max-width: 34ch;
-    font-size: 1rem;
+    font-size: 1.125rem;
     line-height: 1.45;
   }
 
-  .work-card__go {
-    position: absolute;
-    right: var(--space-6);
-    bottom: var(--space-6);
-    width: 1.25rem;
-    height: 1.25rem;
-    transition: transform var(--dur-state) var(--ease);
-  }
-
-  .work-card__go :global(svg) {
-    width: 100%;
-    height: 100%;
-  }
-
-  .work-card:hover .work-card__go {
-    transform: translate(2px, -2px);
-  }
-
-  .work-card:focus-visible {
-    outline: 2px solid var(--color-ink);
-    outline-offset: 4px;
-  }
-
-  @media (min-width: 600px) and (max-width: 899px) {
-    .work-card--ink {
-      grid-column: 1 / 7;
-    }
-
-    .work-card--oxide {
-      grid-column: 7 / 13;
-    }
-
-    .work-card__art {
-      aspect-ratio: 4 / 3;
-    }
+  .work-row:hover .work-row__title {
+    color: var(--color-oxide-deep);
   }
 
   @media (min-width: 900px) {
-    .work-card--ink {
-      grid-column: 1 / 8;
+    .work-row__title {
+      grid-column: 1 / 9;
     }
 
-    .work-card--oxide {
-      grid-column: 8 / 13;
-    }
-
-    /* The wide card sets the row height; the narrow one's art fills to match,
-       so both plates end on the same line. */
-    .work-card--ink .work-card__art {
-      aspect-ratio: 2 / 1;
-    }
-
-    .work-card--oxide .work-card__art {
-      flex: 1;
-      aspect-ratio: auto;
-    }
-
-    .work-card--oxide .work-card__body {
-      flex: none;
+    .work-row__desc {
+      grid-column: 9 / 13;
     }
   }
 
-  /* Wide screens: text beside the art, so the row stays short. The lead card's art keeps
-     the drawing's 3:2 and sets the row height; the workbench art fills that height. */
-  @media (min-width: 1200px) {
-    .work-card {
-      flex-direction: row;
-    }
-
-    .work-card__art {
-      order: 2;
-    }
-
-    .work-card--ink .work-card__art {
-      flex: 0 0 60%;
-      align-self: flex-start;
-      aspect-ratio: 3 / 2;
-    }
-
-    .work-card--oxide .work-card__art {
-      flex: 0 0 45%;
-      aspect-ratio: auto;
-    }
-
-    .work-card__body,
-    .work-card--oxide .work-card__body {
-      flex: 1;
-      min-width: 0;
-      padding: var(--space-5) var(--space-5) var(--space-6) var(--space-6);
-    }
-
-    .work-card__title {
-      margin-top: var(--space-2);
-      font-size: 2.25rem;
-    }
-
-    .work-card__go {
-      top: calc(var(--space-5) + 4px);
-      right: auto;
-      bottom: auto;
-      left: var(--space-6);
-    }
-
-    .work-card:hover .work-card__go {
-      transform: translate(2px, -2px);
-    }
-  }
-
-  /* ── Recent notes · Currently ─────────────────────────────────────── */
+  /* ── Recent notes, Currently ─────────────────────────────────────── */
   .journal {
     row-gap: var(--space-8);
   }
@@ -547,19 +363,32 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
 
   @media (min-width: 900px) {
     .journal__notes {
-      grid-column: 1 / 9;
+      grid-column: 1 / 8;
     }
 
     .journal__now {
       grid-column: 9 / 13;
-      padding-left: var(--gutter);
-      border-left: var(--hairline);
+    }
+
+    /* Nothing published yet: Currently takes the row, on the work list's two columns. */
+    .journal--now-only .journal__now {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+    }
+
+    .journal--now-only .journal__now > :global(*) {
+      grid-column: 9 / 13;
+    }
+
+    .journal--now-only .journal__now > :global(.section-head) {
+      grid-column: 1 / 9;
+      grid-row: 1 / span 2;
     }
   }
 
   .note-index {
     margin: 0;
-    border-top: var(--rule-strong);
   }
 
   .note-row {
@@ -568,7 +397,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     column-gap: var(--space-6);
     row-gap: var(--space-1);
     padding-block: var(--space-4) var(--space-5);
-    border-bottom: var(--hairline);
+    border-top: var(--hairline);
     text-decoration: none;
     color: inherit;
   }
@@ -620,21 +449,14 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .now-list {
+    display: grid;
+    gap: var(--space-4);
     margin: 0;
-    border-top: var(--rule-strong);
-  }
-
-  .now-list__item {
-    padding-block: var(--space-3) var(--space-4);
-    border-bottom: var(--hairline);
-  }
-
-  .now-list__item dt {
-    color: var(--color-muted);
+    padding-top: var(--space-4);
   }
 
   .now-list__item dd {
-    margin: var(--space-1) 0 0;
+    margin: 0;
     font-size: 1.0625rem;
     line-height: 1.4;
     color: var(--color-ink);
@@ -658,7 +480,6 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
     gap: var(--space-2) var(--space-4);
     margin-top: var(--space-5);
     font-size: var(--step-ui);
-    font-weight: 500;
   }
 
   /* ── Away from the keyboard ───────────────────────────────────────── */

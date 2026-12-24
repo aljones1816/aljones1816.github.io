@@ -32,7 +32,6 @@ const isCurrent = (href: string) => path === href || path.startsWith(href + "/")
     justify-content: space-between;
     gap: var(--space-5);
     min-height: 76px;
-    border-bottom: var(--rule-strong);
   }
 
   .brand {
@@ -50,10 +49,9 @@ const isCurrent = (href: string) => path === href || path.startsWith(href + "/")
 
   .brand__name {
     font-family: var(--font-sans);
-    font-size: 0.8125rem;
+    font-size: 1.0625rem;
     font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: -0.01em;
   }
 
   .site-nav ul {
@@ -117,8 +115,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href + "/")
     }
 
     .site-nav {
-      margin-top: var(--space-3);
-      border-top: var(--hairline);
+      margin-top: var(--space-2);
     }
 
     .site-nav ul {

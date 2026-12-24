@@ -1,30 +1,15 @@
 ---
-/**
- * Section heading row: "01 — Selected work" on the left, optional link on the right.
- * The number is the section's index on the page, like a figure or plate number.
- */
-import Arrow from "./Arrow.astro";
+/** Section heading, with an optional link to the full list beside it. */
 interface Props {
-  number?: string;
   label: string;
   id: string;
   link?: { label: string; href: string };
-  level?: 2 | 3;
 }
-const { number, label, id, link, level = 2 } = Astro.props;
-const Tag = level === 2 ? "h2" : "h3";
+const { label, id, link } = Astro.props;
 ---
 <div class="section-head">
-  <Tag class="section-head__label mono-label" id={id}>
-    {number && <span class="section-head__num">{number}</span>}
-    {number && <span class="section-head__dash" aria-hidden="true">—</span>}
-    <span>{label}</span>
-  </Tag>
-  {link && (
-    <a class="section-head__link mono-label link-arrow" href={link.href}>
-      {link.label}<Arrow />
-    </a>
-  )}
+  <h2 class="section-head__title" id={id}>{label}</h2>
+  {link && <a class="section-head__link link" href={link.href}>{link.label}</a>}
 </div>
 
 <style>
@@ -33,30 +18,20 @@ const Tag = level === 2 ? "h2" : "h3";
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-4);
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-5);
   }
 
-  .section-head__label {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6em;
+  .section-head__title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
     color: var(--color-ink);
-  }
-
-  .section-head__num {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .section-head__dash {
-    color: var(--color-muted);
   }
 
   .section-head__link {
-    color: var(--color-ink);
+    font-size: var(--step-ui);
     white-space: nowrap;
-  }
-
-  .section-head__link:hover {
-    color: var(--color-oxide-deep);
   }
 </style>

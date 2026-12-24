@@ -1,6 +1,5 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import Arrow from "../../components/Arrow.astro";
 import { render, type CollectionEntry } from "astro:content";
 import { formatDate, getNotes, isoDate, readingTime } from "../../lib/content";
 import "../../styles/editorial.css";
@@ -26,12 +25,7 @@ const { title, description, date, updated, tags, draft } = note.data;
 <BaseLayout title={title} description={description} type="article" publishedTime={date} math={remarkPluginFrontmatter?.hasMath === true}>
   <article class="note">
     <header class="note__head wrap grid">
-      <p class="note__kicker mono-label">
-        <a href="/notes/">Notes</a>
-        <span aria-hidden="true">/</span>
-        <time datetime={isoDate(date)}>{formatDate(date)}</time>
-        {draft && <span class="draft-badge">Draft</span>}
-      </p>
+      {draft && <p><span class="draft-badge">Draft</span></p>}
       <h1 class="page-title note__title">{title}</h1>
       <p class="lede note__deck">{description}</p>
     </header>
@@ -39,10 +33,10 @@ const { title, description, date, updated, tags, draft } = note.data;
     <div class="note__body wrap grid">
       <aside class="note__meta" aria-label="About this note">
         <dl>
-          <div><dt class="mono-label">Published</dt><dd class="mono"><time datetime={isoDate(date)}>{formatDate(date)}</time></dd></div>
-          {updated && <div><dt class="mono-label">Updated</dt><dd class="mono"><time datetime={isoDate(updated)}>{formatDate(updated)}</time></dd></div>}
-          <div><dt class="mono-label">Reading</dt><dd class="mono">{readingTime(note)}</dd></div>
-          {tags.length > 0 && <div><dt class="mono-label">Filed under</dt><dd class="mono">{tags.join(", ")}</dd></div>}
+          <div><dt class="label">Published</dt><dd class="meta"><time datetime={isoDate(date)}>{formatDate(date)}</time></dd></div>
+          {updated && <div><dt class="label">Updated</dt><dd class="meta"><time datetime={isoDate(updated)}>{formatDate(updated)}</time></dd></div>}
+          <div><dt class="label">Reading time</dt><dd class="meta">{readingTime(note)}</dd></div>
+          {tags.length > 0 && <div><dt class="label">Tags</dt><dd class="meta">{tags.join(", ")}</dd></div>}
         </dl>
       </aside>
       <div class="prose note__prose">
@@ -53,17 +47,17 @@ const { title, description, date, updated, tags, draft } = note.data;
     <nav class="note__nav wrap grid" aria-label="More notes">
       {older ? (
         <a class="note__nav-link note__nav-link--older" href={`/notes/${older.id}/`}>
-          <span class="mono-label">Previous</span>
+          <span class="label">Previous</span>
           <span class="note__nav-title">{older.data.title}</span>
         </a>
       ) : <span />}
       {newer ? (
         <a class="note__nav-link note__nav-link--newer" href={`/notes/${newer.id}/`}>
-          <span class="mono-label">Next</span>
+          <span class="label">Next</span>
           <span class="note__nav-title">{newer.data.title}</span>
         </a>
       ) : <span />}
-      <p class="note__all"><a class="link-arrow mono-label" href="/notes/">All notes<Arrow /></a></p>
+      <p class="note__all"><a class="link" href="/notes/">All notes</a></p>
     </nav>
   </article>
 </BaseLayout>

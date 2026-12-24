@@ -248,7 +248,7 @@
     "sample": [
       {
         "a": "| Swatch | Name | Hex | Use |\n|---|---|---|---|\n| <span class=\"swatch\" style=\"background:#F1EFE6\"></span> | Limestone | `#F1EFE6` | Page background |\n| <span cl",
-        "b": "\n| Swatch | Name           | Hex       | Use                          |\n| ------ | -------------- | --------- | ---------------------------- |\n|        | Limest"
+        "b": "\n| Swatch | Name           | Hex       | Use                                  |\n| ------ | -------------- | --------- | ------------------------------------ |\n|"
       },
       {
         "a": "| Study | Source tiles | Drawn at | Contours |\n|---|---|---|---|\n| 01 Lake Travis, Texas Hill Country | `n31w098`, `n31w099` | 36 m | every 10 m |\n| 02 Santa Yn",
@@ -267,7 +267,7 @@
     "sample": [
       {
         "a": "| Swatch | Name | Hex | Use |\n|---|---|---|---|\n| <span class=\"swatch\" style=\"background:#F1EFE6\"></span> | Limestone | `#F1EFE6` | Page background |\n| <span cl",
-        "b": "| Swatch                                                  | Name           | Hex       | Use                          |\n| --------------------------------------"
+        "b": "| Swatch                                                  | Name           | Hex       | Use                                  |\n| ------------------------------"
       },
       {
         "a": "| Study | Source tiles | Drawn at | Contours |\n|---|---|---|---|\n| 01 Lake Travis, Texas Hill Country | `n31w098`, `n31w099` | 36 m | every 10 m |\n| 02 Santa Yn",
@@ -338,12 +338,17 @@
   {
     "file": "pages/now.md",
     "editor": "prosemirror",
-    "byteIdentical": true,
+    "byteIdentical": false,
     "semanticEqual": true,
     "renderEqual": true,
     "idempotent": true,
-    "changedLines": 0,
-    "sample": []
+    "changedLines": 1,
+    "sample": [
+      {
+        "a": "",
+        "b": ""
+      }
+    ]
   },
   {
     "file": "pages/now.md",
@@ -355,8 +360,8 @@
     "changedLines": 1,
     "sample": [
       {
-        "a": "[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]",
-        "b": "\\[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.\\]"
+        "a": "",
+        "b": ""
       }
     ]
   },
@@ -370,8 +375,8 @@
     "changedLines": 1,
     "sample": [
       {
-        "a": "[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]",
-        "b": "\\[Draft: a few sentences about this season: what's going on at home in Maine, outdoors, in the kitchen or the gym.]"
+        "a": "",
+        "b": ""
       }
     ]
   },

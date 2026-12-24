@@ -153,9 +153,9 @@ export function skyAt(at: Date, lat: number, lon: number): Sky {
   return { at, sun, moon, night: x * x * (3 - 2 * x) };
 }
 
-/** Caption line, e.g. "SUN 214° · 32° — 14:07 LOCAL" by day and through civil twilight; at
- * night the moon ("MOON 132° · 41° · 78% — 02:14 LOCAL") or that it is down. `timeZone` is the
- * place's IANA zone. */
+/** Caption line, e.g. "14:07 there, sun 32° high in the southwest" by day; the sun's depth below
+ * the horizon through civil twilight; at night the moon ("02:14 there, moon 41° high in the
+ * southeast") or that it is down. `timeZone` is the place's IANA zone. */
 const clocks = new Map<string, Intl.DateTimeFormat>();
 
 /** "HH:MM" at an instant in an IANA time zone. One formatter per zone: the first costs the
@@ -172,18 +172,18 @@ export function skyCaption(sky: Sky, timeZone: string): string {
 
 /** The caption for a sky, with its local time already formatted. */
 export function skyCaptionAt(sky: Sky, time: string): string {
-  const d = (v: number) => `${Math.round(v) < 0 ? "−" : ""}${Math.abs(Math.round(v))}°`;
-  const az = (v: number) => `${String(Math.round(v) % 360).padStart(3, "0")}°`;
-  if (sky.sun.altitude > NIGHT_ALT) return `SUN ${az(sky.sun.azimuth)} · ${d(sky.sun.altitude)} — ${time} LOCAL`;
-  if (sky.moon.altitude > 0)
-    return `MOON ${az(sky.moon.azimuth)} · ${d(sky.moon.altitude)} · ${Math.round(sky.moon.fraction * 100)}% — ${time} LOCAL`;
-  return `NIGHT · MOON BELOW HORIZON — ${time} LOCAL`;
+  const deg = (v: number) => `${Math.abs(Math.round(v))}°`;
+  const { sun, moon } = sky;
+  if (sun.altitude >= 0) return `${time} there, sun ${deg(sun.altitude)} high in the ${toward(sun.azimuth)}`;
+  if (sun.altitude > NIGHT_ALT) return `${time} there, sun ${deg(sun.altitude)} below the horizon`;
+  if (moon.altitude > 0) return `${time} there, moon ${deg(moon.altitude)} high in the ${toward(moon.azimuth)}`;
+  return `${time} there, moon below the horizon`;
 }
 
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 const toward = (az: number) => COMPASS[Math.round((((az % 360) + 360) % 360) / 45) % 8];
 
-/** The caption's sky in words, for assistive technology (the visible line is terse notation). */
+/** The caption's sky in words, for assistive technology (the visible line is shorter). */
 export function skyPhrase(sky: Sky, time: string): string {
   const deg = (v: number) => `${Math.abs(Math.round(v))} degree${Math.abs(Math.round(v)) === 1 ? "" : "s"}`;
   const at = `${time} local time`;

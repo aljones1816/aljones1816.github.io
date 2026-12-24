@@ -6,13 +6,13 @@ import { formatDate, getPage, isoDate } from "../lib/content";
 const page = await getPage("colophon");
 const { Content } = await render(page);
 ---
-<ProsePage title={page.data.title} description={page.data.description} label="Colophon" heading="How this site is made">
+<ProsePage title={page.data.title} description={page.data.description} heading="How this site is made">
   <dl class="rail" slot="rail">
-    <div><dt class="mono-label">Typefaces</dt><dd>Newsreader<br />Bricolage Grotesque<br />IBM Plex Mono</dd></div>
-    <div><dt class="mono-label">Built with</dt><dd>Astro, TypeScript, CSS</dd></div>
-    <div><dt class="mono-label">Hosted on</dt><dd>GitHub Pages</dd></div>
+    <div><dt class="label">Typefaces</dt><dd>Newsreader<br />Bricolage Grotesque<br />IBM Plex Mono</dd></div>
+    <div><dt class="label">Built with</dt><dd>Astro, TypeScript, CSS</dd></div>
+    <div><dt class="label">Hosted on</dt><dd>GitHub Pages</dd></div>
     {page.data.updated && (
-      <div><dt class="mono-label">Updated</dt><dd class="mono"><time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></dd></div>
+      <div><dt class="label">Updated</dt><dd><time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></dd></div>
     )}
   </dl>
   <Content />

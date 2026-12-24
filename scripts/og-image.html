@@ -6,53 +6,29 @@
 <style>
   @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800;
     src: url(../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2) format("woff2"); }
-  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800;
-    src: url(../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2) format("woff2"); }
-  @font-face { font-family: "Plex Mono"; font-weight: 500;
-    src: url(../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
   @font-face { font-family: "Bricolage"; font-weight: 200 800;
     src: url(../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2) format("woff2"); }
   html, body { margin: 0; }
   body { width: 1200px; height: 630px; background: #F1EFE6; color: #263D41; position: relative; overflow: hidden; }
-  .frame { position: absolute; inset: 56px 64px; display: grid; grid-template-columns: 1fr 470px; gap: 56px; }
-  .top { display: flex; align-items: center; gap: 14px; font: 600 15px/1 "Bricolage"; letter-spacing: .14em; text-transform: uppercase; }
-  .left { display: flex; flex-direction: column; justify-content: space-between; border-top: 1px solid #263D41; padding-top: 28px; }
-  h1 { margin: 0; font: 400 104px/0.96 "Newsreader"; letter-spacing: -0.022em; }
-  h1 em { display: block; font-style: italic; }
-  .foot { font: 500 15px/1.4 "Plex Mono"; letter-spacing: .12em; text-transform: uppercase; color: #56685D; display: flex; align-items: center; gap: 12px; }
-  .sq { width: 11px; height: 11px; background: #B74D34; }
-  .art { display: flex; flex-direction: column; justify-content: flex-end; }
-  .plate { position: relative; width: 470px; height: 458px; background: #E7E8DE; overflow: hidden; }
-  .plate img { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .marker { position: absolute; left: 352px; top: 168.5px; }
-  .marker svg { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; overflow: visible; }
-  .marker span { position: absolute; left: 12px; top: -20px; padding: 0 3px; font: 500 12px/1.2 "Plex Mono"; letter-spacing: .06em; color: #263D41; background: rgb(231 232 222 / .82); white-space: nowrap; }
-  .cap { border-top: 1px solid #263D41; padding-top: 12px; font: 500 13px/1.5 "Plex Mono"; letter-spacing: .12em; text-transform: uppercase; }
-  .cap b { display: block; font-weight: 500; color: #A8452F; }
+  .plate { position: absolute; top: 0; right: 0; width: 640px; height: 630px; }
+  .plate img { width: 100%; height: 100%; object-fit: cover; }
+  .plate::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 90px; background: linear-gradient(to right, #F1EFE6, rgb(241 239 230 / 0)); }
+  .left { position: absolute; inset: 56px auto 56px 64px; display: flex; flex-direction: column; justify-content: space-between; }
+  .top { display: flex; align-items: center; gap: 14px; font: 600 24px/1 "Bricolage"; }
+  h1 { margin: 0; font: 400 116px/0.96 "Newsreader"; letter-spacing: -0.03em; }
+  .foot { font: 400 24px/1.4 "Bricolage"; color: #46534F; }
 </style>
 </head>
 <body>
-  <div class="frame">
-    <div class="left">
-      <div class="top">
-        <svg width="34" height="34" viewBox="0 0 32 32"><g fill="none" stroke="#263D41" stroke-width="3.5"><circle cx="8.75" cy="15" r="4.25"/><path d="M20.5 9V24A4.25 4.25 0 0 1 16.25 28.25H12.75"/></g><rect x="11.25" y="9" width="3.5" height="12" fill="#263D41"/><rect x="18.75" y="3.5" width="3.5" height="3.5" fill="#263D41"/><rect x="25.75" y="17.5" width="3.5" height="3.5" fill="#B74D34"/></svg>
-        Alan Jones
-      </div>
-      <h1>A curious<br />work in <em>progress.</em></h1>
-      <div class="foot"><span class="sq"></span>alanjones.dev · Based in Maine</div>
+  <!-- Mount Desert Island: the terrain pipeline's own static artwork. -->
+  <div class="plate"><img src="../public/terrain/mount-desert-island-01/static.svg" alt="" /></div>
+  <div class="left">
+    <div class="top">
+      <svg width="34" height="34" viewBox="0 0 32 32"><g fill="none" stroke="#263D41" stroke-width="3.5"><circle cx="8.75" cy="15" r="4.25"/><path d="M20.5 9V24A4.25 4.25 0 0 1 16.25 28.25H12.75"/></g><rect x="11.25" y="9" width="3.5" height="12" fill="#263D41"/><rect x="18.75" y="3.5" width="3.5" height="3.5" fill="#263D41"/><rect x="25.75" y="17.5" width="3.5" height="3.5" fill="#B74D34"/></svg>
+      Alan Jones
     </div>
-    <!-- Fig. 03, Mount Desert Island: the pipeline's own static artwork, marker at Cadillac
-         Mountain (grid 242.5, 124.5 in the 320x284 default viewport, which the plate covers like the hero does), height from its manifest. -->
-    <div class="art">
-      <div class="plate">
-        <img src="../public/terrain/mount-desert-island-01/static.svg" alt="" />
-        <div class="marker">
-          <svg viewBox="-7 -7 14 14"><circle r="4.5" fill="none" stroke="#B74D34" stroke-width="1.1"/><circle r="1.4" fill="#B74D34"/></svg>
-          <span>461 M</span>
-        </div>
-      </div>
-      <p class="cap">Fig. 03 / Terrain study<b>Mount Desert Island, Maine</b></p>
-    </div>
+    <h1>A curious<br />work in<br />progress.</h1>
+    <div class="foot">alanjones.dev</div>
   </div>
 </body>
 </html>

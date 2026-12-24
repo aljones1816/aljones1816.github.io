@@ -60,7 +60,7 @@ const projects = defineCollection({
     order: z.number().default(100),
     /** Colour field for the project's artwork and card. */
     theme: z.enum(["ink", "oxide", "fog"]).default("ink"),
-    /** Which composition from the shared artwork system (src/components/artwork). */
+    /** Set in the studio; no longer drawn by the site (SPEC §21). */
     artwork: z.enum(["rings", "bench", "map", "grid"]).default("grid"),
     /** True while the write-up is unwritten; the page then says so plainly. */
     needsContent: z.boolean().default(false),

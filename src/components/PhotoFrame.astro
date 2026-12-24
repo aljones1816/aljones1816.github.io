@@ -24,7 +24,7 @@ const { photo, class: className } = Astro.props;
   )}
   {photo.caption && (
     <figcaption class="photo__caption">
-      {photo.caption}{!photo.src && " — placeholder"}
+      {photo.caption}{!photo.src && " (placeholder)"}
     </figcaption>
   )}
 </figure>
@@ -66,22 +66,15 @@ const { photo, class: className } = Astro.props;
     position: relative;
     padding: var(--space-2) var(--space-3);
     background: var(--color-fog);
-    font-family: var(--font-mono);
-    font-size: var(--step-mono-sm);
-    font-weight: 500;
+    font-size: var(--step-small);
     line-height: 1.5;
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
     text-align: center;
     color: var(--color-ink);
   }
 
   .photo__caption {
     margin-top: var(--space-2);
-    font-family: var(--font-mono);
-    font-size: var(--step-mono-sm);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
+    font-size: var(--step-small);
     color: var(--color-muted);
   }
 </style>

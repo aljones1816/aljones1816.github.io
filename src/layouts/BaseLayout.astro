@@ -65,7 +65,7 @@ const ogImage = new URL(image, Astro.site);
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="alternate" type="application/rss+xml" title={`${site.name} — Notes`} href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title={`${site.name}: Notes`} href="/rss.xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
 
     <meta property="og:type" content={type} />
@@ -76,7 +76,7 @@ const ogImage = new URL(image, Astro.site);
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Alan Jones — a curious work in progress. Beside the title, a contour study of Mount Desert Island, Maine, drawn from real elevation data." />
+    <meta property="og:image:alt" content="Alan Jones: a curious work in progress. Beside the title, a relief drawing of Mount Desert Island, Maine, drawn from real elevation data." />
     <meta property="og:locale" content="en_US" />
     {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
     <meta name="twitter:card" content="summary_large_image" />
