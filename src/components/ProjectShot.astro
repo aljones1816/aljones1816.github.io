@@ -1,0 +1,43 @@
+---
+/**
+ * A screenshot of the project itself (SPEC §21). Renders nothing for a project without one.
+ * To add or refresh one: save public/shots/<project id>-{960,1440,2640}.webp and list it here.
+ */
+interface Props {
+  id: string;
+  sizes: string;
+  /** Set where the surrounding link already names the project. */
+  decorative?: boolean;
+  eager?: boolean;
+  class?: string;
+}
+const shots: Record<string, { width: number; height: number; alt: string }> = {
+  "around-here": {
+    width: 1440,
+    height: 577,
+    alt: "The Around Here homepage: a search box under the heading “What’s happening around here?”, beside a map of Greater Portland with events marked on it.",
+  },
+};
+const { id, sizes, decorative = false, eager = false, class: className } = Astro.props;
+const shot = shots[id];
+---
+{shot && (
+  <img
+    class:list={["shot", className]}
+    src={`/shots/${id}-1440.webp`}
+    srcset={[960, 1440, 2640].map((w) => `/shots/${id}-${w}.webp ${w}w`).join(", ")}
+    sizes={sizes}
+    width={shot.width}
+    height={shot.height}
+    alt={decorative ? "" : shot.alt}
+    loading={eager ? "eager" : "lazy"}
+    decoding="async"
+  />
+)}
+
+<style>
+  .shot {
+    width: 100%;
+    border: var(--hairline);
+  }
+</style>

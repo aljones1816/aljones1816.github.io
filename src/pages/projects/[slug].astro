@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import ProjectShot from "../../components/ProjectShot.astro";
 import { render, type CollectionEntry } from "astro:content";
 import { getProjects, showDrafts } from "../../lib/content";
 
@@ -28,6 +29,8 @@ const { title, description, summary, category, status, theme, needsContent, link
         </div>
       </div>
     </header>
+
+    <div class="wrap picture"><ProjectShot id={project.id} sizes="(min-width: 1440px) 1320px, 92vw" eager /></div>
 
     <div class="wrap grid body">
       <aside class="facts" aria-label="Project details">
@@ -89,6 +92,10 @@ const { title, description, summary, category, status, theme, needsContent, link
     font-family: var(--font-serif);
     font-size: var(--step-lede);
     line-height: 1.4;
+  }
+
+  .picture:not(:empty) {
+    padding-top: var(--space-7);
   }
 
   .body {

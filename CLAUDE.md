@@ -56,6 +56,7 @@ src/
   components/terrain/      Living Terrain: real USGS contour studies, explore and relief modes
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
+public/shots/              project screenshots, listed in src/components/ProjectShot.astro
 public/terrain/, src/data/terrain/, terrain/   terrain pipeline output (do not hand-edit)
 public/media/<id>/         NOT IN GIT: image derivatives + media.json pulled from the studio's R2
 fixtures/content/          snapshot of the content (17 Dec 2026) for PR checks and offline work;
