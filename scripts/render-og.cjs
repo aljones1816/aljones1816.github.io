@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
 
   const icon = await browser.newPage({ viewport: { width: 180, height: 180 }, deviceScaleFactor: 1 });
   await icon.setContent(
-    `<style>html,body{margin:0;background:#F1EFE6}</style><img src="file://${path.join(root, "public/favicon.svg")}" width="180" height="180">`
+    `<style>html,body{margin:0;background:#D3E5EA}</style><img src="file://${path.join(root, "public/favicon.svg")}" width="180" height="180">`
   );
   await icon.waitForTimeout(100);
   await icon.screenshot({ path: path.join(root, "public/apple-touch-icon.png") });

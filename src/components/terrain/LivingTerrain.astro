@@ -161,16 +161,16 @@ const prepaint = `(function (pick) {
     z-index: 1;
     pointer-events: none;
     /* 1 − smoothstep, sampled: a straight ramp (or a few stops) shows its joins as bands on
-       dark night land. Stops are the page colour (--color-paper, #F1EFE6) at falling alpha. */
+       dark night land. Stops are the page colour (--color-paper) at falling alpha. */
     background:
       linear-gradient(to bottom,
-        var(--color-paper) 0%, rgb(241 239 230 / 0.957) calc(var(--t) * 0.125), rgb(241 239 230 / 0.844) calc(var(--t) * 0.25), rgb(241 239 230 / 0.684) calc(var(--t) * 0.375), rgb(241 239 230 / 0.500) calc(var(--t) * 0.5), rgb(241 239 230 / 0.316) calc(var(--t) * 0.625), rgb(241 239 230 / 0.156) calc(var(--t) * 0.75), rgb(241 239 230 / 0.043) calc(var(--t) * 0.875), transparent var(--t)),
+        var(--color-paper) 0%, color-mix(in srgb, var(--color-paper) 95.7%, transparent) calc(var(--t) * 0.125), color-mix(in srgb, var(--color-paper) 84.4%, transparent) calc(var(--t) * 0.25), color-mix(in srgb, var(--color-paper) 68.4%, transparent) calc(var(--t) * 0.375), color-mix(in srgb, var(--color-paper) 50%, transparent) calc(var(--t) * 0.5), color-mix(in srgb, var(--color-paper) 31.6%, transparent) calc(var(--t) * 0.625), color-mix(in srgb, var(--color-paper) 15.6%, transparent) calc(var(--t) * 0.75), color-mix(in srgb, var(--color-paper) 4.3%, transparent) calc(var(--t) * 0.875), transparent var(--t)),
       linear-gradient(to top,
-        var(--color-paper) 0%, rgb(241 239 230 / 0.957) calc(var(--b) * 0.125), rgb(241 239 230 / 0.844) calc(var(--b) * 0.25), rgb(241 239 230 / 0.684) calc(var(--b) * 0.375), rgb(241 239 230 / 0.500) calc(var(--b) * 0.5), rgb(241 239 230 / 0.316) calc(var(--b) * 0.625), rgb(241 239 230 / 0.156) calc(var(--b) * 0.75), rgb(241 239 230 / 0.043) calc(var(--b) * 0.875), transparent var(--b)),
+        var(--color-paper) 0%, color-mix(in srgb, var(--color-paper) 95.7%, transparent) calc(var(--b) * 0.125), color-mix(in srgb, var(--color-paper) 84.4%, transparent) calc(var(--b) * 0.25), color-mix(in srgb, var(--color-paper) 68.4%, transparent) calc(var(--b) * 0.375), color-mix(in srgb, var(--color-paper) 50%, transparent) calc(var(--b) * 0.5), color-mix(in srgb, var(--color-paper) 31.6%, transparent) calc(var(--b) * 0.625), color-mix(in srgb, var(--color-paper) 15.6%, transparent) calc(var(--b) * 0.75), color-mix(in srgb, var(--color-paper) 4.3%, transparent) calc(var(--b) * 0.875), transparent var(--b)),
       linear-gradient(to right,
-        var(--color-paper) 0%, rgb(241 239 230 / 0.957) calc(var(--l) * 0.125), rgb(241 239 230 / 0.844) calc(var(--l) * 0.25), rgb(241 239 230 / 0.684) calc(var(--l) * 0.375), rgb(241 239 230 / 0.500) calc(var(--l) * 0.5), rgb(241 239 230 / 0.316) calc(var(--l) * 0.625), rgb(241 239 230 / 0.156) calc(var(--l) * 0.75), rgb(241 239 230 / 0.043) calc(var(--l) * 0.875), transparent var(--l)),
+        var(--color-paper) 0%, color-mix(in srgb, var(--color-paper) 95.7%, transparent) calc(var(--l) * 0.125), color-mix(in srgb, var(--color-paper) 84.4%, transparent) calc(var(--l) * 0.25), color-mix(in srgb, var(--color-paper) 68.4%, transparent) calc(var(--l) * 0.375), color-mix(in srgb, var(--color-paper) 50%, transparent) calc(var(--l) * 0.5), color-mix(in srgb, var(--color-paper) 31.6%, transparent) calc(var(--l) * 0.625), color-mix(in srgb, var(--color-paper) 15.6%, transparent) calc(var(--l) * 0.75), color-mix(in srgb, var(--color-paper) 4.3%, transparent) calc(var(--l) * 0.875), transparent var(--l)),
       linear-gradient(to left,
-        var(--color-paper) 0%, rgb(241 239 230 / 0.957) calc(var(--r) * 0.125), rgb(241 239 230 / 0.844) calc(var(--r) * 0.25), rgb(241 239 230 / 0.684) calc(var(--r) * 0.375), rgb(241 239 230 / 0.500) calc(var(--r) * 0.5), rgb(241 239 230 / 0.316) calc(var(--r) * 0.625), rgb(241 239 230 / 0.156) calc(var(--r) * 0.75), rgb(241 239 230 / 0.043) calc(var(--r) * 0.875), transparent var(--r));
+        var(--color-paper) 0%, color-mix(in srgb, var(--color-paper) 95.7%, transparent) calc(var(--r) * 0.125), color-mix(in srgb, var(--color-paper) 84.4%, transparent) calc(var(--r) * 0.25), color-mix(in srgb, var(--color-paper) 68.4%, transparent) calc(var(--r) * 0.375), color-mix(in srgb, var(--color-paper) 50%, transparent) calc(var(--r) * 0.5), color-mix(in srgb, var(--color-paper) 31.6%, transparent) calc(var(--r) * 0.625), color-mix(in srgb, var(--color-paper) 15.6%, transparent) calc(var(--r) * 0.75), color-mix(in srgb, var(--color-paper) 4.3%, transparent) calc(var(--r) * 0.875), transparent var(--r));
   }
 
   .terrain__art,
@@ -240,14 +240,14 @@ const prepaint = `(function (pick) {
 
   .terrain__marker circle {
     fill: none;
-    stroke: var(--color-oxide);
+    stroke: var(--color-revision);
     stroke-width: 1.1px;
     opacity: 0;
     transition: opacity var(--dur-state) var(--ease);
   }
 
   .terrain__marker circle.dot {
-    fill: var(--color-oxide);
+    fill: var(--color-revision);
     stroke: none;
     opacity: 1;
   }
@@ -312,7 +312,7 @@ const prepaint = `(function (pick) {
     line-height: 1.2;
     white-space: nowrap;
     color: var(--color-ink);
-    background: rgb(241 239 230 / 0.82);
+    background: color-mix(in srgb, var(--color-paper) 82%, transparent);
     opacity: 0;
     transition: opacity var(--dur-state) var(--ease);
   }
@@ -374,7 +374,7 @@ const prepaint = `(function (pick) {
   }
 
   .terrain__btn:hover {
-    color: var(--color-oxide-deep);
+    color: var(--color-revision);
   }
 
   .terrain__btn svg {
@@ -586,7 +586,7 @@ const prepaint = `(function (pick) {
     height: 7px;
     translate: -50% -50%;
     border-radius: 50%;
-    background: var(--color-oxide);
+    background: var(--color-revision);
     box-sizing: border-box;
     pointer-events: none;
   }
@@ -594,7 +594,7 @@ const prepaint = `(function (pick) {
   /* Below the horizon (civil twilight): an open ring. */
   .terrain :global(.terrain__dial-sun.is-down) {
     background: var(--color-paper);
-    border: 1px solid var(--color-oxide);
+    border: 1px solid var(--color-revision);
   }
 
   /* Held: the survey marker's ring around it. */
@@ -602,7 +602,7 @@ const prepaint = `(function (pick) {
     content: "";
     position: absolute;
     inset: -4px;
-    border: 1px solid var(--color-oxide);
+    border: 1px solid var(--color-revision);
     border-radius: 50%;
     opacity: 0;
     scale: 0.6;
@@ -731,7 +731,7 @@ const prepaint = `(function (pick) {
     display: flex;
     align-items: center;
     pointer-events: auto;
-    background: rgb(241 239 230 / 0.9);
+    background: color-mix(in srgb, var(--color-paper) 90%, transparent);
   }
 
   .terrain :global(.tx-modes) {
@@ -773,7 +773,7 @@ const prepaint = `(function (pick) {
 
   .terrain :global(.tx-btn[aria-pressed="true"]) {
     color: var(--color-ink);
-    text-decoration-color: var(--color-oxide);
+    text-decoration-color: var(--color-revision);
   }
 
   .terrain :global(.tx-btn:disabled) {
@@ -822,7 +822,7 @@ const prepaint = `(function (pick) {
     font-size: var(--step-mono);
     text-align: right;
     color: var(--color-muted);
-    background: rgb(241 239 230 / 0.85);
+    background: color-mix(in srgb, var(--color-paper) 85%, transparent);
   }
 
   .terrain :global(.tx-cross),
@@ -842,7 +842,7 @@ const prepaint = `(function (pick) {
   .terrain :global(.tx-cross) {
     width: 0;
     height: 0;
-    color: var(--color-oxide);
+    color: var(--color-revision);
   }
 
   .terrain :global(.tx-cross svg) {
@@ -854,7 +854,7 @@ const prepaint = `(function (pick) {
     height: 20px;
     overflow: visible;
     fill: none;
-    stroke: var(--color-oxide);
+    stroke: var(--color-revision);
     stroke-width: 1px;
   }
 
@@ -866,7 +866,7 @@ const prepaint = `(function (pick) {
 
   .terrain :global(.tx-leader path) {
     fill: none;
-    stroke: var(--color-oxide);
+    stroke: var(--color-revision);
     stroke-width: 1px;
   }
 
@@ -877,12 +877,12 @@ const prepaint = `(function (pick) {
     font-family: var(--font-mono);
     font-size: var(--step-mono);
     font-variant-numeric: tabular-nums;
-    background: rgb(241 239 230 / 0.9);
+    background: color-mix(in srgb, var(--color-paper) 90%, transparent);
   }
 
   .terrain :global(.tx-read b) {
     font-weight: 600;
-    color: var(--color-oxide-deep);
+    color: var(--color-revision);
   }
 
   .terrain :global(.tx-relief) {

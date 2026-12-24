@@ -816,7 +816,7 @@ The desired result is not simply a website that fulfills a specification. It is 
 Made after a review for generic, template-like patterns. Where these differ from the sections above, these apply.
 
 - **Headline (§5.2).** All roman. No italic on the last word, and no annotation above it; "Based in Maine" sits beside the about link.
-- **Section labels (§5).** Sections have plain headings in Newsreader ("Selected work"), not numbered mono labels. Page titles have no label above them.
+- **Section labels (§5).** Sections have plain headings ("Selected work"), not numbered mono labels. Page titles have no label above them.
 - **Mono (§3.2).** IBM Plex Mono is for code and the survey readout in Explore. Dates, labels, captions and the footer are Bricolage Grotesque in sentence case, without tracking.
 - **Links (§12).** Underlined text, no arrows.
 - **Project artwork (§5.3).** The geometric motif system is retired. Projects are identified by name, set large; pictures of a project should show the project itself.
@@ -824,3 +824,27 @@ Made after a review for generic, template-like patterns. Where these differ from
 - **Terrain caption (§6).** The sky line is a sentence ("14:07 there, sun 32° high in the southwest").
 - **Footer (§5.6).** "Made in Maine."
 - **Recent notes (§5.4).** Left off the homepage while nothing is published.
+
+---
+
+## 22. Palette and type, December 2026
+
+Replaces §3.1 and the headline typeface in §3.2, and the palette named in §19.
+
+The page is sea level (§4.3), so it is now the colour of water: the pale blue tint of printed USGS topographic maps. The accent is the purple the USGS overprinted on those maps to mark revisions made since the original survey, which suits a site that calls itself a work in progress. Cream paper with a serif headline and a rust accent had become a generic look.
+
+| Token | Hex | Purpose |
+|---|---|---|
+| `--color-paper` | `#D3E5EA` | Page, and all water in the terrain |
+| `--color-ink` | `#17303B` | Headings, dark panels |
+| `--color-body` | `#2F4650` | Body text |
+| `--color-muted` | `#49616B` | Secondary text |
+| `--color-revision` | `#7B2D7E` | The one accent: hover, focus, current page, small marks |
+| `--color-terrain` | `#E4EFF2` | Code blocks and insets |
+| `--color-fog` | `#BCD5DC` | Secondary surfaces, selection |
+| `--color-rule` | `#93AFB8` | Lines only |
+| `--color-lichen` | `#7F9C86` | Graphics only |
+
+**Type.** Bricolage Grotesque, heavy, sets every heading of the site. Newsreader is for writing: body text, intros and the titles of notes.
+
+**Terrain.** Water stays the page colour. Casco Bay uses Spruce & Moss, because blue hills read as water on a blue page.

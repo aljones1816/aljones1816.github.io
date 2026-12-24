@@ -87,7 +87,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href + "/")
   }
 
   .site-nav a:hover {
-    color: var(--color-oxide-deep);
+    color: var(--color-revision);
   }
 
   .site-nav a:hover::after {
@@ -97,7 +97,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href + "/")
   .site-nav a[aria-current="page"]::after {
     transform: scaleX(1);
     height: 2px;
-    background: var(--color-oxide);
+    background: var(--color-revision);
   }
 
   /* Narrow screens: brand on one row, navigation on its own row below. */

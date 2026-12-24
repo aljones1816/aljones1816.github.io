@@ -14,11 +14,12 @@
  * paint, lit from overhead), the live plate (client/live.ts + client/sun-worker.ts) and the
  * relief model's colours (client/relief-gl.ts). Nothing here can change the data.
  */
+import { SITE_PAPER_HEX } from "./paper.ts";
 
 export const INK = "#263D41";
 export const LICHEN = "#84998B";
 export const PAPER = "#E7E8DE"; // terrain paper: the plate
-export const LIMESTONE = "#F1EFE6";
+export const LIMESTONE = SITE_PAPER_HEX;
 /** Water: the page itself. The plate has no frame; the page is sea level and the land rises
  * out of it, so water is the page colour (--color-paper) by day and by night. */
 export const SEA = LIMESTONE;

@@ -40,21 +40,19 @@
 }
 
 :root {
-  /* Palette (SPEC §3.1). Two tones adjusted for WCAG AA, see colophon:
-     --color-muted   #65786D → #56685D  (4.09:1 → 5.16:1 on paper)
-     --color-oxide-deep is a deepened oxide for oxide text and text-bearing oxide fields
-     (#B74D34 is 4.42:1 with paper; #A8452F is 5.12:1). Brand oxide is kept for marks. */
-  --color-paper: #f1efe6;      /* Limestone */
-  --color-ink: #263d41;        /* Deep Ink */
-  --color-lichen: #84998b;     /* Lichen — graphics only, never small text */
-  --color-oxide: #b74d34;      /* Oxide — marks, markers, artwork */
-  --color-oxide-deep: #a8452f; /* Oxide for text and text-bearing fields */
-  --color-fog: #d2d9cb;        /* Fog */
-  --color-terrain: #e7e8de;    /* Terrain Paper */
-  --color-body: #46534f;       /* Graphite Green */
-  --color-muted: #56685d;      /* Muted Ink (adjusted) */
-  --color-rule: #a8ada4;       /* Survey Rule — lines only */
-  --color-on-ink-muted: #a9b8ac; /* secondary text on ink, 5.55:1 */
+  /* Palette (SPEC §22), from printed USGS topographic maps: the page is their water tint, and
+     the accent is the purple their revisions were overprinted in. Text tones are all at least
+     AA on the page. */
+  --color-paper: #d3e5ea; /* Water */
+  --color-ink: #17303b; /* Ink */
+  --color-lichen: #7f9c86; /* Woodland: graphics only, never text */
+  --color-revision: #7b2d7e;   /* Revision purple: accents and marks */
+  --color-fog: #bcd5dc; /* Shoal */
+  --color-terrain: #e4eff2; /* Shallows: code blocks, insets */
+  --color-body: #2f4650; /* Body text */
+  --color-muted: #49616b; /* Secondary text */
+  --color-rule: #93afb8; /* Rule: lines only */
+  --color-on-ink-muted: #a9c5ce; /* secondary text on ink */
 
   /* Type families */
   --font-serif: "Newsreader Variable", "Newsreader Fallback Georgia", "Newsreader Fallback Times",
@@ -176,7 +174,7 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-oxide-deep);
+  outline: 2px solid var(--color-revision);
   outline-offset: 3px;
   border-radius: 1px;
 }
@@ -275,16 +273,16 @@ a {
 }
 
 .link:hover {
-  color: var(--color-oxide-deep);
+  color: var(--color-revision);
   text-decoration-color: currentColor;
 }
 
 .page-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: var(--step-page);
-  font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.024em;
+  font-weight: 720;
+  line-height: 1;
+  letter-spacing: -0.035em;
   color: var(--color-ink);
   text-wrap: balance;
 }
@@ -314,13 +312,13 @@ a {
   font-style: normal !important;
   line-height: 1.5 !important;
   letter-spacing: 0.02em;
-  color: var(--color-oxide-deep) !important;
+  color: var(--color-revision) !important;
   background: repeating-linear-gradient(
     -45deg,
     transparent 0 6px,
-    rgb(183 77 52 / 0.07) 6px 12px
+    rgb(123 45 126 / 0.07) 6px 12px
   );
-  outline: 1px dashed var(--color-oxide);
+  outline: 1px dashed var(--color-revision);
   outline-offset: 2px;
 }
 
@@ -342,14 +340,14 @@ li.draft {
   font-family: var(--font-mono);
   font-size: var(--step-mono-sm);
   font-weight: 500;
-  color: var(--color-oxide-deep);
+  color: var(--color-revision);
 }
 
 .draft-badge {
   display: inline-block;
   margin: 0 0 0 var(--space-2);
   padding: 1px 5px;
-  outline: 1px dashed var(--color-oxide);
+  outline: 1px dashed var(--color-revision);
   vertical-align: middle;
 }
 
@@ -371,11 +369,11 @@ li.draft {
 
 .prose h2 {
   margin-top: 2.1em;
-  font-family: var(--font-serif);
-  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 1.875rem);
-  font-weight: 450;
+  font-family: var(--font-sans);
+  font-size: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+  font-weight: 680;
   line-height: 1.2;
-  letter-spacing: -0.008em;
+  letter-spacing: -0.015em;
   color: var(--color-ink);
   text-wrap: balance;
 }
@@ -401,13 +399,13 @@ li.draft {
 
 .prose a {
   color: var(--color-ink);
-  text-decoration-color: var(--color-oxide);
+  text-decoration-color: var(--color-revision);
   text-decoration-thickness: 1px;
   transition: color var(--dur-hover) var(--ease);
 }
 
 .prose a:hover {
-  color: var(--color-oxide-deep);
+  color: var(--color-revision);
 }
 
 .prose ul,
@@ -478,14 +476,14 @@ li.draft {
 :root {
   --astro-code-foreground: var(--color-ink);
   --astro-code-background: var(--color-terrain);
-  --astro-code-token-constant: #7a4a1f;
-  --astro-code-token-string: #3f6650;
-  --astro-code-token-comment: #56685d;
-  --astro-code-token-keyword: var(--color-oxide-deep);
+  --astro-code-token-constant: #7a3d12;
+  --astro-code-token-string: #1f5a41;
+  --astro-code-token-comment: #49616b;
+  --astro-code-token-keyword: var(--color-revision);
   --astro-code-token-parameter: var(--color-ink);
-  --astro-code-token-function: #2f5560;
-  --astro-code-token-string-expression: #3f6650;
-  --astro-code-token-punctuation: #56685d;
+  --astro-code-token-function: #1d5066;
+  --astro-code-token-string-expression: #1f5a41;
+  --astro-code-token-punctuation: #49616b;
   --astro-code-token-link: var(--color-ink);
 }
 
@@ -534,7 +532,7 @@ li.draft {
   font-family: var(--font-sans);
   font-size: 0.7em;
   text-decoration: none;
-  color: var(--color-oxide-deep);
+  color: var(--color-revision);
   padding-inline: 0.1em;
 }
 

@@ -197,8 +197,8 @@
 .theme-opt__line--short { width: 50%; }
 .theme-opt__label { margin-top: var(--space-2); font-weight: 600; color: var(--text-strong); font-size: var(--t-ui-sm); }
 .theme-opt__desc { font-size: var(--t-ui-xs); color: var(--text-muted); }
-[data-theme-preview="limestone"] { --sw-bg: #f1efe6; --sw-ink: #263d41; }
-[data-theme-preview="paper"] { --sw-bg: #fbfaf6; --sw-ink: #263d41; }
+[data-theme-preview="limestone"] { --sw-bg: #d3e5ea; --sw-ink: #17303b; }
+[data-theme-preview="paper"] { --sw-bg: #fbfcfc; --sw-ink: #17303b; }
 [data-theme-preview="deep-ink"] { --sw-bg: #1d2f32; --sw-ink: #efe9da; }
 @media (max-width: 599px) { .theme-pick { grid-template-columns: 1fr 1fr 1fr; gap: var(--space-2); } .theme-opt__swatch { height: 84px; padding: var(--space-3); } }
 

@@ -123,15 +123,17 @@ Set visibility to `dev` before launch if real photos are not in yet.
 
 ## Design rules (summary of SPEC)
 
-- Palette tokens in `src/styles/global.css`. `--color-muted` and `--color-oxide-deep` are
-  AA-adjusted; use `--color-oxide-deep` for oxide *text* and oxide fields with text,
-  brand `--color-oxide` only for marks and artwork. Lichen and Survey Rule are never text colours.
-- Serif for editorial text and headlines, Bricolage for UI, labels, dates and project titles.
-  Plex Mono only for code and the coordinates readout in Explore. Radius 0, no shadows, no
+- Palette tokens in `src/styles/global.css` (SPEC §22): the page is USGS water blue, the one
+  accent is USGS revision purple (`--color-revision`: hover, focus, current page, small marks).
+  Lichen and Rule are never text colours. The terrain draws water in the page colour from
+  `src/components/terrain/render/paper.ts`; a test keeps it equal to `--color-paper`. The
+  studio's `tokens.css` mirrors the palette, also tested.
+- Bricolage for headings, UI, labels, dates and project titles. Newsreader for writing: body
+  text, intros, and the titles of notes. Plex Mono only for code and the coordinates readout in Explore. Radius 0, no shadows, no
   gradients, no card grids. Hairlines only between rows of a list.
 - Do not bring back (SPEC §21): eyebrow labels above headings, numbered sections, tracked
   capitals, arrows on links, one italic word in a headline, abstract geometric artwork,
-  a label repeating the page title. The terrain is the one showpiece; the rest stays plain.
+  a label repeating the page title, cream backgrounds, terracotta accents. The terrain is the one showpiece; the rest stays plain.
 - 12-column grid (`.wrap.grid`), max 1320px. Spacing scale tokens `--space-1…10`.
 - Check 1440, 1280, 1024, 768, 390 and 320px widths; no horizontal overflow.
 

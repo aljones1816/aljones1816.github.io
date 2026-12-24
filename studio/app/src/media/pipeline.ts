@@ -197,7 +197,7 @@ export async function processImage(file: Blob & { name?: string }, opts: Process
         // JPEG has no alpha: flatten onto the site's paper colour rather than black.
         const flat = canvas(w, h);
         const x = ctx2d(flat);
-        x.fillStyle = "#f1efe6";
+        x.fillStyle = "#d3e5ea";
         x.fillRect(0, 0, w, h);
         x.drawImage(c as CanvasImageSource, 0, 0);
         c = flat;

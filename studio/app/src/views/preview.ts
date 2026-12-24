@@ -65,7 +65,7 @@ export async function previewHtml(doc: PreviewDoc, resolvers: Resolvers, mediaSr
   const def = COLLECTIONS[doc.collection];
   const tags = Array.isArray(d.tags) ? d.tags.map(String) : [];
   const css = SITE_CSS + (r.html.includes('class="katex') ? await loadKatexCss() : "");
-  const header = `<header class="site-header"><div class="wrap site-header__inner"><a class="brand" href="/" aria-label="${esc(site.name)}, home">${monogram(30).replace("<svg", '<svg class="brand__mark"').replace("var(--mark)", "var(--color-oxide)")}<span class="brand__name">${esc(site.name)}</span></a><nav class="site-nav" aria-label="Main"><ul role="list">${nav.map((n) => `<li><a href="${n.href}"${n.href === def.urlPrefix.replace(/\/$/, "") ? ' aria-current="page"' : ""}>${esc(n.label)}</a></li>`).join("")}</ul></nav></div></header>`;
+  const header = `<header class="site-header"><div class="wrap site-header__inner"><a class="brand" href="/" aria-label="${esc(site.name)}, home">${monogram(30).replace("<svg", '<svg class="brand__mark"').replace("var(--mark)", "var(--color-revision)")}<span class="brand__name">${esc(site.name)}</span></a><nav class="site-nav" aria-label="Main"><ul role="list">${nav.map((n) => `<li><a href="${n.href}"${n.href === def.urlPrefix.replace(/\/$/, "") ? ' aria-current="page"' : ""}>${esc(n.label)}</a></li>`).join("")}</ul></nav></div></header>`;
   let main: string;
   if (doc.collection === "pages") {
     main = `<header class="page-header wrap"><h1 class="page-title">${title}</h1>${desc ? `<p class="lede">${desc}</p>` : ""}</header><div class="wrap grid prose-page"><aside class="prose-page__rail"></aside><div class="prose prose-page__body">${r.html}</div></div>`;

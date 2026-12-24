@@ -243,10 +243,11 @@ Limestone, Spruce & Moss) and the night grade (pigments mixed 55 % x night towar
 OKLab) were approved by the owner in December 2026. The remaining palettes are unused proposals. `StudyData` exposes `biome` and `paletteId` to the client.
 
 Current assignments: santa-ynez-crest-01 `mediterranean`, point-arguello-01 `coastal_scrub`
-(Modernist); casco-bay-01 `temperate_coastal` (Maritime Cyanotype); mount-desert-island-01
-`rocky_coast` with the owner's explicit override `palette: "spruce"` (Spruce & Moss);
+(Modernist); casco-bay-01 `temperate_coastal` and mount-desert-island-01
+`rocky_coast`, both with the explicit override `palette: "spruce"` (Spruce & Moss);
 lake-travis-01, colorado-river-01 `limestone_hills` (Limestone & Sienna). All approved by the
-owner in December 2026, along with the provisional night grade.
+owner in December 2026, along with the provisional night grade, except casco-bay-01's override,
+which came with the blue page (SPEC §22): in Maritime Cyanotype its hills read as water.
 
 ## Terraced preset (the default since Dec 2026)
 

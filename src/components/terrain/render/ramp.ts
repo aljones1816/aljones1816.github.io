@@ -6,10 +6,11 @@
  */
 import type { Sky } from "./sun.ts";
 import { SEA } from "./treatments.ts";
+import { SITE_PAPER_HEX } from "./paper.ts";
 
 // ── Tokens ────────────────────────────────────────────────────────────────
 
-export const SITE = { paper: "#F1EFE6", ink: "#293D3E", oxide: "#A4513B" } as const;
+export const SITE = { paper: SITE_PAPER_HEX, ink: "#293D3E", oxide: "#A4513B" } as const;
 
 /** Shadow → highlight, stops evenly spaced in tone position (any count ≥ 2). */
 export type Ramp = string[];

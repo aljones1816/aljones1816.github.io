@@ -208,13 +208,10 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .hero__title {
-    font-family: var(--font-serif);
     font-size: var(--step-hero);
-    /* Newsreader ships here as the weight-axis-only build (text optical size). A touch
-       lighter and tighter than the text defaults so it carries like a display cut at 96px. */
-    font-weight: 380;
-    line-height: 0.98;
-    letter-spacing: -0.034em;
+    font-weight: 720;
+    line-height: 0.95;
+    letter-spacing: -0.045em;
     color: var(--color-ink);
   }
 
@@ -340,11 +337,12 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .work-row :global(.work-row__shot) {
+    grid-column: 1 / -1;
     margin-top: var(--space-4);
   }
 
   .work-row:hover .work-row__title {
-    color: var(--color-oxide-deep);
+    color: var(--color-revision);
   }
 
   @media (min-width: 900px) {
@@ -438,7 +436,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .note-row:hover .note-row__title {
-    color: var(--color-oxide-deep);
+    color: var(--color-revision);
   }
 
   @media (max-width: 599px) {
@@ -478,7 +476,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   }
 
   .now-list__item dd a:hover {
-    color: var(--color-oxide-deep);
+    color: var(--color-revision);
     text-decoration-color: currentColor;
   }
 

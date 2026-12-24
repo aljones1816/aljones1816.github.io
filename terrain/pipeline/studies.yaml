@@ -128,6 +128,7 @@ studies:
 
   - id: casco-bay-01
     biome: temperate_coastal        # curated artistic biome -> palette (see docs/TERRAIN_CONTRACT.md)
+    palette: spruce           # blue hills would read as water on the blue page (SPEC §22)
     region: coastal-maine
     title: Casco Bay
     caption: Casco Bay, Maine

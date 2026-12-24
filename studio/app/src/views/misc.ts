@@ -23,9 +23,9 @@ export function scratchpadView(_m: unknown, ctx: Ctx): View {
 
 export function settingsView(_m: unknown, ctx: Ctx): View {
   const themes: [Theme, string, string][] = [
-    ["limestone", "Limestone", "Warm paper, deep ink. The default."],
+    ["limestone", "Water", "The site's own blue. The default."],
     ["paper", "Paper", "Brighter and cleaner."],
-    ["deep-ink", "Deep Ink", "Dark blue-green, warm cream type."],
+    ["deep-ink", "Deep Ink", "Dark blue-green, cream type."],
   ];
   const p = prefs();
   const group = h(

@@ -6,6 +6,7 @@
  */
 import type { StudyData } from "./types";
 import { fit, type Pose, type Renderer, type Surface } from "./relief";
+import { SITE_PAPER_HEX } from "../render/paper";
 import { PAPER, treatmentFor } from "../render/treatments";
 
 const SS = 2; // sub-cells per cell for smoother slab edges
@@ -109,7 +110,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement, surf: Surface, s
       };
       const liftPx = k * sc * ce;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = PAPER;
+      ctx.fillStyle = SITE_PAPER_HEX;
       ctx.fillRect(0, 0, Wp, Hp);
       for (const sl of slabs) {
         if (sl.water) {

@@ -77,6 +77,10 @@
 
 .note__title {
   max-width: 18ch;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.024em;
 }
 
 .note__deck {
@@ -156,7 +160,7 @@
 }
 
 .note__nav-link:hover .note__nav-title {
-  color: var(--color-oxide-deep);
+  color: var(--color-revision);
 }
 
 .note__all {

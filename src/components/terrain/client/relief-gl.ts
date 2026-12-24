@@ -8,6 +8,7 @@
  */
 import type { StudyData } from "./types";
 import { fit, hexToRgb, type Pose, type Renderer, type Surface } from "./relief";
+import { SITE_PAPER_HEX } from "../render/paper";
 import { INK, LICHEN, PAPER, PRESET, treatmentFor } from "../render/treatments";
 import { lightState } from "./light-state";
 
@@ -245,7 +246,9 @@ export function createGLRenderer(canvas: HTMLCanvasElement, surf: Surface, s: St
   gl.uniform1f(U("uBase"), surf.base);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
-  gl.clearColor(paper[0], paper[1], paper[2], 1);
+  // The model stands on the page itself.
+  const page = hexToRgb(SITE_PAPER_HEX);
+  gl.clearColor(page[0], page[1], page[2], 1);
 
   return {
     kind: "webgl",

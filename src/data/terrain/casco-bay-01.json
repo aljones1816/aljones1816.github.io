@@ -104,7 +104,7 @@
     "markerLabel": null,
     "markerElevation": 42.4,
     "biome": "temperate_coastal",
-    "palette": null
+    "palette": "spruce"
   },
   "assets": {
     "staticArtwork": "/terrain/casco-bay-01/static.svg",

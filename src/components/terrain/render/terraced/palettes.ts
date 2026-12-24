@@ -10,6 +10,7 @@
  * and the night grade were approved by the owner in Dec 2026; the rest are unused proposals.
  */
 import catalogJson from "./palettes.json" with { type: "json" };
+import { SITE_PAPER_HEX } from "../paper.ts";
 import type { Grade, RGB } from "./types.ts";
 
 /** types.ts names ResolvedPalette in its contract comment but does not declare it, so it lives here. */
@@ -122,7 +123,7 @@ function fromOklab([L, a, b]: [number, number, number]): RGB {
 export const NIGHT_INK_MIX = 0.55;
 
 /** Site page colour (--color-paper in src/styles/global.css), the default water/outside colour. */
-export const SITE_PAPER: RGB = [0xf1, 0xef, 0xe6];
+export const SITE_PAPER: RGB = hexRgb(SITE_PAPER_HEX);
 
 export function gradeFor(p: ResolvedPalette, night: number, paper: RGB = SITE_PAPER): Grade {
   const n = Math.min(1, Math.max(0, Number.isFinite(night) ? night : 0));

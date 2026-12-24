@@ -1,26 +1,26 @@
 /* ==========================================================================
    Survey Studio: design tokens
    The palette, families, spacing and motion values are the public site's
-   (src/styles/global.css :root). test/tokens.test.ts fails if they drift.
+   (src/styles/global.css :root). test/drift.test.ts fails if they drift.
    Studio-only tokens are derived from them and named by role.
    ========================================================================== */
 
 :root {
   /* ---- Site palette (verbatim) ---- */
-  --color-paper: #f1efe6;      /* Limestone */
-  --color-ink: #263d41;        /* Deep Ink */
-  --color-lichen: #84998b;     /* Lichen: graphics only */
-  --color-oxide: #b74d34;      /* Oxide: marks */
-  --color-oxide-deep: #a8452f; /* Oxide for text */
-  --color-fog: #d2d9cb;        /* Fog */
-  --color-terrain: #e7e8de;    /* Terrain Paper */
-  --color-body: #46534f;       /* Graphite Green */
-  --color-muted: #56685d;      /* Muted Ink (AA-adjusted) */
-  --color-rule: #a8ada4;       /* Survey Rule: lines only */
-  --color-on-ink-muted: #a9b8ac;
+  --color-paper: #d3e5ea; /* Water */
+  --color-ink: #17303b; /* Ink */
+  --color-lichen: #7f9c86; /* Woodland: graphics only, never text */
+  --color-revision: #7b2d7e;   /* Revision purple: accents and marks */
+  --color-fog: #bcd5dc; /* Shoal */
+  --color-terrain: #e4eff2; /* Shallows: code blocks, insets */
+  --color-body: #2f4650; /* Body text */
+  --color-muted: #49616b; /* Secondary text */
+  --color-rule: #93afb8; /* Rule: lines only */
+  --color-on-ink-muted: #a9c5ce; /* secondary text on ink */
 
   /* ---- Families (site) ---- */
-  --font-serif: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-serif: "Newsreader Variable", "Newsreader Fallback Georgia", "Newsreader Fallback Times",
+    "Newsreader Fallback Noto", Georgia, serif;
   --font-sans: "Bricolage Grotesque Variable", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
@@ -73,42 +73,42 @@
   color-scheme: light;
 }
 
-/* ---- Roles: Limestone (default writing theme) ---- */
+/* ---- Roles: Water, stored as "limestone" (default writing theme) ---- */
 :root,
 [data-theme="limestone"] {
   --canvas: var(--color-paper);
-  --sidebar: #e8e6db;          /* a step darker than Limestone; muted text 4.7:1 */
-  --raised: #f8f7f2;           /* menus, popovers, dialogs */
+  --sidebar: #c8dde3;          /* a step darker than the page */
+  --raised: #f2f8fa;           /* menus, popovers, dialogs */
   --sunken: var(--color-terrain);
-  --wash: #e3e5da;             /* hover / selected row fill */
+  --wash: #c2d8df;             /* hover / selected row fill */
   --text-strong: var(--color-ink);
   --text: var(--color-body);
   --text-muted: var(--color-muted);
   --rule: var(--color-rule);
-  --rule-soft: #cdd0c5;        /* non-structural separators */
-  --accent: var(--color-oxide-deep);  /* oxide that carries text */
-  --mark: var(--color-oxide);         /* oxide for marks and points */
+  --rule-soft: #b3cbd3;        /* non-structural separators */
+  --accent: var(--color-revision);  
+  --mark: var(--color-revision);         
   --lichen: var(--color-lichen);
-  --focus: var(--color-oxide-deep);
+  --focus: var(--color-revision);
   --selection: var(--color-fog);
   --on-solid: var(--color-paper);
   --solid: var(--color-ink);
-  --warn: #8a5a12;             /* warnings: umber, 5.6:1 on Limestone */
+  --warn: #8a5a12;             /* warnings: umber, on Water */
   --warn-wash: #efe5cf;
-  --error: var(--color-oxide-deep);
-  --error-wash: #f1dfd6;
-  --ok: #3f6650;               /* the site's Shiki string green, 5.9:1 */
-  --shadow-float: 0 1px 0 rgb(38 61 65 / 0.04), 0 10px 30px -12px rgb(38 61 65 / 0.22);
+  --error: #a3291f;
+  --error-wash: #f1dcd8;
+  --ok: #1f5a41;               /* the site's Shiki string green */
+  --shadow-float: 0 1px 0 rgb(23 48 59 / 0.04), 0 10px 30px -12px rgb(23 48 59 / 0.22);
 }
 
 /* ---- Paper: brighter, cleaner writing surface ---- */
 [data-theme="paper"] {
-  --canvas: #fbfaf6;
-  --sidebar: #f1efe6;
+  --canvas: #fbfcfc;
+  --sidebar: #eef3f4;
   --raised: #ffffff;
-  --sunken: #f1f1ea;
-  --wash: #ecece4;
-  --selection: #dfe5d8;
+  --sunken: #eff4f5;
+  --wash: #e6edef;
+  --selection: #d3e5ea;
 }
 
 /* ---- Deep Ink: dark, blue-green surfaces, warm cream type ---- */
@@ -123,10 +123,10 @@
   --text-muted: #a9b8ac;
   --rule: #4f6563;
   --rule-soft: #33494c;
-  --accent: #e39a7f;
-  --mark: #d9805f;
+  --accent: #dba8de;
+  --mark: #c98acd;
   --lichen: #84998b;
-  --focus: #e39a7f;
+  --focus: #dba8de;
   --selection: #3c5a5a;
   --on-solid: #1d2f32;
   --solid: #efe9da;

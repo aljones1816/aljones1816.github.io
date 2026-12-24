@@ -11,8 +11,8 @@ import "../../studio/packages/render/styles/components.css";
 // KaTeX's stylesheet is linked only on pages whose Markdown contains math (`math` prop).
 import katexCss from "katex/dist/katex.min.css?url";
 // Same file the @font-face above resolves to (Vite dedupes by content), preloaded because
-// the roman serif sets the hero headline above the fold.
-import newsreaderRoman from "@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url";
+// it sets every headline above the fold.
+import bricolageLatin from "@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url";
 
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
@@ -55,13 +55,13 @@ const ogImage = new URL(image, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preload" href={newsreaderRoman} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={bricolageLatin} as="font" type="font/woff2" crossorigin />
     {math && <link rel="stylesheet" href={katexCss} />}
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <meta name="author" content={site.name} />
-    <meta name="theme-color" content="#F1EFE6" />
+    <meta name="theme-color" content="#D3E5EA" />
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

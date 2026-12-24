@@ -29,6 +29,7 @@
  * front edge stays low. The grid's cut edges themselves dissolve into the paper (plate.ts
  * fadeEdges).
  */
+import { SITE_PAPER_HEX } from "../paper.ts";
 import type { Inks } from "../ramp.ts";
 import { STEP_OF_FRAME, TIERS, TILT_DEG, type Placement, type TerraceSpec } from "./types.ts";
 import { CATALOG } from "./palettes.ts";
@@ -102,10 +103,10 @@ export function terracedYc(id: string, view: { y: number; h: number }): number {
 /** The vector layer over a terraced plate: only Explore draws lines (survey grid, contours, in
  * the site's foreground ink); water and ground are the page paper, as the raster draws them. */
 export const TERRACED_INKS: Inks = {
-  ground: "#F1EFE6",
-  water: "#F1EFE6",
+  ground: SITE_PAPER_HEX,
+  water: SITE_PAPER_HEX,
   line: CATALOG.foreground,
-  lineOnDark: "#F1EFE6",
+  lineOnDark: SITE_PAPER_HEX,
   darkBelow: 0,
   darkOpacity: 1,
   lineScale: 1,
