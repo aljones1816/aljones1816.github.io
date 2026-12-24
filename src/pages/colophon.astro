@@ -10,7 +10,7 @@ const { Content } = await render(page);
   <dl class="rail" slot="rail">
     <div><dt class="label">Typefaces</dt><dd>Newsreader<br />Bricolage Grotesque<br />IBM Plex Mono</dd></div>
     <div><dt class="label">Built with</dt><dd>Astro, TypeScript, CSS</dd></div>
-    <div><dt class="label">Hosted on</dt><dd>GitHub Pages</dd></div>
+    <div><dt class="label">Hosted on</dt><dd>Cloudflare</dd></div>
     {page.data.updated && (
       <div><dt class="label">Updated</dt><dd><time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></dd></div>
     )}

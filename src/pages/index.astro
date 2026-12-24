@@ -17,8 +17,8 @@ import {
 const home = await getPage("home");
 const now = await getPage("now");
 const { hero, selectedWork, away } = home.data;
-if (!hero || !selectedWork || !away) {
-  throw new Error("src/content/pages/home.md is missing hero, selectedWork or away frontmatter.");
+if (!hero || !selectedWork) {
+  throw new Error("src/content/pages/home.md is missing hero or selectedWork frontmatter.");
 }
 
 const notes = (await getNotes()).slice(0, 4);
@@ -31,7 +31,7 @@ const featured = (
 /** Titles from the studio may end in a full stop ("The workbench."); set as names, without it. */
 const plainTitle = (t: string) => t.replace(/\.$/, "");
 
-const showAway = away.visibility === "always" || (away.visibility === "dev" && showDrafts);
+const showAway = away?.visibility === "always" || (away?.visibility === "dev" && showDrafts);
 ---
 <BaseLayout title={home.data.title} description={home.data.description} bareTitle>
   <script is:inline slot="head">
@@ -128,7 +128,7 @@ const showAway = away.visibility === "always" || (away.visibility === "dev" && s
   </div>
 
   <!-- ── Away from the keyboard ─────────────────────────────────────── -->
-  {showAway && (
+  {away && showAway && (
     <section class="section wrap away" aria-labelledby="away">
       <SectionHead label="Away from the keyboard" id="away" />
       <div class="grid away__body">

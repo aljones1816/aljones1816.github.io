@@ -1,6 +1,6 @@
 # alanjones.dev
 
-Personal website of Alan Jones, deployed to GitHub Pages at https://alanjones.dev.
+Personal website of Alan Jones, deployed to Cloudflare at https://alanjones.dev.
 **`docs/SPEC.md` is the source of truth for design and content decisions.** Read it before
 changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data contract.
 
