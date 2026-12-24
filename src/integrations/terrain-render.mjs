@@ -29,7 +29,7 @@ export default function terrainRender() {
             : "static.svg up to date for every study",
         );
       },
-      // Cloudflare's static assets compress text types only, so elevation.bin (octet-stream)
+      // Cloudflare's static assets compress text types only, so the .bin files (octet-stream)
       // would travel uncompressed. Write a gzip copy beside each one in dist/ (never committed:
       // the pipeline's data stays as published); the page reads it through DecompressionStream
       // and falls back to the raw file (client/elevation.ts).
@@ -39,15 +39,17 @@ export default function terrainRender() {
         let raw = 0;
         let gz = 0;
         for (const id of fs.readdirSync(root)) {
-          const f = path.join(root, id, "elevation.bin");
-          if (!fs.existsSync(f)) continue;
-          const buf = fs.readFileSync(f);
-          const out = zlib.gzipSync(buf, { level: 9 });
-          fs.writeFileSync(f + ".gz", out);
-          raw += buf.length;
-          gz += out.length;
+          for (const name of ["elevation.bin", "layers.bin"]) {
+            const f = path.join(root, id, name);
+            if (!fs.existsSync(f)) continue;
+            const buf = fs.readFileSync(f);
+            const out = zlib.gzipSync(buf, { level: 9 });
+            fs.writeFileSync(f + ".gz", out);
+            raw += buf.length;
+            gz += out.length;
+          }
         }
-        if (raw) logger.info(`elevation.bin.gz written: ${Math.round(raw / 1024)} KB → ${Math.round(gz / 1024)} KB`);
+        if (raw) logger.info(`terrain .bin.gz written: ${Math.round(raw / 1024)} KB → ${Math.round(gz / 1024)} KB`);
       },
     },
   };

@@ -22,8 +22,12 @@ import { treatmentFor } from "../render/treatments";
 import { localClock, type Sky } from "../render/sun";
 import { geometry, image, lighting, specKey, type Geometry } from "../render/terraced/plate";
 import { TERRACED_INKS } from "../render/terraced/studies";
+import { draw, sheets, type Sheets } from "../render/cut/plate";
+import { CUT } from "../render/cut/studies";
+import type { LayersMeta } from "../render/cut/data";
+import { loadLayers } from "./layers";
 import type { ResolvedPalette } from "../render/terraced/palettes";
-import type { Placement, TerraceSpec } from "../render/terraced/types";
+import type { Placement, TerraceImage, TerraceSpec } from "../render/terraced/types";
 
 /** The terraced relief (render/terraced/): geometry cached per study and spec, lit per request. */
 export interface TerracedJob {
@@ -39,6 +43,9 @@ export interface TerracedJob {
   yc: number;
   /** Also draw the plan view (tilt 0) for Explore, at this many pixels per grid unit. */
   plan?: number;
+  /** Draw the study as cut paper (render/cut/) from this layers.bin instead: no elevation grid
+   * is needed. The oblique image is then a crop of the same view from above. */
+  cut?: { url: string; meta: LayersMeta };
   /** Draw only the plan view (Explore was entered on a plate that has its oblique image). */
   planOnly?: boolean;
 }
@@ -108,6 +115,8 @@ const grids = new Map<string, { cols: number; rows: number; data: Int16Array }>(
 const surfaces = new Map<string, Surface>();
 const lattices = new Map<string, Lattice>();
 const terraces = new Map<string, Geometry>();
+/** Cut paper: sheets by study, scale and ground (the resting plate's, the slider's, Explore's). */
+const cuts = new Map<string, Sheets>();
 const contours = new Map<string, Promise<ContoursV2>>();
 
 function loadContours(url: string): Promise<ContoursV2> {
@@ -133,7 +142,7 @@ function touch(id: string) {
   recent.unshift(id);
   const keep = new Set(recent.slice(0, KEEP));
   recent.length = Math.min(recent.length, KEEP);
-  for (const m of [surfaces, lattices, terraces] as Map<string, unknown>[]) for (const k of m.keys()) if (!keep.has(k.slice(0, k.indexOf(":")))) m.delete(k);
+  for (const m of [surfaces, lattices, terraces, cuts] as Map<string, unknown>[]) for (const k of m.keys()) if (!keep.has(k.slice(0, k.indexOf(":")))) m.delete(k);
 }
 
 function surf(id: string, g: { cols: number; rows: number; data: Int16Array }, sigma: number) {
@@ -176,7 +185,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
     if (r.clock) return post({ seq: r.seq, time: localClock(new Date(r.clock.at), r.clock.tz) });
     if (r.data) grids.set(r.id, { cols: r.cols, rows: r.rows, data: r.data });
     const g = grids.get(r.id);
-    if (!g) throw new Error("no elevation for " + r.id);
+    if (!g && !r.terraced?.cut) throw new Error("no elevation for " + r.id);
     touch(r.id);
     if (r.terraced) {
       const j = r.terraced;
@@ -188,20 +197,41 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
         timing[k] = Math.round((n - t) * 10) / 10;
         t = n;
       };
-      const gk = `${r.id}:${specKey(j.spec)}`;
-      let geo = terraces.get(gk);
-      if (!geo) {
-        terraces.set(gk, (geo = geometry(g.data, g.cols, g.rows, j.spec)));
-        lap("geometry");
-      }
-      const L = lighting(geo, j.palette, j.sky);
-      lap("shadow");
-      const whole = { x: 0, y: 0, w: g.cols, h: g.rows };
-      const views = j.planOnly ? [] : [image(geo, L, { scale: j.scale, view: j.view ?? whole, yc: j.yc })];
-      if (!j.planOnly) lap("oblique");
-      if (j.plan) {
-        views.push(image(geo, L, { scale: j.plan, view: whole, yc: j.yc, tilt: 0 }));
-        lap("plan");
+      const whole = { x: 0, y: 0, w: r.cols, h: r.rows };
+      const views: TerraceImage[] = [];
+      if (j.cut) {
+        const d = await loadLayers(j.cut.url, j.cut.meta);
+        lap("layers");
+        const spec = CUT[r.id];
+        const cut = (scale: number, view: Placement, name: string) => {
+          const k = `${r.id}:${name}`; // one per use: a new scale replaces the old
+          let s = cuts.get(k);
+          if (!s || s.scale !== scale) {
+            cuts.set(k, (s = sheets(d, spec, scale, view)));
+            lap("sheets");
+          }
+          views.push(draw(s, spec, j.sky));
+          lap(name);
+        };
+        if (!j.planOnly) cut(j.scale, j.view ?? whole, r.svg?.lean ? "keyframe" : "rest");
+        if (j.plan) cut(j.plan, whole, "plan");
+      } else {
+        const gk = `${r.id}:${specKey(j.spec)}`;
+        let geo = terraces.get(gk);
+        if (!geo) {
+          terraces.set(gk, (geo = geometry(g!.data, g!.cols, g!.rows, j.spec)));
+          lap("geometry");
+        }
+        const L = lighting(geo, j.palette, j.sky);
+        lap("shadow");
+        if (!j.planOnly) {
+          views.push(image(geo, L, { scale: j.scale, view: j.view ?? whole, yc: j.yc }));
+          lap("oblique");
+        }
+        if (j.plan) {
+          views.push(image(geo, L, { scale: j.plan, view: whole, yc: j.yc, tilt: 0 }));
+          lap("plan");
+        }
       }
       const hrefs: (string | null)[] = [];
       for (const v of views) hrefs.push(await encode(v.rgba, v.w, v.h));
@@ -238,7 +268,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
       const c = r.svg ? loadContours(r.svg.contours) : null; // in flight while the plate is lit
       const lk = `${r.id}:${j.sigma}:${j.ve}`;
       let L = lattices.get(lk);
-      if (!L) lattices.set(lk, (L = lattice(surf(r.id, g, j.sigma), r.cell, j.ve)));
+      if (!L) lattices.set(lk, (L = lattice(surf(r.id, g!, j.sigma), r.cell, j.ve)));
       const st = styleFor(j.style, j.daylight);
       const { raster: px, tone } = platePixels(L, j.sky, st, j.ve, { scale: j.scale });
       const href = await encode(px.rgba, px.w, px.h);
@@ -263,7 +293,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
       else post({ seq: r.seq, rgba: px.rgba, w: px.w, h: px.h, tone, ms: performance.now() - t0 }, [px.rgba.buffer, tone.buffer]);
       return;
     }
-    const paths = r.jobs.map((job) => tones(surf(r.id, g, job.sigma), r.cell, job.light, job.steps));
+    const paths = r.jobs.map((job) => tones(surf(r.id, g!, job.sigma), r.cell, job.light, job.steps));
     post({ seq: r.seq, paths, ms: performance.now() - t0 });
   } catch (e) {
     post({ seq: r.seq, error: String(e) });

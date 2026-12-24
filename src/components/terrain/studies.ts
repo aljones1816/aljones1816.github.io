@@ -14,6 +14,7 @@ import type { StudyData } from "./client/types";
 import { markerPercent } from "./client/geom";
 import { compose } from "./render/study";
 import { treatmentFor } from "./render/treatments";
+import { isCut } from "./render/cut/studies.ts";
 import { resolvePalette } from "./render/terraced/palettes.ts";
 
 interface Manifest {
@@ -44,7 +45,8 @@ interface Manifest {
     biome?: string | null;
     palette?: string | null;
   };
-  assets: { staticArtwork: string; contours: string; elevationGrid: string };
+  assets: { staticArtwork: string; contours: string; elevationGrid: string; layers?: string };
+  layers?: { factor: number; cols: number; rows: number };
 }
 
 const manifests = import.meta.glob<Manifest>("../../data/terrain/*-*.json", {
@@ -109,6 +111,7 @@ export function loadStudies(): StudyData[] {
       title: m.title,
       spot: elev === null ? "" : `${Math.round(elev)} m`,
       assets: { art: versioned(m.assets.staticArtwork), contours: versioned(m.assets.contours), elevation: versioned(m.assets.elevationGrid) },
+      ...(isCut(id, m) ? { layers: { url: versioned(m.assets.layers!), factor: m.layers!.factor, cols: m.layers!.cols, rows: m.layers!.rows } } : {}),
       cols: m.grid.cols,
       rows: m.grid.rows,
       cell: m.grid.cellSizeMeters,

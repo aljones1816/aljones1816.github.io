@@ -147,6 +147,16 @@
   "assets": {
     "staticArtwork": "/terrain/mount-desert-island-01/static.svg",
     "contours": "/terrain/mount-desert-island-01/contours.json",
-    "elevationGrid": "/terrain/mount-desert-island-01/elevation.bin"
+    "elevationGrid": "/terrain/mount-desert-island-01/elevation.bin",
+    "layers": "/terrain/mount-desert-island-01/layers.bin"
+  },
+  "layers": {
+    "factor": 3,
+    "cols": 1110,
+    "rows": 942,
+    "hi": 456.9,
+    "gamma": 0.8,
+    "smoothingMeters": 75.0,
+    "pipeline": "terrain/pipeline/layers.py"
   }
 }

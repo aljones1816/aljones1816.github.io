@@ -13,7 +13,7 @@
     "precheck": "node scripts/content.mjs ensure",
     "check": "astro check",
     "astro": "astro",
-    "test": "node --test \"src/components/terrain/render/*.test.ts\" \"src/components/terrain/render/terraced/*.test.ts\"",
+    "test": "node --test \"src/components/terrain/render/*.test.ts\" \"src/components/terrain/render/terraced/*.test.ts\" \"src/components/terrain/render/cut/*.test.ts\"",
     "content:pull": "node scripts/content.mjs pull",
     "content:fixtures": "node scripts/content.mjs fixtures"
   },

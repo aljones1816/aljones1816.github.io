@@ -20,26 +20,32 @@ import { compose, type ManifestLike } from "./study.ts";
 import { isRaster, isTerraced, treatmentFor } from "./treatments.ts";
 import { TERRACED_INKS, terracedSpec, terracedYc } from "./terraced/studies.ts";
 import { geometry, image, lighting } from "./terraced/plate.ts";
+import { decodeLayers, type LayersMeta } from "./cut/data.ts";
+import { draw, sheets } from "./cut/plate.ts";
+import { CUT, cutView, isCut } from "./cut/studies.ts";
 import { resolvePalette } from "./terraced/palettes.ts";
 
 /** First-paint image: pixels per grid cell and WebP quality. The plate is smooth tone, which
  * WebP holds well at a modest quality; the live plate replaces it within a second or two. */
 const STATIC_SCALE = 2;
 const STATIC_QUALITY = 64;
+/** Cut paper is all edges: a little more of both. */
+const CUT_SCALE = 3;
+const CUT_QUALITY = 74;
 
 type Sharp = (input: Buffer, o: { raw: { width: number; height: number; channels: 4 } }) => {
   removeAlpha(): { webp(o: { quality: number; effort?: number }): { toBuffer(): Promise<Buffer> } };
 };
 
 /** WebP via sharp (Astro's image dependency) when present, else a PNG written here. */
-async function encode(px: PlateRaster): Promise<string> {
+async function encode(px: PlateRaster, quality = STATIC_QUALITY): Promise<string> {
   try {
     const sharp = createRequire(import.meta.url)("sharp") as Sharp;
     const buf = await sharp(Buffer.from(px.rgba.buffer, px.rgba.byteOffset, px.rgba.byteLength), {
       raw: { width: px.w, height: px.h, channels: 4 },
     })
       .removeAlpha()
-      .webp({ quality: STATIC_QUALITY, effort: 6 })
+      .webp({ quality, effort: 6 })
       .toBuffer();
     return "data:image/webp;base64," + buf.toString("base64");
   } catch {
@@ -84,7 +90,8 @@ function png(px: PlateRaster): Buffer {
 }
 
 interface Manifest extends ManifestLike {
-  assets: { staticArtwork: string; contours: string; elevationGrid: string };
+  assets: { staticArtwork: string; contours: string; elevationGrid: string; layers?: string };
+  layers?: LayersMeta;
 }
 
 export async function renderStatics(root: string): Promise<{ id: string; bytes: number; changed: boolean }[]> {
@@ -100,7 +107,13 @@ export async function renderStatics(root: string): Promise<{ id: string; bytes: 
       for (let i = 0; i < data.length; i++) data[i] = buf.readInt16LE(i * 2);
       const grid = { cols: m.grid.cols, rows: m.grid.rows, data };
       let opts: RenderOptions;
-      if (isTerraced(t.preset)) {
+      if (isTerraced(t.preset) && isCut(id, m)) {
+        // Cut paper in plain daylight, with only its faint resting shadow: no hour is claimed.
+        const d = decodeLayers(fs.readFileSync(path.join(root, "public", m.assets.layers!)), m.layers!);
+        const img = draw(sheets(d, CUT[id], CUT_SCALE, cutView(view, [0, 0], m.grid, 14)), CUT[id], null);
+        const px: PlateRaster = { rgba: img.rgba, w: img.w, h: img.h, x: 0, y: 0, gw: 0, gh: 0 };
+        opts = { inks: TERRACED_INKS, raster: { href: await encode(px, CUT_QUALITY), ...img.place }, terraced: {} };
+      } else if (isTerraced(t.preset)) {
         // Used only when DEFAULT_PRESET is "terraced". The build cannot know the hour: no cast
         // shadow, walls at their permanent (sculptural) contrast. The oblique image of the frame's
         // columns (plus the margin) over every ground row, so the frame is filled whatever the

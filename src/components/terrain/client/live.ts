@@ -21,7 +21,8 @@ import { renderSvg, type ContoursV2, type RenderOptions, type RenderStudy, type 
 import { isRaster, isTerraced, treatmentFor, type RasterPreset } from "../render/treatments";
 import { TERRACED_INKS, obliqueView, terracedSpec, terracedYc } from "../render/terraced/studies";
 import { resolvePalette } from "../render/terraced/palettes";
-import { TIERS, TILT_DEG } from "../render/terraced/types";
+import { TIERS, TILT_DEG, type TerraceImage } from "../render/terraced/types";
+import { CUT, cutView } from "../render/cut/studies";
 import { planPlate, type ToneJob } from "../render/plate";
 import { inks, styleFor, toneSampler, weights } from "../render/ramp";
 import { localClock, skyAt, skyCaptionAt, skyPhrase, type Sky } from "../render/sun";
@@ -124,15 +125,16 @@ function getWorker(): Worker | null {
 
 /** One request to the worker (the elevation grid goes with the first one for a study). */
 async function ask(s: StudyData, job: Pick<ToneRequest, "jobs" | "raster" | "terraced" | "svg">): Promise<ToneResponse> {
-  const e = await loadElevation(s);
+  // Cut paper is drawn from its own file, which the worker fetches itself.
+  const e = job.terraced?.cut ? null : await loadElevation(s);
   const w = getWorker();
   if (!w) throw new Error("no worker");
   return new Promise<ToneResponse>((ok, fail) => {
     const r: ToneRequest = { seq: ++seq, id: s.id, cols: s.cols, rows: s.rows, cell: s.cell, ...job };
-    if (!sent.has(s.id)) r.data = e.data.slice(); // a copy: Explore keeps reading its own
+    if (e && !sent.has(s.id)) r.data = e.data.slice(); // a copy: Explore keeps reading its own
     pending.set(r.seq, { ok, fail });
     w.postMessage(r);
-    sent.add(s.id);
+    if (e) sent.add(s.id);
   });
 }
 
@@ -206,6 +208,8 @@ let planWanted = false;
  * whole grid (Explore pans and zooms across it). */
 const OBLIQUE_MAX_PX = 4.5e6;
 const PLAN_MAX_PX = 4.5e6;
+/** Cut paper draws in a third of the time and its edges reward the pixels. */
+const CUT_MAX_PX = 9e6;
 /** Device-matched scales are rounded up to this step, so a resize rarely changes them. */
 const SCALE_STEP = 0.5;
 const SCALE_MIN = 2;
@@ -228,6 +232,10 @@ function deviceScale(layer: Layer, area: number, budget: number): number {
 /** The oblique crop and both scales for a layer's terraced plates. */
 function terracedScales(layer: Layer): { scale: number; plan: number } {
   const s = layer.study;
+  if (s.layers) {
+    const v = cutView(s.view, s.drift, s);
+    return { scale: deviceScale(layer, v.w * v.h, CUT_MAX_PX), plan: deviceScale(layer, s.cols * s.rows, CUT_MAX_PX) };
+  }
   const spec = terracedSpec(s.id);
   const v = obliqueView(spec, terracedYc(s.id, s.view), s.view, s.drift, s);
   const t = (TILT_DEG * Math.PI) / 180;
@@ -243,10 +251,29 @@ function terracedJob(s: StudyData, sky: Sky, scale: number, plan: number | undef
     spec,
     palette: resolvePalette({ biome: s.biome, paletteId: s.paletteId }),
     scale,
-    view: obliqueView(spec, yc, s.view, s.drift, s),
+    view: s.layers ? cutView(s.view, s.drift, s) : obliqueView(spec, yc, s.view, s.drift, s),
     yc,
     plan,
+    cut: s.layers && { url: new URL(s.layers.url, location.href).href, meta: s.layers },
   };
+}
+
+/** Without a worker: the images a terraced job asks for, drawn on this thread. */
+async function drawHere(s: StudyData, job: TerracedJob): Promise<TerraceImage[]> {
+  const whole = { x: 0, y: 0, w: s.cols, h: s.rows };
+  if (job.cut) {
+    const [{ loadLayers }, { draw, sheets }] = await Promise.all([import("./layers"), import("../render/cut/plate")]);
+    const d = await loadLayers(job.cut.url, job.cut.meta);
+    const one = (scale: number, view: typeof whole) => draw(sheets(d, CUT[s.id], scale, view), CUT[s.id], job.sky);
+    return [...(job.planOnly ? [] : [one(job.scale, job.view ?? whole)]), ...(job.plan ? [one(job.plan, whole)] : [])];
+  }
+  const e = await loadElevation(s);
+  const { geometry, image, lighting } = await import("../render/terraced/plate");
+  const geo = geometry(e.data, s.cols, s.rows, job.spec);
+  const L = lighting(geo, job.palette, job.sky);
+  const views = job.planOnly ? [] : [image(geo, L, { scale: job.scale, view: job.view ?? whole, yc: job.yc })];
+  if (job.plan) views.push(image(geo, L, { scale: job.plan, view: whole, yc: job.yc, tilt: 0 }));
+  return views;
 }
 
 /** The terraced plate for this sky: the finished markup from the worker, else its images
@@ -276,15 +303,8 @@ async function terracedFor(
     /* fall through to the main thread */
   }
   if (lean) return { ms: 0 }; // keyframes are never drawn on the main thread
-  const e = await loadElevation(s);
   const t0 = performance.now();
-  const { geometry, image, lighting } = await import("../render/terraced/plate");
-  const geo = geometry(e.data, s.cols, s.rows, job.spec);
-  const L = lighting(geo, job.palette, sky);
-  const whole = { x: 0, y: 0, w: s.cols, h: s.rows };
-  const views = [image(geo, L, { scale, view: job.view ?? whole, yc: job.yc })];
-  if (job.plan) views.push(image(geo, L, { scale: job.plan, view: whole, yc: job.yc, tilt: 0 }));
-  const imgs = views.map((v) => ({ href: encodeHere(v.rgba, v.w, v.h), place: v.place }));
+  const imgs = (await drawHere(s, job)).map((v) => ({ href: encodeHere(v.rgba, v.w, v.h), place: v.place }));
   return { opts: opts(imgs), ms: performance.now() - t0 };
 }
 
@@ -298,10 +318,7 @@ async function planImage(s: StudyData, sky: Sky, scale: number): Promise<{ href:
   } catch {
     /* below */
   }
-  const e = await loadElevation(s);
-  const { geometry, image, lighting } = await import("../render/terraced/plate");
-  const geo = geometry(e.data, s.cols, s.rows, job.spec);
-  const v = image(geo, lighting(geo, job.palette, sky), { scale, view: { x: 0, y: 0, w: s.cols, h: s.rows }, yc: job.yc, tilt: 0 });
+  const [v] = await drawHere(s, job);
   return { href: encodeHere(v.rgba, v.w, v.h), place: v.place };
 }
 
@@ -396,7 +413,8 @@ interface Lit {
 async function light(s: StudyData, sky: Sky, bare = false, px?: { scale: number; plan: number }): Promise<Lit> {
   const preset = lightState.preset;
   if (isTerraced(preset)) {
-    const bareOpts: RenderOptions = { inks: TERRACED_INKS, terraced: {} };
+    // Unlit: the build's own artwork, which fills the frame, instead of an empty plate.
+    const bareOpts: RenderOptions = { inks: TERRACED_INKS, terraced: {}, raster: { href: s.assets.art, ...s.view } };
     if (bare) return { opts: bareOpts, ms: 0, kind: "none" };
     try {
       const r = await terracedFor(s, sky, px?.scale ?? SCALE, false, px?.plan);

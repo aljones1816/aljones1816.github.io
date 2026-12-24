@@ -400,3 +400,17 @@ Additive clarifications from the pipeline side; nothing above changes shape.
   `composition.markerLabel` (place name or `null`) and `composition.markerElevation` (m).
 - **Sizes (v1).** `contours.json` 22–45 KB gzipped, `static.svg` 71–127 KB, `elevation.bin`
   ~230–245 KB raw (35–200 KB gzipped; serve with compression, load lazily).
+
+## Cut paper (trial: Mount Desert Island)
+
+A study with an entry in `render/cut/studies.ts` and a `layers.bin` is drawn as thin paper sheets
+seen from straight above, instead of the terraced blocks, everywhere the terraced preset is used
+(live plate, sun slider, Explore's plan, `static.svg`). The other studies are unchanged.
+
+- `python terrain/pipeline/layers.py <id>` writes `public/terrain/<id>/layers.bin` (heights and
+  shoreline at a third of the grid's cell; format in the script and `render/cut/data.ts`) and adds
+  `layers` and `assets.layers` to the manifest. Run it again after `build.py`.
+- The worker reads `layers.bin(.gz)` itself; such a study downloads `elevation.bin` only for
+  Explore and Relief.
+- Shadows follow the real sun or moon, with the angle held to a range that reads as paper
+  (`displayTan` in `render/cut/plate.ts`); low sun warms the sheets, night has its own blue ramp.

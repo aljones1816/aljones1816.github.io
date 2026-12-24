@@ -21,6 +21,8 @@ export interface StudyData {
   title: string;
   spot: string; // spot-height label next to the resting marker, e.g. "1213 m"
   assets: { art: string; contours: string; elevation: string };
+  /** Cut-paper studies (render/cut/): the finer surface they are drawn from. */
+  layers?: { url: string; factor: number; cols: number; rows: number };
   cols: number;
   rows: number;
   cell: number; // metres per grid unit

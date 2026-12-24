@@ -22,7 +22,7 @@ const cache = new Map<string, Promise<Elevation>>();
  * DecompressionStream) where it can be read, else the raw file. Static hosting serves the .gz
  * as plain bytes; if a transport has already decoded it, the gzip magic is absent and the
  * bytes are used as they are. Any failure, or a wrong size, falls back to elevation.bin. */
-async function gridBytes(url: string, size: number): Promise<ArrayBuffer> {
+export async function gridBytes(url: string, size: number): Promise<ArrayBuffer> {
   if (typeof DecompressionStream === "function") {
     try {
       const q = url.indexOf("?");
