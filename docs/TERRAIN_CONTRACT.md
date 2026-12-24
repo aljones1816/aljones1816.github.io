@@ -421,3 +421,8 @@ terraced blocks.
 - Open water is transparent, not painted: encoded, the page colour comes back a level off and the
   plate would show as a faint box.
 - These studies do not drift (`render/study.ts`), so the pause button is hidden.
+- Two sets of shadows. Each sheet throws its own hairline shadow (`step`). The mountains throw the
+  broad ones that move across the land through the day: `relief()` in `plate.ts` works them out on
+  the smooth heights, with the relief raised (`relief` in `studies.ts`) so they show at this size.
+  Slope shading is kept faint (`SLOPE`) so the sheets still read as flat paper, and a shadow over
+  open water is capped at two sheets (`SHORE`) so the trimmed rim never outweighs the hills.

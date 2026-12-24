@@ -28,6 +28,8 @@ export interface Sheets {
   cover: Uint8Array;
   /** Share of the pixel that is land. */
   land: Uint8Array;
+  /** The surface the sheets were cut from: the broad light is worked out on it (relief()). */
+  from: Layers;
 }
 
 /** Quadratic B-spline taps for each output pixel: smooth edges from the half-resolution heights. */
@@ -48,7 +50,7 @@ function splineTaps(n: number, start: number, scale: number, perUnit: number, si
 }
 
 /** A row reader: the grid interpolated at every output pixel of one output row. */
-function sampler(g: Uint8Array | Uint16Array, cols: number, rows: number, perUnit: number, view: Placement, scale: number, w: number, h: number, k: number) {
+function sampler(g: Uint8Array | Uint16Array | Float32Array, cols: number, rows: number, perUnit: number, view: Placement, scale: number, w: number, h: number, k: number) {
   const X = splineTaps(w, view.x, scale, perUnit, cols);
   const Y = splineTaps(h, view.y, scale, perUnit, rows);
   // Horizontally interpolated source rows, kept for the three the current output row needs.
@@ -114,8 +116,12 @@ export function sheets(d: Layers, spec: CutSpec, scale: number, view: Placement,
     height(y + 2, u[2]);
     shore(y + 2, c[2]);
   }
-  return { w, h, scale, place: { x: view.x, y: view.y, w: w / scale, h: h / scale }, top, cover, land };
+  return { w, h, scale, place: { x: view.x, y: view.y, w: w / scale, h: h / scale }, from: d, top, cover, land };
 }
+
+/** The tallest a shadow can stand over open water, in sheets. A trimmed edge is the whole stack
+ * high; at its true height its shadow on the page would outweigh every shadow in the hills. */
+const SHORE = 2;
 
 /**
  * How dark each pixel is in the light from `azimuth`, added into `out` × `weight`. One sweep away
@@ -166,6 +172,7 @@ function sweep(s: Sheets, step: number, azimuth: number, tan: number, weight: nu
       }
       v -= fall;
       const z = H[x];
+      if (v > SHORE && !land[o + x - 1]) v = SHORE;
       Q[x] = v > z ? v : z;
       const k = o + x - 1;
       const d = (v - z) * 2.2; // full depth within half a sheet
@@ -178,6 +185,56 @@ function sweep(s: Sheets, step: number, azimuth: number, tan: number, weight: nu
     t = Hp;
     Hp = H;
     H = t;
+  }
+}
+
+/**
+ * The broad light on the mountains themselves, which the sheets' own hairline shadows are too
+ * fine to carry: for each cell of the height grid, how it is lit against level ground. -1 is
+ * full shadow (turned from the light, or behind a ridge), 0 level ground, up to 1 squarely lit.
+ * Added into `out` × `weight`.
+ */
+function relief(d: Layers, height: number, azimuth: number, tan: number, weight: number, out: Float32Array) {
+  const { hCols: w, hRows: h, height: H } = d;
+  const k = (height * d.factor) / 2 / HEIGHT_MAX; // height values in cells of this grid
+  const a = (azimuth * Math.PI) / 180;
+  const lx = Math.sin(a);
+  const ly = -Math.cos(a);
+  const m = Math.max(Math.abs(lx), Math.abs(ly));
+  const sx = lx < 0 ? -1 : 1;
+  const sy = ly < 0 ? -1 : 1;
+  const fx = Math.abs(lx) / m;
+  const fy = Math.abs(ly) / m;
+  const fall = tan / m;
+  const steep = fy >= fx;
+  const top = new Float32Array(w * h); // the shadow's height over each cell (see sweep())
+  for (let j = 0; j < h; j++) {
+    const y = sy < 0 ? j : h - 1 - j;
+    const yu = y + sy; // the row towards the light
+    const yn = y > 0 ? y - 1 : y;
+    const ys = y < h - 1 ? y + 1 : y;
+    for (let i = 0; i < w; i++) {
+      const x = sx < 0 ? i : w - 1 - i;
+      const o = y * w + x;
+      const z = H[o] * k;
+      const xu = x + sx;
+      let v = z;
+      if (yu >= 0 && yu < h && xu >= 0 && xu < w) {
+        const c = top[yu * w + xu];
+        const s = steep ? top[yu * w + x] : top[y * w + xu];
+        v = s + (c - s) * (steep ? fx : fy) - fall;
+      }
+      top[o] = v > z ? v : z;
+      const gx = ((H[y * w + (x < w - 1 ? x + 1 : x)] - H[y * w + (x ? x - 1 : x)]) * k) / 2;
+      const gy = ((H[ys * w + x] - H[yn * w + x]) * k) / 2;
+      // Lambert against level ground: (sin alt - slope · light · cos alt) / |normal| / sin alt.
+      let q = (1 - (gx * lx + gy * ly) / tan) / Math.sqrt(1 + gx * gx + gy * gy) - 1;
+      // Cast shadow, with an edge that softens over a cell's height or so.
+      const c = v > z ? Math.min(1, (v - z) / 1.2) : 0;
+      q = (q > 1 ? 1 : q < -1 ? -1 : q) * SLOPE;
+      q = q * (1 - c) - c;
+      out[o] += (q < -1 ? -1 : q) * weight;
+    }
   }
 }
 
@@ -218,6 +275,13 @@ export function colours(spec: CutSpec, sky: Sky | null): { sheets: RGB[]; shadow
   return { sheets, shadow: fromOklab(ink), warm, night };
 }
 
+/** How much of the slopes' own light and shade is kept. Low, so the sheets still read as flat paper
+ * and it is the shadows thrown by the ridges that move across them. */
+const SLOPE = 0.15;
+
+/** How far squarely lit ground is lifted towards white. */
+const GLOW = 0.34;
+
 const PAGE = hexRgb(SITE_PAPER_HEX);
 
 /** Open water is transparent, so the page itself shows there. Painted, it would come back from
@@ -255,6 +319,11 @@ export function draw(s: Sheets, spec: CutSpec, sky: Sky | null): TerraceImage {
   // comes up.
   if (k < 1) sweep(s, spec.step, 315, 0.95, 0.5 * (1 - k), shade, k > 0 ? null : lit);
   if (light) sweep(s, spec.step, light.azimuth, displayTan(light.altitude), k, shade, lit);
+  const broad = new Float32Array(s.from.height.length);
+  if (k < 1) relief(s.from, spec.relief, 315, 0.95, 0.6 * (1 - k), broad);
+  if (light) relief(s.from, spec.relief, light.azimuth, displayTan(light.altitude), k, broad);
+  const broadAt = sampler(broad, s.from.hCols, s.from.hRows, s.from.factor / 2, s.place, s.scale, w, h, 1);
+  const row = new Float32Array(w);
   const C = colours(spec, sky);
   const deep = 0.42 - 0.04 * C.warm + 0.1 * night;
   const [ir, ig, ib] = C.shadow;
@@ -262,9 +331,13 @@ export function draw(s: Sheets, spec: CutSpec, sky: Sky | null): TerraceImage {
   const rgba = new Uint8ClampedArray(w * h * 4);
   const out = new Uint32Array(rgba.buffer);
   const water = (255 << 24) | (PAGE[2] << 16) | (PAGE[1] << 8) | PAGE[0];
-  for (let i = 0; i < out.length; i++) {
+  for (let i = 0, x = w, y = 0; i < out.length; i++, x++) {
+    if (x >= w) {
+      x = 0;
+      broadAt(y++, row);
+    }
     const a = land[i] / 255;
-    const sh = shade[i];
+    let sh = shade[i];
     if (!a && sh < 0.004) {
       out[i] = water >>> 0;
       continue;
@@ -281,7 +354,9 @@ export function draw(s: Sheets, spec: CutSpec, sky: Sky | null): TerraceImage {
         lg = lo[1] + (lg - lo[1]) * m;
         lb = lo[2] + (lb - lo[2]) * m;
       }
-      const e = lit[i] * edge; // the cut edge that faces the light catches it
+      const turn = row[x]; // the mountain's own light and shade
+      if (turn < 0) sh = Math.max(sh * 0.6, -turn) + sh * 0.25;
+      const e = Math.max(lit[i] * edge, turn * GLOW); // the cut edge that faces the light catches it
       lr += (255 - lr) * e;
       lg += (255 - lg) * e;
       lb += (255 - lb) * e;

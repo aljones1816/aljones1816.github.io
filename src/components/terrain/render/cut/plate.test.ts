@@ -12,7 +12,7 @@ const manifest = (id: string) => JSON.parse(fs.readFileSync(new URL(`src/data/te
 const paper = hexRgb(SITE_PAPER_HEX);
 const sky = (az: number, alt: number, night = 0) =>
   ({ night, sun: { azimuth: az, altitude: alt }, moon: { azimuth: 0, altitude: -20, fraction: 0 } }) as never;
-const spec = { layers: 4, step: 4, ramp: ["#EEEEEE", "#888888"] };
+const spec = { layers: 4, step: 4, relief: 20, ramp: ["#EEEEEE", "#888888"] };
 
 /** A flat square island, one sheet high, in the middle of open water. */
 function island(): Layers {
@@ -37,6 +37,21 @@ test("shadows fall away from the light, whichever side it is on", () => {
     assert.ok(dark(az, sx, sy), `light from ${az}: shadow at ${sx},${sy}`);
     assert.ok(!dark(az, lx, ly), `light from ${az}: none at ${lx},${ly}`);
   }
+});
+
+test("a ridge shades the valley beside it, on the side away from the light", () => {
+  const n = 80;
+  const land = new Uint8Array(n * n).fill(15);
+  const height = new Uint16Array((n * n) / 4).fill(300);
+  for (let y = 0; y < n / 2; y++) for (let x = 18; x < 22; x++) height[(y * n) / 2 + x] = 2000; // runs north-south
+  const s = sheets({ ...island(), land, rest: land, height }, spec, 2, WHOLE);
+  const at = (az: number, x: number) => {
+    const im = draw(s, spec, sky(az, 20));
+    return im.rgba[(80 * im.w + x) * 4];
+  };
+  // Well beyond the few pixels the sheets' own shadows reach.
+  assert.ok(at(90, 48) < at(90, 112) - 20, "light from the east shades the west side");
+  assert.ok(at(270, 112) < at(270, 48) - 20, "light from the west shades the east side");
 });
 
 test("open water is clear, and exactly the page colour where it meets the land", () => {
