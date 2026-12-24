@@ -234,7 +234,7 @@ Primary headline:
 
 Set the final word in Newsreader italic. The headline should be oversized and expressive, with a deliberately composed three-line arrangement on desktop. Do not replace it with generic professional marketing copy.
 
-Supporting text: *I'm Alan, an engineer, former earth scientist, and habitual maker of things. This is where I keep some of them.*
+Supporting text: *I'm Alan. I'm a data engineer in Maine, and I used to be an earth scientist. This is where I put things I make.*
 
 Supporting link: *A little more about me ↗*
 
@@ -848,3 +848,5 @@ The page is sea level (§4.3), so it is now the colour of water: the pale blue t
 **Type.** Bricolage Grotesque, heavy, sets every heading of the site. Newsreader is for writing: body text, intros and the titles of notes.
 
 **Terrain.** Water stays the page colour. Casco Bay uses Spruce & Moss, because blue hills read as water on a blue page.
+
+**Copy.** Plain first person, saying what a thing is. No slogans, no "not X, but Y", no lists of three for rhythm, no describing the site's own restraint ("slowly and on purpose", "it is not a feed").

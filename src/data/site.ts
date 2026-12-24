@@ -7,7 +7,7 @@ export const site = {
   url: "https://alanjones.dev",
   /** Default meta description. */
   description:
-    "The personal site of Alan Jones: a data engineer, former earth scientist and habitual maker of things, based in Maine.",
+    "Alan Jones is a data engineer in Maine and a former earth scientist.",
   locale: "en",
   /** Footer sign-off. */
   signoff: "Made in Maine.",
