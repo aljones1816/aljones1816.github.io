@@ -159,8 +159,11 @@ How the JS is layered (each step is optional; without JS the build-day study's s
   (`lightState.scrub`) while in use and is off in Explore;
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
 - `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback.
+- every study is drawn as **cut paper** (`render/cut/`): thin sheets seen from above, trimmed to an
+  outline so the study lies on the page, from `layers.bin` (`terrain/pipeline/layers.py`; colours
+  and sheet counts in `render/cut/studies.ts`). It runs inside the `terraced` preset; no drift;
 - the default preset, `terraced` (approved Dec 2026; `?preset=sage|relief|graphic|aquatint` still
-  switches), draws the stacked-plate relief from `render/terraced/` (six flat shelves, oblique 25° camera,
+  switches), draws, for a study without a `layers.bin`, the stacked-plate relief from `render/terraced/` (six flat shelves, oblique 25° camera,
   real-sky cast shadows, biome palettes; per-study specs in `render/terraced/studies.ts`) through
   the same worker, slider and drift; Explore swaps to its plan view. `DEFAULT_PRESET` in
   `render/treatments.ts` also drives the build-time static.svg. See
@@ -170,6 +173,6 @@ The component's interface:
 `<LivingTerrain class? />`, a root `<figure class="terrain">` that fills its container, plate
 aspect ratio from `--terrain-aspect` (set by the hero), caption row inside the figure. The plate
 has no frame or fill and water is drawn in the page colour, so the land rises out of the page;
-the page sizes the mist over its edges with `--terrain-mist-top|right|bottom|left` and keeps
+the page sizes the mist over its edges in Explore with `--terrain-mist-top|right|bottom|left` and keeps
 Explore's controls clear of the caption with `--terrain-ui-top|right|bottom|left`.
 Hero layout CSS lives in `src/pages/index.astro`, not in the component.

@@ -122,6 +122,17 @@
   "assets": {
     "staticArtwork": "/terrain/lake-travis-01/static.svg",
     "contours": "/terrain/lake-travis-01/contours.json",
-    "elevationGrid": "/terrain/lake-travis-01/elevation.bin"
+    "elevationGrid": "/terrain/lake-travis-01/elevation.bin",
+    "layers": "/terrain/lake-travis-01/layers.bin"
+  },
+  "layers": {
+    "factor": 3,
+    "cols": 1110,
+    "rows": 960,
+    "lo": 150,
+    "hi": 458.0,
+    "gamma": 1.0,
+    "smoothingMeters": 75.0,
+    "pipeline": "terrain/pipeline/layers.py"
   }
 }

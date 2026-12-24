@@ -8,7 +8,7 @@
  *   - plate aspect ratio from `--terrain-aspect` (set by the page layout, default 8 / 7);
  *   - caption row sits below the plate, inside the figure.
  *   - no frame: water is the page colour and the plate has no fill, so the land rises out of
- *     the page. Its edges dissolve in a mist of page colour, sized by the page layout:
+ *     the page. In Explore its edges dissolve in a mist of page colour, sized by the page layout:
  *     `--terrain-mist-top|right|bottom|left` (lengths or % of the plate; default 0, none).
  *   - Explore's controls keep to the clear part of the plate, inset from its edges by
  *     `--terrain-ui-top|right|bottom|left` (default 0), so the page can lay the caption or
@@ -112,7 +112,7 @@ const prepaint = `(function (pick) {
           <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5H10.5M7 1.5L10.5 5L7 8.5" /></svg>
         </button>
       </span>
-      <button type="button" class="terrain__btn terrain__pause" data-t="pause" aria-pressed="false" aria-label="Pause terrain motion">
+      <button type="button" class="terrain__btn terrain__pause" data-t="pause" hidden={!s.drift.some(Boolean)} aria-pressed="false" aria-label="Pause terrain motion">
         <svg viewBox="0 0 10 10" aria-hidden="true"><path class="pause" d="M3 2V8M7 2V8" /><path class="play" d="M3 1.8L8.2 5L3 8.2Z" /></svg>
       </button>
     </span>
@@ -160,6 +160,10 @@ const prepaint = `(function (pick) {
     inset: -1px;
     z-index: 1;
     pointer-events: none;
+    /* At rest the land is trimmed to its own outline and lies on the page with nothing over it.
+       Explore shows all the land there is, so there the edges dissolve. */
+    opacity: 0;
+    transition: opacity var(--dur-large) var(--ease);
     /* 1 − smoothstep, sampled: a straight ramp (or a few stops) shows its joins as bands on
        dark night land. Stops are the page colour (--color-paper) at falling alpha. */
     background:
@@ -171,6 +175,10 @@ const prepaint = `(function (pick) {
         var(--color-paper) 0%, color-mix(in srgb, var(--color-paper) 95.7%, transparent) calc(var(--l) * 0.125), color-mix(in srgb, var(--color-paper) 84.4%, transparent) calc(var(--l) * 0.25), color-mix(in srgb, var(--color-paper) 68.4%, transparent) calc(var(--l) * 0.375), color-mix(in srgb, var(--color-paper) 50%, transparent) calc(var(--l) * 0.5), color-mix(in srgb, var(--color-paper) 31.6%, transparent) calc(var(--l) * 0.625), color-mix(in srgb, var(--color-paper) 15.6%, transparent) calc(var(--l) * 0.75), color-mix(in srgb, var(--color-paper) 4.3%, transparent) calc(var(--l) * 0.875), transparent var(--l)),
       linear-gradient(to left,
         var(--color-paper) 0%, color-mix(in srgb, var(--color-paper) 95.7%, transparent) calc(var(--r) * 0.125), color-mix(in srgb, var(--color-paper) 84.4%, transparent) calc(var(--r) * 0.25), color-mix(in srgb, var(--color-paper) 68.4%, transparent) calc(var(--r) * 0.375), color-mix(in srgb, var(--color-paper) 50%, transparent) calc(var(--r) * 0.5), color-mix(in srgb, var(--color-paper) 31.6%, transparent) calc(var(--r) * 0.625), color-mix(in srgb, var(--color-paper) 15.6%, transparent) calc(var(--r) * 0.75), color-mix(in srgb, var(--color-paper) 4.3%, transparent) calc(var(--r) * 0.875), transparent var(--r));
+  }
+
+  .terrain--exploring .terrain__plate::after {
+    opacity: 1;
   }
 
   .terrain__art,
@@ -435,6 +443,10 @@ const prepaint = `(function (pick) {
   .terrain__step svg {
     width: 12px;
     height: 10px;
+  }
+
+  .terrain__pause[hidden] {
+    display: none;
   }
 
   .terrain__pause svg {

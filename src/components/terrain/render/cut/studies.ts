@@ -21,6 +21,36 @@ export const CUT: Record<string, CutSpec> = {
     step: 0.6,
     ramp: ["#EADFBF", "#D3D2A2", "#AFBF8B", "#86A779", "#5C8C6E", "#3A7164", "#215752"],
   },
+  // The same coast, lower and softer: it never climbs to Mount Desert's spruce.
+  "casco-bay-01": {
+    layers: 10,
+    step: 0.6,
+    ramp: ["#EADFBF", "#D3D2A2", "#AFBF8B", "#86A779", "#5C8C6E", "#3A7164"],
+  },
+  // Dry gold, chaparral, and plum on the crest.
+  "santa-ynez-crest-01": {
+    layers: 14,
+    step: 0.6,
+    ramp: ["#EADFBD", "#E3CB95", "#D6AE70", "#C48D56", "#AC6E4C", "#8D5549", "#6B4350"],
+  },
+  // Dune sand to coastal sage.
+  "point-arguello-01": {
+    layers: 13,
+    step: 0.6,
+    ramp: ["#EDE2C6", "#DDD19F", "#C3BB82", "#A0A271", "#7A8869", "#596E66", "#40555E"],
+  },
+  // Limestone and dry grass up to juniper.
+  "lake-travis-01": {
+    layers: 12,
+    step: 0.6,
+    ramp: ["#F0E5CD", "#E2CF9F", "#C9B679", "#A5A067", "#7D885B", "#5A7054", "#3F584E"],
+  },
+  // Canyon rock.
+  "colorado-river-01": {
+    layers: 12,
+    step: 0.6,
+    ramp: ["#F1E2C9", "#E8C7A0", "#D9A47B", "#C3805F", "#A5614F", "#824A4A", "#5E3A46"],
+  },
 };
 
 /** Drawn as cut paper: art-directed here, and the pipeline has written its layers.bin. */

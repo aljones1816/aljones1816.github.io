@@ -72,12 +72,13 @@ function sampler(g: Uint8Array | Uint16Array, cols: number, rows: number, perUni
   };
 }
 
-export function sheets(d: Layers, spec: CutSpec, scale: number, view: Placement): Sheets {
+/** `whole`: all the land there is (Explore); otherwise the plate trimmed to its outline. */
+export function sheets(d: Layers, spec: CutSpec, scale: number, view: Placement, whole = false): Sheets {
   const w = Math.max(1, Math.round(view.w * scale));
   const h = Math.max(1, Math.round(view.h * scale));
   const N = spec.layers;
   const height = sampler(d.height, d.hCols, d.hRows, d.factor / 2, view, scale, w, h, N / HEIGHT_MAX);
-  const shore = sampler(d.land, d.cols, d.rows, d.factor, view, scale, w, h, 1 / LAND_MAX);
+  const shore = sampler(whole ? d.land : d.rest, d.cols, d.rows, d.factor, view, scale, w, h, 1 / LAND_MAX);
   const top = new Uint8Array(w * h);
   const cover = new Uint8Array(w * h).fill(255);
   const land = new Uint8Array(w * h);
@@ -210,7 +211,7 @@ export function colours(spec: CutSpec, sky: Sky | null): { sheets: RGB[]; shadow
   const day = along(spec.ramp, spec.layers);
   const dark = along(NIGHT_RAMP, spec.layers);
   const sheets = day.map((c, i) => {
-    const amber: [number, number, number] = [c[0] - 0.02, c[1] + 0.03, c[2] + 0.006];
+    const amber: [number, number, number] = [c[0] - 0.02, c[1] + 0.03 * (1 - smooth(0, 0.09, c[1])), c[2] + 0.006]; // rock already red stays put
     return fromOklab(mix(mix(c, amber, warm), dark[i], night));
   });
   const ink = mix(mix(toOklab(hexRgb(DAY_SHADOW)), toOklab([62, 40, 92]), warm), toOklab(hexRgb(NIGHT_SHADOW)), night);
@@ -218,6 +219,30 @@ export function colours(spec: CutSpec, sky: Sky | null): { sheets: RGB[]; shadow
 }
 
 const PAGE = hexRgb(SITE_PAPER_HEX);
+
+/** Open water is transparent, so the page itself shows there. Painted, it would come back from
+ * WebP or JPEG a level off the page colour, and the plate would show as a faint box. Cleared in
+ * 8 px blocks (what the encoder's transform spans), keeping one painted block round everything drawn: a canvas
+ * forgets the colour of clear pixels, which would otherwise smear into the edges of the land. */
+function clearWater(rgba: Uint8ClampedArray, w: number, h: number, water: number) {
+  const px = new Uint32Array(rgba.buffer);
+  const bw = Math.ceil(w / 8);
+  const bh = Math.ceil(h / 8);
+  const drawn = new Uint8Array((bw + 2) * (bh + 2)); // padded by one block all round
+  for (let y = 0; y < h; y++) {
+    const o = ((y >> 3) + 1) * (bw + 2) + 1;
+    for (let x = 0; x < w; x++) if (px[y * w + x] !== water) drawn[o + (x >> 3)] = 1;
+  }
+  for (let y = 0; y < bh; y++)
+    for (let x = 0; x < bw; x++) {
+      let near = 0;
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) near |= drawn[(y + j) * (bw + 2) + x + i];
+      if (near) continue;
+      const x1 = Math.min(w, x * 8 + 8);
+      const y1 = Math.min(h, y * 8 + 8);
+      for (let v = y * 8; v < y1; v++) for (let u = x * 8; u < x1; u++) rgba[(v * w + u) * 4 + 3] = 0;
+    }
+}
 
 export function draw(s: Sheets, spec: CutSpec, sky: Sky | null): TerraceImage {
   const { w, h, top, cover, land } = s;
@@ -270,5 +295,6 @@ export function draw(s: Sheets, spec: CutSpec, sky: Sky | null): TerraceImage {
     b += (ib - b) * q;
     out[i] = ((255 << 24) | ((b + 0.5) << 16) | ((g + 0.5) << 8) | (r + 0.5)) >>> 0;
   }
+  clearWater(rgba, w, h, water >>> 0);
   return { rgba, w, h, place: s.place };
 }

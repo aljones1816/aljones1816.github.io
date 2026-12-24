@@ -179,6 +179,17 @@
   "assets": {
     "staticArtwork": "/terrain/santa-ynez-crest-01/static.svg",
     "contours": "/terrain/santa-ynez-crest-01/contours.json",
-    "elevationGrid": "/terrain/santa-ynez-crest-01/elevation.bin"
+    "elevationGrid": "/terrain/santa-ynez-crest-01/elevation.bin",
+    "layers": "/terrain/santa-ynez-crest-01/layers.bin"
+  },
+  "layers": {
+    "factor": 3,
+    "cols": 1128,
+    "rows": 936,
+    "lo": 0.0,
+    "hi": 1814.2,
+    "gamma": 0.9,
+    "smoothingMeters": 75.0,
+    "pipeline": "terrain/pipeline/layers.py"
   }
 }

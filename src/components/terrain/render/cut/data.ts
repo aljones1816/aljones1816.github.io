@@ -12,6 +12,8 @@ export interface LayersMeta {
 export interface Layers {
   /** Land share per cell, 0…15; the shoreline is the half level. */
   land: Uint8Array;
+  /** The same for the resting plate: trimmed to the study's outline (layers.py). */
+  rest: Uint8Array;
   cols: number;
   rows: number;
   /** Height 0…2047 (already on the study's gamma), carried on under the water. */
@@ -46,5 +48,10 @@ export function decodeLayers(buf: Uint8Array, m: LayersMeta): Layers {
   integrate(height, hCols, hRows);
   const land = buf.slice(2 * n);
   integrate(land, m.cols, m.rows);
-  return { land, cols: m.cols, rows: m.rows, height, hCols, hRows, factor: m.factor };
+  const rest = new Uint8Array(land.length);
+  for (let i = 0; i < land.length; i++) {
+    rest[i] = land[i] >> 4;
+    land[i] &= 15;
+  }
+  return { land, rest, cols: m.cols, rows: m.rows, height, hCols, hRows, factor: m.factor };
 }

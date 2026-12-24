@@ -124,6 +124,17 @@
   "assets": {
     "staticArtwork": "/terrain/colorado-river-01/static.svg",
     "contours": "/terrain/colorado-river-01/contours.json",
-    "elevationGrid": "/terrain/colorado-river-01/elevation.bin"
+    "elevationGrid": "/terrain/colorado-river-01/elevation.bin",
+    "layers": "/terrain/colorado-river-01/layers.bin"
+  },
+  "layers": {
+    "factor": 3,
+    "cols": 1128,
+    "rows": 930,
+    "lo": 118,
+    "hi": 366.5,
+    "gamma": 1.0,
+    "smoothingMeters": 75.0,
+    "pipeline": "terrain/pipeline/layers.py"
   }
 }

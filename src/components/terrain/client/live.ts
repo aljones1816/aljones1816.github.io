@@ -153,7 +153,7 @@ async function traceJobs(s: StudyData, jobs: ToneJob[]): Promise<{ paths: string
   return { paths, ms: performance.now() - t0 };
 }
 
-function encodeHere(rgba: Uint8ClampedArray, w: number, h: number): string {
+function encodeHere(rgba: Uint8ClampedArray, w: number, h: number, clear = false): string {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -162,8 +162,9 @@ function encodeHere(rgba: Uint8ClampedArray, w: number, h: number): string {
   img.data.set(rgba);
   ctx.putImageData(img, 0, 0);
   const webp = c.toDataURL("image/webp", 0.9);
-  // Where WebP cannot be encoded the browser returns PNG; the plate is opaque, so use JPEG.
-  return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.9);
+  // Where WebP cannot be encoded the browser returns PNG: kept for cut paper, whose water is
+  // clear; the other plates are opaque, so use JPEG.
+  return clear || webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.9);
 }
 
 /** Pixels per grid cell of the lit image: three times the grid, so the browser's own smoothing never
@@ -264,8 +265,8 @@ async function drawHere(s: StudyData, job: TerracedJob): Promise<TerraceImage[]>
   if (job.cut) {
     const [{ loadLayers }, { draw, sheets }] = await Promise.all([import("./layers"), import("../render/cut/plate")]);
     const d = await loadLayers(job.cut.url, job.cut.meta);
-    const one = (scale: number, view: typeof whole) => draw(sheets(d, CUT[s.id], scale, view), CUT[s.id], job.sky);
-    return [...(job.planOnly ? [] : [one(job.scale, job.view ?? whole)]), ...(job.plan ? [one(job.plan, whole)] : [])];
+    const one = (scale: number, view: typeof whole, all: boolean) => draw(sheets(d, CUT[s.id], scale, view, all), CUT[s.id], job.sky);
+    return [...(job.planOnly ? [] : [one(job.scale, job.view ?? whole, false)]), ...(job.plan ? [one(job.plan, whole, true)] : [])];
   }
   const e = await loadElevation(s);
   const { geometry, image, lighting } = await import("../render/terraced/plate");
@@ -296,7 +297,7 @@ async function terracedFor(
     const r = await ask(s, { jobs: [], terraced: job, svg });
     if (r.svg) return { markup: r.svg, ms: r.ms ?? 0, timing: r.timing };
     if (r.images) {
-      const imgs = r.images.map((im) => ({ href: im.href ?? encodeHere(im.rgba!, im.w, im.h), place: im.place }));
+      const imgs = r.images.map((im) => ({ href: im.href ?? encodeHere(im.rgba!, im.w, im.h, !!s.layers), place: im.place }));
       return { opts: opts(imgs), ms: r.ms ?? 0, timing: r.timing };
     }
   } catch {
@@ -304,7 +305,7 @@ async function terracedFor(
   }
   if (lean) return { ms: 0 }; // keyframes are never drawn on the main thread
   const t0 = performance.now();
-  const imgs = (await drawHere(s, job)).map((v) => ({ href: encodeHere(v.rgba, v.w, v.h), place: v.place }));
+  const imgs = (await drawHere(s, job)).map((v) => ({ href: encodeHere(v.rgba, v.w, v.h, !!s.layers), place: v.place }));
   return { opts: opts(imgs), ms: performance.now() - t0 };
 }
 
@@ -314,12 +315,12 @@ async function planImage(s: StudyData, sky: Sky, scale: number): Promise<{ href:
   try {
     const r = await ask(s, { jobs: [], terraced: job });
     const im = r.images?.[0];
-    if (im) return { href: im.href ?? encodeHere(im.rgba!, im.w, im.h), place: im.place, timing: r.timing };
+    if (im) return { href: im.href ?? encodeHere(im.rgba!, im.w, im.h, !!s.layers), place: im.place, timing: r.timing };
   } catch {
     /* below */
   }
   const [v] = await drawHere(s, job);
-  return { href: encodeHere(v.rgba, v.w, v.h), place: v.place };
+  return { href: encodeHere(v.rgba, v.w, v.h, !!s.layers), place: v.place };
 }
 
 /** Explore was entered on a terraced plate: give the live plate its plan view. Only the plan is

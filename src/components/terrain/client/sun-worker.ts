@@ -153,7 +153,7 @@ function surf(id: string, g: { cols: number; rows: number; data: Int16Array }, s
 }
 
 /** Encode pixels as an image data URL inside the worker (WebP where supported, else JPEG). */
-async function encode(rgba: Uint8ClampedArray, w: number, h: number): Promise<string | null> {
+async function encode(rgba: Uint8ClampedArray, w: number, h: number, clear = false): Promise<string | null> {
   const G = globalThis as unknown as {
     OffscreenCanvas?: typeof OffscreenCanvas;
     FileReaderSync?: new () => { readAsDataURL(b: Blob): string };
@@ -170,7 +170,8 @@ async function encode(rgba: Uint8ClampedArray, w: number, h: number): Promise<st
     // Browsers that cannot encode WebP (Safari) silently return PNG, ~10× larger as a data URL
     // and re-parsed with the plate every two minutes. The plate is opaque, so JPEG at the same
     // quality is the compact equivalent there.
-    if (blob.type !== "image/webp") blob = await c.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+    // Cut paper has clear water, which JPEG cannot hold; its flat sheets are small as PNG.
+    if (blob.type !== "image/webp" && !clear) blob = await c.convertToBlob({ type: "image/jpeg", quality: 0.9 });
     return new G.FileReaderSync().readAsDataURL(blob);
   } catch {
     return null;
@@ -207,7 +208,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
           const k = `${r.id}:${name}`; // one per use: a new scale replaces the old
           let s = cuts.get(k);
           if (!s || s.scale !== scale) {
-            cuts.set(k, (s = sheets(d, spec, scale, view)));
+            cuts.set(k, (s = sheets(d, spec, scale, view, name === "plan")));
             lap("sheets");
           }
           views.push(draw(s, spec, j.sky));
@@ -234,7 +235,7 @@ self.onmessage = async (ev: MessageEvent<ToneRequest>) => {
         }
       }
       const hrefs: (string | null)[] = [];
-      for (const v of views) hrefs.push(await encode(v.rgba, v.w, v.h));
+      for (const v of views) hrefs.push(await encode(v.rgba, v.w, v.h, !!j.cut));
       lap("encode");
       if (!j.planOnly && hrefs.every(Boolean) && r.svg && c) {
         try {

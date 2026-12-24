@@ -154,6 +154,7 @@
     "factor": 3,
     "cols": 1110,
     "rows": 942,
+    "lo": 0.0,
     "hi": 456.9,
     "gamma": 0.8,
     "smoothingMeters": 75.0,

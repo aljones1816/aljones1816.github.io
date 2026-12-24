@@ -3,12 +3,15 @@
  * spacing, validated against the study's real grid. Shared by the build-time study loader
  * (../studies.ts) and the static artwork writer (./static.ts). Pure.
  */
+import { isCut } from "./cut/studies.ts";
 import { frameRect, type Treatment } from "./treatments.ts";
 
 export interface ManifestLike {
   id: string;
   grid: { cols: number; rows: number; cellSizeMeters: number; originX: number; originY: number };
   elevation: { contourInterval: number; indexContourInterval: number };
+  layers?: unknown;
+  assets: { layers?: string };
   composition: {
     viewport: { x: number; y: number; w: number; h: number };
     defaultRotation: number;
@@ -31,7 +34,8 @@ export function gridSpacingFor(widthM: number): number {
 export function compose(m: ManifestLike, t: Treatment): Composition {
   const view = frameRect(t);
   const k = view.w / m.composition.viewport.w;
-  const drift: [number, number] =
+  // Cut paper lies on the page as an object: only the light moves.
+  const drift: [number, number] = isCut(m.id, m) ? [0, 0] :
     t.drift ?? [Math.round(m.composition.drift.dx * k), Math.round(m.composition.drift.dy * k)];
   if (m.composition.defaultRotation) throw new Error(`${m.id}: rotated studies need a rotated frame check`);
   // The frame is a window into real data: it must stay on the grid across the whole drift.

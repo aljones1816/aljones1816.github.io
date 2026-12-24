@@ -34,7 +34,7 @@ const CUT_SCALE = 3;
 const CUT_QUALITY = 74;
 
 type Sharp = (input: Buffer, o: { raw: { width: number; height: number; channels: 4 } }) => {
-  removeAlpha(): { webp(o: { quality: number; effort?: number }): { toBuffer(): Promise<Buffer> } };
+  webp(o: { quality: number; effort?: number }): { toBuffer(): Promise<Buffer> };
 };
 
 /** WebP via sharp (Astro's image dependency) when present, else a PNG written here. */
@@ -44,7 +44,6 @@ async function encode(px: PlateRaster, quality = STATIC_QUALITY): Promise<string
     const buf = await sharp(Buffer.from(px.rgba.buffer, px.rgba.byteOffset, px.rgba.byteLength), {
       raw: { width: px.w, height: px.h, channels: 4 },
     })
-      .removeAlpha()
       .webp({ quality, effort: 6 })
       .toBuffer();
     return "data:image/webp;base64," + buf.toString("base64");

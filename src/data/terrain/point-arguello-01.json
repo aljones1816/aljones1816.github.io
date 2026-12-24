@@ -162,6 +162,17 @@
   "assets": {
     "staticArtwork": "/terrain/point-arguello-01/static.svg",
     "contours": "/terrain/point-arguello-01/contours.json",
-    "elevationGrid": "/terrain/point-arguello-01/elevation.bin"
+    "elevationGrid": "/terrain/point-arguello-01/elevation.bin",
+    "layers": "/terrain/point-arguello-01/layers.bin"
+  },
+  "layers": {
+    "factor": 3,
+    "cols": 1128,
+    "rows": 942,
+    "lo": 0.0,
+    "hi": 617.7,
+    "gamma": 0.85,
+    "smoothingMeters": 75.0,
+    "pipeline": "terrain/pipeline/layers.py"
   }
 }

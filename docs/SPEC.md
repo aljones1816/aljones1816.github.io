@@ -165,7 +165,7 @@ Use larger spacing to establish editorial rhythm. Major section transitions shou
 - Use 1px rules and occasional hairline dividers.
 - Use solid color blocks to create visual hierarchy.
 
-The terrain artwork should feel like a printed figure or a contemporary gallery piece embedded in the editorial composition. It has no frame: its water is the page colour, so the page reads as sea level with the land rising out of it, and its edges dissolve into a mist of page colour rather than stopping at a box (decided December 2026).
+The terrain artwork should feel like a printed figure or a contemporary gallery piece embedded in the editorial composition. It has no frame: its water is the page colour, so the page reads as sea level with the land rising out of it, and it is trimmed to its own outline, like a paper model lying on the page: islands on their real shores, inland studies on a line that bends round their hills. No box, no fog (decided December 2026). Only Explore, which shows all the land there is, dissolves at its edges.
 
 ---
 
@@ -240,7 +240,7 @@ Supporting link: *A little more about me ↗*
 
 The wording is provisional and may be refined, but preserve its understated, conversational quality.
 
-**Right column.** The Living Terrain artwork. This should occupy a substantial visual area, approximately 540–680px wide and 480–580px tall at larger desktop sizes. It should be large enough to feel like the primary visual attraction, not a decorative illustration. As built: the terrain bleeds off the right edge of the screen, rises to the header rule and reaches under the text column, fading to mist on its left, top and bottom edges; the caption sits in the lower mist. On mobile it sits under the intro, bleeding off both screen edges.
+**Right column.** The Living Terrain artwork. This should occupy a substantial visual area, approximately 540–680px wide and 480–580px tall at larger desktop sizes. It should be large enough to feel like the primary visual attraction, not a decorative illustration. As built: thin paper sheets seen from above, the whole study always in view and sized to the window's height, with the caption beneath. It does not drift: only the light moves. On mobile it sits under the intro, the full width of the screen.
 
 Below the artwork, include a small figure caption and location metadata. Example:
 

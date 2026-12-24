@@ -104,6 +104,7 @@ function init(fig: HTMLElement) {
   }
 
   async function startAmbient(l: Layer) {
+    if (!l.study.drift.some(Boolean)) return; // cut paper: only the light moves
     if (!motionAllowed() || explorer?.active || !(await ensureLive(l))) return;
     if (l !== layer || l.anim || explorer?.active) return;
     l.anim = (await live()).startDrift(l);
@@ -158,6 +159,7 @@ function init(fig: HTMLElement) {
   function applyText(s: StudyData) {
     q("fig").textContent = s.fig;
     q("caption").textContent = s.caption;
+    pauseBtn.hidden = !s.drift.some(Boolean);
     q("count").textContent = pad(s.n);
     if (!explorer?.active) art.setAttribute("aria-label", s.label);
   }

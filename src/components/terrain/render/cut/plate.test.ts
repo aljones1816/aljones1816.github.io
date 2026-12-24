@@ -19,7 +19,7 @@ function island(): Layers {
   const n = 80;
   const land = new Uint8Array(n * n);
   for (let y = 30; y < 50; y++) for (let x = 30; x < 50; x++) land[y * n + x] = 15;
-  return { land, cols: n, rows: n, height: new Uint16Array((n * n) / 4).fill(1300), hCols: n / 2, hRows: n / 2, factor: 1 };
+  return { land, rest: land, cols: n, rows: n, height: new Uint16Array((n * n) / 4).fill(1300), hCols: n / 2, hRows: n / 2, factor: 1 };
 }
 const WHOLE = { x: 0, y: 0, w: 80, h: 80 };
 
@@ -39,10 +39,15 @@ test("shadows fall away from the light, whichever side it is on", () => {
   }
 });
 
-test("open water is exactly the page colour and the image is opaque", () => {
+test("open water is clear, and exactly the page colour where it meets the land", () => {
   const im = draw(sheets(island(), spec, 2, WHOLE), spec, sky(200, 40));
-  assert.deepEqual([...im.rgba.slice(0, 4)], [...paper, 255]);
-  for (let i = 3; i < im.rgba.length; i += 4) assert.equal(im.rgba[i], 255);
+  assert.deepEqual([...im.rgba.slice(0, 4)], [...paper, 0]);
+  for (let i = 0; i < im.rgba.length; i += 4) {
+    if (im.rgba[i + 3] === 255) continue;
+    assert.deepEqual([...im.rgba.slice(i, i + 4)], [...paper, 0]);
+  }
+  const at = (60 * im.w + 50) * 4; // open water a few pixels off the shore
+  assert.deepEqual([...im.rgba.slice(at, at + 4)], [...paper, 255]);
 });
 
 test("a lower sun casts longer shadows, but never unbounded ones", () => {
@@ -68,6 +73,14 @@ for (const id of Object.keys(CUT)) {
     for (const v of d.land) if (v > top) top = v;
     assert.ok(hi <= 2047 && hi > 1950, `summit ${hi}`);
     assert.equal(top, 15);
+    // The resting plate only ever leaves land out, and never reaches the frame's edge.
+    const v = m.composition.viewport, f = d.factor;
+    for (let i = 0; i < d.land.length; i++) {
+      if (d.rest[i] > d.land[i]) assert.fail(`rest exceeds land at ${i}`);
+      if (d.rest[i] < 8) continue;
+      const x = (i % d.cols) / f, y = Math.floor(i / d.cols) / f;
+      if (x < v.x || y < v.y || x > v.x + v.w || y > v.y + v.h) assert.fail(`land outside the frame at ${x},${y}`);
+    }
     for (const s of [sky(180, 40), sky(240, 2), sky(0, -30, 1)]) {
       const c = colours(CUT[id], s).sheets;
       const sum = (q: readonly number[]) => q[0] + q[1] + q[2];

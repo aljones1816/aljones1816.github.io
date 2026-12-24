@@ -109,6 +109,17 @@
   "assets": {
     "staticArtwork": "/terrain/casco-bay-01/static.svg",
     "contours": "/terrain/casco-bay-01/contours.json",
-    "elevationGrid": "/terrain/casco-bay-01/elevation.bin"
+    "elevationGrid": "/terrain/casco-bay-01/elevation.bin",
+    "layers": "/terrain/casco-bay-01/layers.bin"
+  },
+  "layers": {
+    "factor": 3,
+    "cols": 1128,
+    "rows": 978,
+    "lo": 0.0,
+    "hi": 146.3,
+    "gamma": 0.85,
+    "smoothingMeters": 75.0,
+    "pipeline": "terrain/pipeline/layers.py"
   }
 }

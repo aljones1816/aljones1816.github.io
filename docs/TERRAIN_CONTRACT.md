@@ -401,11 +401,12 @@ Additive clarifications from the pipeline side; nothing above changes shape.
 - **Sizes (v1).** `contours.json` 22–45 KB gzipped, `static.svg` 71–127 KB, `elevation.bin`
   ~230–245 KB raw (35–200 KB gzipped; serve with compression, load lazily).
 
-## Cut paper (trial: Mount Desert Island)
+## Cut paper (all six studies)
 
 A study with an entry in `render/cut/studies.ts` and a `layers.bin` is drawn as thin paper sheets
 seen from straight above, instead of the terraced blocks, everywhere the terraced preset is used
-(live plate, sun slider, Explore's plan, `static.svg`). The other studies are unchanged.
+(live plate, sun slider, Explore's plan, `static.svg`). A study without them falls back to the
+terraced blocks.
 
 - `python terrain/pipeline/layers.py <id>` writes `public/terrain/<id>/layers.bin` (heights and
   shoreline at a third of the grid's cell; format in the script and `render/cut/data.ts`) and adds
@@ -414,3 +415,9 @@ seen from straight above, instead of the terraced blocks, everywhere the terrace
   Explore and Relief.
 - Shadows follow the real sun or moon, with the angle held to a range that reads as paper
   (`displayTan` in `render/cut/plate.ts`); low sun warms the sheets, night has its own blue ramp.
+- The resting plate is trimmed to an outline (`outline()` and `SHAPES` in `layers.py`): land wholly
+  inside the frame keeps its real shore, land the frame would cut is trimmed. Explore and Relief
+  show all of it. Trimming never moves a height or a shoreline.
+- Open water is transparent, not painted: encoded, the page colour comes back a level off and the
+  plate would show as a faint box.
+- These studies do not drift (`render/study.ts`), so the pause button is hidden.
