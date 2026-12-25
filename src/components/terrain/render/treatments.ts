@@ -102,7 +102,8 @@ export const PRESET: Record<"aquatint", Preset> = {
 
 export interface Treatment {
   preset: PresetName;
-  /** Composition: a window into the study grid, by centre and width in grid units. The height
+  /** Composition: a window into the study grid, by centre and width in grid units, placed so the
+   * trimmed land sits in the middle of it (the caption below is set against that). The height
    * follows FRAME_ASPECT. Plates crop it with "slice" (centre-weighted). */
   frame: { cx: number; cy: number; w: number };
   /** Ambient drift across the grid over a cycle (grid units). Defaults to the manifest's drift
@@ -149,7 +150,7 @@ const studies: Record<string, Override> = {
   // The Santa Barbara front range, Goleta to Carpinteria: one long crest across the plate, its
   // south-facing canyons falling to the coastal plain and a bare-paper sea. VE 1.6 at 120 m.
   "santa-ynez-crest-01": {
-    frame: { cx: 170, cy: 160, w: 320 },
+    frame: { cx: 170, cy: 144, w: 320 },
     light: { ve: 1.6, sigma: 1.1 },
     dominant: [400, 800],
     secondary: { crowdFrom: 2, crowdOpacity: 0.32, opacity: 0.7 },
@@ -180,7 +181,7 @@ const studies: Record<string, Override> = {
   // ridges and island chains is the subject, read like a map. 125 m cells flatten the slopes,
   // so VE 4; the 20 m and 50 m levels inked.
   "casco-bay-01": {
-    frame: { cx: 170, cy: 174, w: 320 },
+    frame: { cx: 170, cy: 158, w: 320 },
     light: { ve: 4, sigma: 1.4 },
     dominant: [20, 50],
   },

@@ -861,4 +861,6 @@ Where these differ from the sections above, these apply.
 
 - **About.** Opens with a map of each of the three places Alan has lived, still images that link to that study on the homepage. Maps appear only where a place is the subject.
 - **Selected work (§5.3).** Living Terrain has its own row, with all six studies. The workbench is a link under the list instead of a row of its own.
+- **Currently (§5.4).** While no notes are published, its items run across the page.
+- **Terrain caption (§6).** Sits close under the land. Every study is framed with its land in the middle of the plate. On touch screens the arrows and Explore are 44px targets.
 - **Project pages.** No coloured band behind the title. The title sits on the page and the project's picture follows it. The `theme` field is no longer drawn.

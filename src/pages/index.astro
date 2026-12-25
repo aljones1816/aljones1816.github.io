@@ -172,8 +172,10 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
      into a mist of page colour (LivingTerrain's --terrain-mist-*). */
   .hero {
     --terrain-aspect: 320 / 284;
-    /* How far the caption rides up into the plate's empty lower edge. */
-    --hero-caption-lap: var(--space-4);
+    /* How far the caption rides up into the plate's empty lower edge: a share of the figure's
+       width (it is used inside the figure's container). The land stops at least 7% of the width
+       above the plate's edge in every study (render/treatments.ts frames them). */
+    --hero-caption-lap: 5.5cqi;
     row-gap: 0;
     padding-block: var(--space-7) var(--space-section);
   }
@@ -257,7 +259,6 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
       /* Leftward reach under the text column, and the gap from the wrap to the screen edge. */
       --hero-reach: var(--space-7);
       --hero-bleed: calc((100vw - min(100vw - 2 * var(--page-margin), var(--page-max))) / 2);
-      --hero-caption-lap: var(--space-5);
       /* Off the wrap's right edge only as far as the window's height leaves room for the plate
          and its caption. */
       --hero-wrap: min(100vw - 2 * var(--page-margin), var(--page-max));
@@ -402,20 +403,9 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
       grid-column: 9 / 13;
     }
 
-    /* Nothing published yet: Currently takes the row, on the work list's two columns. */
+    /* Nothing published yet: Currently takes the row (its items run across, below). */
     .journal--now-only .journal__now {
       grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: subgrid;
-    }
-
-    .journal--now-only .journal__now > :global(*) {
-      grid-column: 9 / 13;
-    }
-
-    .journal--now-only .journal__now > :global(.section-head) {
-      grid-column: 1 / 9;
-      grid-row: 1 / span 2;
     }
   }
 
@@ -485,6 +475,21 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
     gap: var(--space-4);
     margin: 0;
     padding-top: var(--space-4);
+  }
+
+  /* On its own row, the items run across the page. */
+  @media (min-width: 600px) {
+    .journal--now-only .now-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5) var(--gutter);
+      padding-top: 0;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .journal--now-only .now-list {
+      grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    }
   }
 
   .now-list__item dd {
