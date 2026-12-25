@@ -410,6 +410,13 @@ const prepaint = `(function (pick) {
     text-decoration-color: currentColor;
   }
 
+  /* Above the sun slider, whose hit area reaches up into this row. */
+  .terrain__tools,
+  .terrain__explore {
+    position: relative;
+    z-index: 1;
+  }
+
   .terrain__tools {
     grid-area: 1 / 2;
     display: inline-flex;
@@ -682,6 +689,30 @@ const prepaint = `(function (pick) {
     }
   }
 
+  /* Touch: 44px targets for the arrows and Explore, taken back with negative margins like the
+     small ones. The rows move apart where the sun slider would otherwise sit under them. */
+  @media (pointer: coarse) {
+    .terrain__caption {
+      row-gap: 1.375rem;
+    }
+
+    .terrain__stepper {
+      gap: 0;
+    }
+
+    .terrain__step,
+    .terrain__pause,
+    .terrain__explore {
+      min-width: 44px;
+      min-height: 44px;
+      margin-block: calc((1.4em - 44px) / 2);
+    }
+
+    .terrain__explore {
+      justify-content: flex-end;
+    }
+  }
+
   /* Narrow figures: the location takes its own line, tools drop beneath it. */
   @container terrain (max-width: 19rem) {
     .terrain__caption {
@@ -707,6 +738,21 @@ const prepaint = `(function (pick) {
       grid-row: 3;
     }
   }
+
+  /* Narrow and touch: the slider is a line further down, so the rows can stay close; the arrow's
+     padding hangs in the margin so its tip lines up with the text. */
+  @media (pointer: coarse) {
+    @container terrain (max-width: 26rem) {
+      .terrain__caption {
+        row-gap: var(--space-2);
+      }
+
+      .terrain__tools {
+        margin-inline-start: -16px;
+      }
+    }
+  }
+
   /* ── Exploration overlay (built by client/explore.ts) ──────────────── */
   .terrain--exploring .terrain__art {
     cursor: crosshair;
