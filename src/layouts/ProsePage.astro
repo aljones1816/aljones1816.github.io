@@ -1,5 +1,6 @@
 ---
-/** Interior text page: masthead, then prose in the reading column with an optional side rail. */
+/** Interior text page: masthead, an optional full-width lead, then prose in the reading column
+    with an optional side rail. */
 import BaseLayout from "./BaseLayout.astro";
 import PageHeader from "../components/PageHeader.astro";
 import "../styles/editorial.css";
@@ -14,6 +15,7 @@ const { title, description, heading = title, lede } = Astro.props;
 ---
 <BaseLayout title={title} description={description}>
   <PageHeader title={heading} lede={lede} />
+  <slot name="lead" />
   <div class="wrap grid prose-page">
     <aside class="prose-page__rail">
       <slot name="rail" />

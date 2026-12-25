@@ -53,6 +53,7 @@ src/
   styles/global.css        tokens, grid, shared type, prose
   layouts/                 BaseLayout (head/meta/header/footer), ProsePage
   components/              header, footer, monogram, section heads, photo frame
+  components/StudyMaps.astro  still terrain studies in a row, linking to /?study=<id>
   components/terrain/      Living Terrain: real USGS contour studies, explore and relief modes
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
@@ -94,7 +95,7 @@ and images.
 ### A project
 Projects (built to `src/content/projects/<slug>.md`) have `title`, `description`, `category`, `status`
 (`active|paused|complete|archived`), `theme` (`ink|oxide|fog`), `artwork`
-(`rings|bench|map|grid`; still in the studio's form, no longer drawn), optional `summary`, `links`, `order`, `published`, `needsContent`.
+(`rings|bench|map|grid`; like `theme`, still in the studio's form, no longer drawn), optional `summary`, `links`, `order`, `published`, `needsContent`.
 To feature it on the homepage, add its id to `selectedWork.projects` in
 `src/content/pages/home.md`.
 
@@ -104,7 +105,7 @@ Workbench entries (built to `src/content/workbench/<slug>.md`) have `title`, `de
 
 ### Homepage copy
 All homepage text is frontmatter in `src/content/pages/home.md`: hero annotation (set
-before the about link), the three-line headline, intro, about link, workbench card, and the
+before the about link), the three-line headline, intro, about link, workbench link, and the
 "Away from the keyboard" section. "Currently" items come from `currently` in
 `src/content/pages/now.md` (they also drive the Now page).
 

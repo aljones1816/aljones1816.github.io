@@ -1,13 +1,24 @@
 ---
 import ProsePage from "../layouts/ProsePage.astro";
+import StudyMaps from "../components/StudyMaps.astro";
 import { render } from "astro:content";
 import { getPage } from "../lib/content";
 import { contact } from "../data/site";
 
 const page = await getPage("about");
 const { Content } = await render(page);
+
+/** The three places Alan has lived (the "Places" section of the text), one study for each. */
+const places = [
+  { id: "lake-travis-01", name: "Texas Hill Country", note: "Near Austin" },
+  { id: "santa-ynez-crest-01", name: "Santa Barbara", note: "M.S. at UC Santa Barbara" },
+  { id: "casco-bay-01", name: "Maine", note: "Where I live now" },
+];
 ---
 <ProsePage title={page.data.title} description={page.data.description} heading="About">
+  <section class="wrap places" slot="lead" aria-label="Places I’ve lived">
+    <StudyMaps maps={places} size="places" />
+  </section>
   <dl class="rail" slot="rail">
     <div><dt class="label">Based in</dt><dd>Maine</dd></div>
     <div><dt class="label">Work</dt><dd>Data engineering, technical leadership</dd></div>
@@ -28,6 +39,10 @@ const { Content } = await render(page);
 </ProsePage>
 
 <style>
+  .places {
+    padding-bottom: var(--space-7);
+  }
+
   .rail {
     display: grid;
     gap: var(--space-4);

@@ -179,12 +179,6 @@ a {
   border-radius: 1px;
 }
 
-/* On dark or oxide fields, invert the focus ring. */
-.on-dark :focus-visible,
-.on-dark:focus-visible {
-  outline-color: var(--color-paper);
-}
-
 .visually-hidden {
   position: absolute !important;
   width: 1px;
