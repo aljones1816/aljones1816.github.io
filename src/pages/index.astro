@@ -3,12 +3,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import SectionHead from "../components/SectionHead.astro";
 import ProjectShot from "../components/ProjectShot.astro";
 import PhotoFrame from "../components/PhotoFrame.astro";
+import StudyMaps from "../components/StudyMaps.astro";
 import LivingTerrain from "../components/terrain/LivingTerrain.astro";
+import { loadStudies } from "../components/terrain/studies";
 import { getEntry } from "astro:content";
 import {
   formatDate,
   getNotes,
   getPage,
+  getWorkbench,
   isoDate,
   showDrafts,
   visibleItems,
@@ -27,6 +30,10 @@ const currently = visibleItems(now.data.currently);
 const featured = (
   await Promise.all(selectedWork.projects.map((id) => getEntry("projects", id)))
 ).filter((p): p is NonNullable<typeof p> => Boolean(p) && (showDrafts || p!.data.published));
+
+/** The homepage maps are a piece of work too: their workbench entry gets a row of its own. */
+const terrain = (await getWorkbench()).find((item) => item.id === "living-terrain");
+const terrainMaps = loadStudies().map((s) => ({ id: s.id, name: s.title.split(",")[0] }));
 
 /** Titles from the studio may end in a full stop ("The workbench."); set as names, without it. */
 const plainTitle = (t: string) => t.replace(/\.$/, "");
@@ -75,13 +82,18 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
           </a>
         </li>
       ))}
-      <li>
-        <a class="work-row grid" href="/workbench">
-          <h3 class="work-row__title">{plainTitle(selectedWork.workbench.title)}</h3>
-          <p class="work-row__desc">{selectedWork.workbench.description}</p>
-        </a>
-      </li>
+      {terrain && (
+        <li class="work-row work-row--maps grid">
+          <h3 class="work-row__title"><a href="/colophon/#terrain">{terrain.data.title}</a></h3>
+          <p class="work-row__desc">Six maps of the three places I’ve lived, drawn from USGS elevation data and lit by the sun or moon as it is there now.</p>
+          <StudyMaps maps={terrainMaps} size="index" class="work-row__maps" />
+        </li>
+      )}
     </ul>
+    <p class="work-more">
+      <a class="link" href="/workbench/">{plainTitle(selectedWork.workbench.title)}</a>
+      <span>{selectedWork.workbench.description}</span>
+    </p>
   </section>
 
   <!-- ── Recent notes, beside Currently ────────────────────────────────── -->
@@ -334,8 +346,27 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
     margin-top: var(--space-4);
   }
 
-  .work-row:hover .work-row__title {
+  a.work-row:hover .work-row__title,
+  .work-row__title a:hover {
     color: var(--color-revision);
+  }
+
+  .work-row__title a {
+    text-decoration: none;
+  }
+
+  .work-row :global(.work-row__maps) {
+    grid-column: 1 / -1;
+    margin-top: var(--space-5);
+  }
+
+  .work-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding-top: var(--space-5);
+    border-top: var(--hairline);
+    font-size: 1.125rem;
   }
 
   @media (min-width: 900px) {

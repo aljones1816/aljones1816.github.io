@@ -852,3 +852,13 @@ The page is sea level (§4.3), so it is now the colour of water: the pale blue t
 **Headline.** *I'm a software engineer who builds programs to store and move huge amounts of data.* Alan's own words. It replaces "A curious work in progress" (§5.2, §6) and wraps to its column at a smaller size than the old three-line headline.
 
 **Copy.** Plain first person, saying what a thing is. No slogans, no "not X, but Y", no lists of three for rhythm, no describing the site's own restraint ("slowly and on purpose", "it is not a feed").
+
+---
+
+## 23. The maps beyond the hero, December 2026
+
+Where these differ from the sections above, these apply.
+
+- **About.** Opens with a map of each of the three places Alan has lived, still images that link to that study on the homepage. Maps appear only where a place is the subject.
+- **Selected work (§5.3).** Living Terrain has its own row, with all six studies. The workbench is a link under the list instead of a row of its own.
+- **Project pages.** No coloured band behind the title. The title sits on the page and the project's picture follows it. The `theme` field is no longer drawn.

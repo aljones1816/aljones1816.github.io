@@ -58,7 +58,7 @@ const projects = defineCollection({
     published: z.boolean().default(true),
     /** Lower numbers come first in lists. */
     order: z.number().default(100),
-    /** Colour field for the project's artwork and card. */
+    /** Set in the studio; no longer drawn by the site (SPEC §23). */
     theme: z.enum(["ink", "oxide", "fog"]).default("ink"),
     /** Set in the studio; no longer drawn by the site (SPEC §21). */
     artwork: z.enum(["rings", "bench", "map", "grid"]).default("grid"),

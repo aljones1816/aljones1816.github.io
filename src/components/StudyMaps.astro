@@ -1,0 +1,122 @@
+---
+/**
+ * A row of still Living Terrain studies, each linking to that study on the homepage
+ * (`/?study=<id>`). No JavaScript: the pictures are the studies' build-time static.svg, whose
+ * water is the page colour, so the land lies straight on the page (SPEC §23).
+ */
+import { loadStudies } from "./terrain/studies";
+
+interface Props {
+  /** Studies to show, in order, with their captions. */
+  maps: { id: string; name: string; note?: string }[];
+  /** "places": three large maps (About). "index": all of them, small (homepage). */
+  size: "places" | "index";
+  class?: string;
+}
+const { maps, size, class: className } = Astro.props;
+const studies = loadStudies();
+const items = maps.map((map) => {
+  const study = studies.find((s) => s.id === map.id);
+  if (!study) throw new Error(`StudyMaps: there is no terrain study "${map.id}".`);
+  return { ...map, art: study.assets.art };
+});
+---
+<ul class:list={["maps", `maps--${size}`, className]} role="list">
+  {items.map(({ id, name, note, art }) => (
+    <li>
+      <a class="map" href={`/?study=${id}`}>
+        <img src={art} alt="" width="320" height="284" loading={size === "index" ? "lazy" : "eager"} decoding="async" />
+        <span class="map__name">{name}</span>
+        {note && <span class="map__note">{note}</span>}
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .maps {
+    display: grid;
+    column-gap: var(--gutter);
+    row-gap: var(--space-5);
+  }
+
+  .map {
+    display: block;
+    color: var(--color-body);
+    text-decoration: none;
+  }
+
+  .map img {
+    width: 100%;
+  }
+
+  .map__name,
+  .map__note {
+    display: block;
+  }
+
+  .map__name {
+    color: var(--color-ink);
+    transition: color var(--dur-hover) var(--ease);
+  }
+
+  .map:hover .map__name {
+    color: var(--color-revision);
+  }
+
+  .maps--index {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .maps--index .map__name {
+    margin-top: var(--space-2);
+    font-size: var(--step-small);
+    line-height: 1.35;
+  }
+
+  .maps--places .map__name {
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+    font-weight: 680;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  .maps--places .map__note {
+    margin-top: var(--space-1);
+    font-size: var(--step-ui);
+    line-height: 1.4;
+  }
+
+  /* Narrow: each place is a row, map beside its name, so the page still reaches the text soon. */
+  @media (max-width: 599px) {
+    .maps--places .map {
+      display: grid;
+      grid-template-columns: 40% minmax(0, 1fr);
+      column-gap: var(--space-4);
+    }
+
+    .maps--places .map img {
+      grid-row: 1 / span 2;
+    }
+
+    .maps--places .map__name {
+      align-self: end;
+    }
+  }
+
+  @media (min-width: 600px) {
+    .maps--places {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .maps--places .map__name {
+      margin-top: var(--space-4);
+    }
+  }
+
+  @media (min-width: 900px) {
+    .maps--index {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+</style>

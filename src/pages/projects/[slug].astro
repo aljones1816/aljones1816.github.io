@@ -15,12 +15,12 @@ interface Props {
 
 const { project } = Astro.props;
 const { Content, remarkPluginFrontmatter } = await render(project);
-const { title, description, summary, category, status, theme, needsContent, links, published } =
+const { title, description, summary, category, status, needsContent, links, published } =
   project.data;
 ---
 <BaseLayout title={title} description={summary ?? description} math={remarkPluginFrontmatter?.hasMath === true}>
   <article>
-    <header class:list={["masthead", `masthead--${theme}`, "on-dark"]}>
+    <header class="masthead">
       <div class="wrap grid masthead__inner">
         <div class="masthead__text">
           {!published && <p><span class="draft-badge">Unpublished</span></p>}
@@ -61,17 +61,10 @@ const { title, description, summary, category, status, theme, needsContent, link
 </BaseLayout>
 
 <style>
-  .masthead {
-    color: var(--color-paper);
-  }
-
-  .masthead--ink { background: var(--color-ink); }
-  .masthead--oxide { background: var(--color-revision); }
-  .masthead--fog { background: var(--color-fog); color: var(--color-ink); }
-
+  /* On the page itself, like every other title: the page is water, and the picture is the only
+     thing laid on it (SPEC §23). */
   .masthead__inner {
-    row-gap: var(--space-6);
-    padding-block: var(--space-8) var(--space-7);
+    padding-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
   }
 
   .masthead__text {
@@ -85,6 +78,7 @@ const { title, description, summary, category, status, theme, needsContent, link
     font-weight: 740;
     line-height: 0.95;
     letter-spacing: -0.035em;
+    color: var(--color-ink);
   }
 
   .masthead__desc {
