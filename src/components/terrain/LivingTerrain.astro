@@ -117,8 +117,11 @@ const prepaint = `(function (pick) {
       </button>
     </span>
     <span class="terrain__sky" data-t="sky-row" data-js>
+      <span class="terrain__chart" data-t="chart" aria-hidden="true"></span>
       <span class="terrain__sky-text" data-t="sky" aria-hidden="true"></span>
+      <button type="button" class="terrain__btn terrain__now" data-t="now" hidden>Back to now</button>
     </span>
+    <span class="terrain__time" data-t="time" data-js></span>
     <span class="visually-hidden" id="terrain-sky" data-t="sky-desc"></span>
     <script is:inline set:html={prepaint} />
   </figcaption>
@@ -349,14 +352,13 @@ const prepaint = `(function (pick) {
     line-height: 1.4;
     color: var(--color-ink);
     position: relative;
-    /* The sun and moon dial's box (client/slider.ts DW × DH): it stands at the caption's right
-       end, across both lines, with the stepper and Explore to its left. */
-    --dial-w: 164px;
-    --dial-h: 60px;
+    /* The sky chart (client/slider.ts) stands at the caption's left, down all three lines. */
+    --chart: 5rem;
   }
 
   .terrain--js .terrain__caption {
-    padding-right: calc(var(--dial-w) + var(--space-4));
+    padding-left: calc(var(--chart) + var(--space-4));
+    min-height: var(--chart);
   }
 
   .terrain__explore {
@@ -490,14 +492,33 @@ const prepaint = `(function (pick) {
     }
   }
 
-  /* The sky line: where the sun (or moon) that lights the plate stands, and the local time.
-     Its line is reserved from the start so filling it in never moves the page. */
+  /* The sky line: where the sun (or moon) that lights the plate stands, and the local time, as
+     a sentence. Its line is reserved from the start so filling it in never moves the page. */
   .terrain__sky {
     grid-area: 2 / 1 / auto / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
     min-height: 1.4em;
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
     color: var(--color-muted);
+  }
+
+  .terrain__now {
+    flex: none;
+    text-decoration: underline;
+    text-decoration-color: var(--color-rule);
+    text-underline-offset: 0.2em;
+  }
+
+  .terrain__now[hidden] {
+    display: none;
+  }
+
+  .terrain__now:hover {
+    text-decoration-color: var(--color-revision);
   }
 
   .terrain__sky-text {
@@ -517,262 +538,267 @@ const prepaint = `(function (pick) {
     color: var(--color-ink);
   }
 
-  /* The dial: the sky over the place as a small oval, horizon through the middle, the sun and
-     the moon on their paths above and below it. The whole box is the hit area. */
-  .terrain :global(.terrain__dial) {
+  /* ── The sky chart: where the sun and the moon are ─────────────────── */
+  /* A compass rose (client/slider.ts): north up like the plate, the rim the horizon, the centre
+     overhead. Pale by day, ink by night. */
+  .terrain__chart {
     position: absolute;
-    right: 0;
-    bottom: -4px;
-    display: block;
-    width: var(--dial-w);
-    height: var(--dial-h);
-    /* Sideways drags scrub the day; up and down still scrolls the page. */
-    touch-action: pan-y;
-    -webkit-tap-highlight-color: transparent;
+    left: 0;
+    top: calc(var(--space-3) - 0.25rem);
+    width: var(--chart);
+    height: var(--chart);
     opacity: 0;
     transition: opacity var(--dur-large) var(--ease);
   }
 
-  /* A larger place to press than the drawing: 12px more all round. */
-  .terrain :global(.terrain__dial)::before {
-    content: "";
-    position: absolute;
-    inset: -12px;
-  }
-
-  .terrain :global(.terrain__dial.is-on) {
+  .terrain__chart:global(.is-on) {
     opacity: 1;
   }
 
-  .terrain :global(.terrain__dial[hidden]) {
-    display: none;
-  }
-
-  .terrain :global(.terrain__dial.is-ready) {
-    cursor: grab;
-  }
-
-  .terrain :global(.terrain__dial.is-active) {
-    cursor: grabbing;
-  }
-
-  .terrain :global(.terrain__dial:focus-visible) {
-    outline-offset: 2px;
-  }
-
-  .terrain :global(.terrain__dial-track) {
-    position: absolute;
-    inset: 0;
-  }
-
-  .terrain :global(.terrain__dial-plot) {
+  .terrain__chart :global(svg) {
     display: block;
     width: 100%;
     height: 100%;
     overflow: visible;
   }
 
-  .terrain :global(.terrain__dial-plot path),
-  .terrain :global(.terrain__dial-plot ellipse) {
+  .terrain__chart :global(.dome) {
+    fill: var(--color-terrain);
+  }
+
+  .terrain__chart :global(.night) {
+    fill: var(--color-ink);
+    opacity: 0;
+  }
+
+  .terrain__chart :global(.rim) {
     fill: none;
+    stroke: var(--color-ink);
+    stroke-width: 1px;
+  }
+
+  .terrain__chart :global(.points) {
+    fill: none;
+    stroke: var(--color-rule);
+    stroke-width: 1px;
+  }
+
+  .terrain__chart :global(.north) {
+    font: 600 0.5rem / 1 var(--font-sans);
+    fill: var(--color-muted);
+  }
+
+  .terrain__chart:global(.is-night) :global(.north) {
+    fill: var(--color-on-ink-muted);
+  }
+
+  .terrain__chart :global(.sun-path),
+  .terrain__chart :global(.moon-path) {
+    fill: none;
+    stroke: var(--color-rule);
     stroke-width: 1px;
     stroke-linecap: round;
   }
 
-  /* The sphere: a rim in survey rule, the ground under the horizon a breath of ink. */
-  .terrain :global(.terrain__dial-plot .rim) {
-    stroke: var(--color-rule);
-    stroke-opacity: 0.6;
-  }
-
-  .terrain :global(.terrain__dial-plot .ground) {
-    fill: var(--color-ink);
-    fill-opacity: 0.05;
-    stroke: none;
-  }
-
-  .terrain :global(.terrain__dial-plot .hz) {
-    stroke: var(--color-muted);
-  }
-
-  /* Daylight: the whole day as a breath of lichen, the hours up to the sun a tone darker. */
-  .terrain :global(.terrain__dial-plot .sky) {
-    fill: var(--color-lichen);
-    fill-opacity: 0.12;
-    stroke: none;
-  }
-
-  .terrain :global(.terrain__dial-plot .sky.past) {
-    fill-opacity: 0.22;
-  }
-
-  /* The sun's path in survey rule; the hours already lit for dragging in ink. */
-  .terrain :global(.terrain__dial-plot .orbit),
-  .terrain :global(.terrain__dial-plot .tk) {
-    stroke: var(--color-rule);
-  }
-
-  .terrain :global(.terrain__dial-plot .ready) {
-    stroke: var(--color-ink);
-    stroke-width: 1.25px;
-  }
-
-  /* Civil twilight: gaps of page colour cut into the path, leaving it dashed. */
-  .terrain :global(.terrain__dial-plot .twi) {
-    stroke: var(--color-paper);
-    stroke-width: 2.5px;
-    stroke-linecap: butt;
+  .terrain__chart :global(.moon-path) {
     stroke-dasharray: 2 2;
+    stroke-linecap: butt;
   }
 
-  .terrain :global(.terrain__dial-plot .moon) {
-    stroke: var(--color-rule);
-    stroke-dasharray: 0.5 3;
+  .terrain__chart :global(.sun) {
+    fill: var(--color-revision);
+    stroke: var(--color-terrain);
+    stroke-width: 1.5px;
   }
 
-  .terrain :global(.terrain__dial-plot .moon.lit) {
-    stroke: var(--color-muted);
-    stroke-dasharray: none;
+  /* Below the horizon: an open ring, outside the rim. */
+  .terrain__chart :global(.sun.is-down) {
+    fill: var(--color-paper);
+    stroke: var(--color-revision);
   }
 
-  /* Where the light will return to: shown while the sun is away from it. */
-  .terrain :global(.terrain__dial-plot .now) {
-    stroke: var(--color-ink);
-    opacity: 0;
-    transition: opacity var(--dur-state) var(--ease);
-  }
-
-  .terrain:global(.terrain--scrubbing) :global(.terrain__dial-plot .now) {
-    opacity: 1;
-  }
-
-  /* Sunrise and sunset by the clock, on the horizon either side: east on the left. */
-  .terrain :global(.terrain__dial-hour) {
-    position: absolute;
-    top: 50%;
-    font-size: 0.625rem;
-    line-height: 1;
-    letter-spacing: 0.06em;
-    color: var(--color-muted);
-    white-space: nowrap;
-    pointer-events: none;
-  }
-
-  .terrain :global(.terrain__dial-hour.is-rise) {
-    right: calc(50% + 51px);
-    translate: 0 -50%;
-  }
-
-  .terrain :global(.terrain__dial-hour.is-set) {
-    left: calc(50% + 51px);
-    translate: 0 -50%;
-  }
-
-  /* The plumb line from whichever lights the plate to the horizon. */
-  .terrain :global(.terrain__dial-stem) {
-    position: absolute;
-    width: 1px;
-    translate: -50% 0;
-    background: var(--color-revision);
-    opacity: 0.55;
-    pointer-events: none;
-  }
-
-  .terrain :global(.terrain__dial.is-night .terrain__dial-stem) {
-    background: var(--color-ink);
-  }
-
-  .terrain :global(.terrain__dial-sun),
-  .terrain :global(.terrain__dial-moon) {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 9px;
-    height: 9px;
-    translate: -50% -50%;
-    border-radius: 50%;
-    /* A ring of page colour, so the disc sits on its path instead of merging with it. */
-    box-shadow: 0 0 0 2px var(--color-paper);
-    box-sizing: border-box;
-    pointer-events: none;
-    transition: opacity var(--dur-state) var(--ease);
-  }
-
-  .terrain :global(.terrain__dial-sun) {
-    background: var(--color-revision);
-    color: var(--color-revision);
-  }
-
-  /* Below the horizon: an open ring. */
-  .terrain :global(.terrain__dial-sun.is-down) {
-    background: var(--color-paper);
-    border: 1.5px solid var(--color-revision);
-  }
-
-  /* The moon: its phase, the dark limb in ink. Quiet unless it is the light; fainter still
-     under the horizon. */
-  .terrain :global(.terrain__dial-moon) {
-    color: var(--color-ink);
-    opacity: 0.6;
-  }
-
-  .terrain :global(.terrain__dial-moon.is-down) {
-    opacity: 0.3;
-  }
-
-  .terrain :global(.terrain__dial-moon.is-lead) {
-    opacity: 1;
-  }
-
-  .terrain :global(.terrain__dial-moon svg) {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .terrain :global(.terrain__dial-moon circle) {
+  .terrain__chart :global(.moon .disc) {
     fill: var(--color-ink);
     stroke: var(--color-ink);
     stroke-width: 1px;
   }
 
-  .terrain :global(.terrain__dial-moon .lit) {
-    fill: var(--color-paper);
+  .terrain__chart:global(.is-night) :global(.moon .disc) {
+    stroke: var(--color-on-ink-muted);
   }
 
-  /* Hovered or held: the survey marker's ring around whichever lights the plate. */
-  .terrain :global(.terrain__dial-moon)::after,
-  .terrain :global(.terrain__dial-sun)::after {
+  .terrain__chart :global(.moon .lit) {
+    fill: var(--color-terrain);
+  }
+
+  .terrain__chart :global(.moon.is-down) {
+    opacity: 0.4;
+  }
+
+  /* ── The time ruler: a scale bar for the day ───────────────────────── */
+  .terrain__time {
+    grid-area: 3 / 1 / auto / -1;
+    display: block;
+    height: 1.75rem;
+    margin-top: var(--space-2);
+    opacity: 0;
+    transition: opacity var(--dur-large) var(--ease);
+  }
+
+  .terrain__time:global(.is-on) {
+    opacity: 1;
+  }
+
+  .terrain :global(.terrain__ruler) {
+    position: relative;
+    display: block;
+    height: 100%;
+    /* Sideways sets the hour; up and down still scrolls the page. */
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* A taller place to press than the bar. */
+  .terrain :global(.terrain__ruler)::before {
     content: "";
     position: absolute;
-    inset: -5px;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    opacity: 0;
-    scale: 0.6;
-    transition: opacity var(--dur-state) var(--ease), scale var(--dur-state) var(--ease);
+    inset: -14px 0 -6px;
   }
 
-  .terrain :global(.terrain__dial-sun.is-down)::after {
-    inset: -6.5px;
+  .terrain :global(.terrain__ruler.is-ready) {
+    cursor: pointer;
   }
 
-  .terrain :global(.terrain__dial.is-active .is-lead)::after,
-  .terrain :global(.terrain__dial:focus-visible .is-lead)::after,
-  .terrain :global(.terrain__dial.is-ready:hover .is-lead)::after {
-    opacity: 1;
-    scale: 1;
+  .terrain :global(.terrain__ruler.is-active) {
+    cursor: grabbing;
   }
 
-  .terrain :global(.terrain__dial:not(.is-ready) .terrain__dial-sun),
-  .terrain :global(.terrain__dial:not(.is-ready) .terrain__dial-stem) {
-    opacity: 0.45;
+  .terrain :global(.terrain__ruler:focus-visible) {
+    outline-offset: 6px;
   }
 
-  .terrain--exploring :global(.terrain__dial) {
+  .terrain :global(.terrain__ruler-bar) {
+    position: absolute;
+    inset: 0 0 auto;
+    display: block;
+    width: 100%;
+    height: 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--color-ink);
+  }
+
+  .terrain :global(.terrain__ruler-bar .night) {
+    fill: var(--color-ink);
+  }
+
+  .terrain :global(.terrain__ruler-bar .dusk) {
+    fill: var(--color-rule);
+  }
+
+  .terrain :global(.terrain__ruler-bar .day) {
+    fill: var(--color-terrain);
+  }
+
+  /* Hours not drawn yet: the bar is half its height there, and fills out as they arrive. */
+  .terrain :global(.terrain__ruler-veil) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 4px;
+    background: var(--color-paper);
     pointer-events: none;
+    transition: width var(--dur-large) var(--ease);
+  }
+
+  .terrain :global(.terrain__ruler-veil.is-end) {
+    left: auto;
+    right: 0;
+  }
+
+  .terrain :global(.terrain__ruler-ticks) {
+    position: absolute;
+    inset: 8px 0 auto;
+    display: block;
+    width: 100%;
+    height: 6px;
+    overflow: visible;
+  }
+
+  .terrain :global(.terrain__ruler-ticks path) {
+    fill: none;
+    stroke: var(--color-ink);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .terrain :global(.terrain__ruler-hours span) {
+    position: absolute;
+    top: 16px;
+    translate: -50% 0;
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-muted);
+  }
+
+  /* Now: a notch under the bar, shown while the ruler is set to another time. */
+  .terrain :global(.terrain__ruler-now) {
+    position: absolute;
+    top: -6px;
+    width: 0;
+    height: 0;
+    translate: -50% 0;
+    border: 4px solid transparent;
+    border-top-color: var(--color-ink);
+    border-bottom-width: 0;
     opacity: 0;
+    transition: opacity var(--dur-state) var(--ease);
+  }
+
+  .terrain:global(.terrain--scrubbing) :global(.terrain__ruler-now) {
+    opacity: 1;
+  }
+
+  /* The time shown: a line through the bar with a round head. */
+  .terrain :global(.terrain__ruler-handle) {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 14px;
+    translate: -50% 0;
+    background: var(--color-revision);
+    pointer-events: none;
+  }
+
+  .terrain :global(.terrain__ruler-handle)::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: var(--color-revision);
+    border: 2px solid var(--color-paper);
+    box-sizing: border-box;
+    transition: scale var(--dur-state) var(--ease);
+  }
+
+  .terrain :global(.terrain__ruler.is-ready:hover .terrain__ruler-handle)::after,
+  .terrain :global(.terrain__ruler.is-active .terrain__ruler-handle)::after,
+  .terrain :global(.terrain__ruler:focus-visible .terrain__ruler-handle)::after {
+    scale: 1.3;
+  }
+
+  .terrain :global(.terrain__ruler:not(.is-ready) .terrain__ruler-handle) {
+    opacity: 0.5;
+  }
+
+  .terrain--exploring .terrain__chart,
+  .terrain--exploring .terrain__time {
+    pointer-events: none;
+    opacity: 0.35;
   }
 
   /* Keyframes over the live plate while the slider is in use (client/slider.ts). */
@@ -805,25 +831,29 @@ const prepaint = `(function (pick) {
     max-width: none;
   }
 
-  /* Narrow figures: the dial takes its own line under the readout (reserved from the start). */
+  /* Narrow figures: the chart stands beside the sky sentence, and the ruler runs the full width. */
   @container terrain (max-width: 26rem) {
     .terrain--js .terrain__caption {
-      padding-right: 0;
+      padding-left: 0;
+      min-height: 0;
     }
 
     .terrain__sky {
-      min-height: calc(1.4em + var(--space-3) + var(--dial-h));
+      position: relative;
+      --chart: 4rem;
+      align-items: center;
+      min-height: var(--chart);
+      padding-left: calc(var(--chart) + var(--space-3));
+      margin-top: var(--space-2);
+    }
+
+    .terrain__chart {
+      top: 0;
     }
 
     .terrain__sky-text {
       min-width: 0;
-    }
-
-    .terrain :global(.terrain__dial) {
-      position: relative;
-      right: auto;
-      bottom: auto;
-      margin: var(--space-3) auto 0;
+      white-space: normal;
     }
   }
 
@@ -874,6 +904,10 @@ const prepaint = `(function (pick) {
 
     .terrain__sky {
       grid-row: 3;
+    }
+
+    .terrain__time {
+      grid-row: 4;
     }
   }
 
