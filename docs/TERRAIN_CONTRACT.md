@@ -114,9 +114,10 @@ sunrise and sunset are given by the clock either side. The moon's track (`moonPo
 the plate's light) is drawn the same way, dotted, inked for the hours it lights the plate, with a
 marker showing its phase, faint while it is below the horizon. Whichever lights the plate (the
 sun down to −6°, then the moon if it is up) carries the ring and a plumb line to the horizon.
-Dragging anywhere on the dial sets the time whose sun stands nearest the pointer's bearing around
-the path; the span's two ends meet at the bottom (solar midnight), and a drag across that seam
-stops at the end it came from. It is an
+A drag is a scrub, not a point at the dial (it is too small to aim at): press on it and move
+sideways, as far past it as you like, right for later and left for earlier, three minutes to the
+pixel from the time shown when the press began; the span's ends are hard stops. Up and down still
+scrolls the page (`touch-action: pan-y`). It is an
 ARIA slider (`role="slider"`, value in minutes since the span's start, value text in words): drag, or arrows
 ±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
 the time back to now (520–1280 ms, longer for longer distances) while the keyframes dissolve into

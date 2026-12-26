@@ -526,10 +526,18 @@ const prepaint = `(function (pick) {
     display: block;
     width: var(--dial-w);
     height: var(--dial-h);
-    touch-action: none;
+    /* Sideways drags scrub the day; up and down still scrolls the page. */
+    touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
     opacity: 0;
     transition: opacity var(--dur-large) var(--ease);
+  }
+
+  /* A larger place to press than the drawing: 12px more all round. */
+  .terrain :global(.terrain__dial)::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
   }
 
   .terrain :global(.terrain__dial.is-on) {
