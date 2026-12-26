@@ -8,8 +8,8 @@
  * summer and low in winter; the moon's track is drawn the same way, above the horizon and below
  * it, with its phase. Hour ticks mark the sun's path, the daylight above the horizon is a pale
  * field that fills in darker up to the hour shown, and sunrise and sunset are given by the
- * clock where the path meets the horizon. Drag around the dial, or use the arrow keys, and the
- * plate is lit for that time; let go and it eases back to now and dissolves into the live plate.
+ * clock where the path meets the horizon. Press on the dial and drag sideways (right is later),
+ * or use the arrow keys, and the plate is lit for that time; let go and it eases back to now and dissolves into the live plate.
  *
  * Lighting a plate takes ~150 ms in the worker on a desktop (far more on a phone), too slow to
  * follow a finger, so the day is pre-rendered: once the live plate is up, while the page is
@@ -52,6 +52,10 @@ const PARSED = 6;
 /** Keyboard steps. */
 const KEY_STEP = 10 * MIN;
 const PAGE_STEP = 60 * MIN;
+/** Minutes of the day to a pixel of sideways drag: the 24 hours in 480 px, a thumb's sweep on a
+ * phone held upright covering most of them. */
+const DRAG_MIN = 3;
+
 /** The dial, in CSS px: its box, the horizon's centre and the sphere's half-axes (an oval: the
  * vertical is drawn at 0.6 of the horizontal so it sits in the caption's two lines). */
 const DW = 164;
@@ -101,7 +105,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
   dial.tabIndex = 0;
   dial.setAttribute("aria-label", "Time of day lighting the plate");
   dial.setAttribute("aria-disabled", "true");
-  dial.title = "Drag the sun around the dial to light the plate at another time today";
+  dial.title = "Drag left or right to light the plate at another time today";
   const plot = svgEl("svg", { viewBox: `0 0 ${DW} ${DH}`, "aria-hidden": "true", focusable: "false" });
   plot.setAttribute("class", "terrain__dial-plot");
   // The daylight above the horizon: pale for the whole day, darker for the hours up to the sun.
@@ -649,24 +653,12 @@ export function createSunSlider(host: SliderHost): SunSlider {
   }
 
   // ── Input ─────────────────────────────────────────────────────────────
-  /** The time whose sun stands nearest the pointer's bearing around the dial. The span's two
-   * ends meet at the bottom (solar midnight): a drag across that seam stops at the end it came
-   * from rather than running the whole day backwards. */
-  const timeAt = (e: PointerEvent) => {
-    const r = plot.getBoundingClientRect();
-    const a = Math.atan2(((e.clientY - r.top) / r.height) * DH - ey, ((e.clientX - r.left) / r.width) * DW - CX);
-    const gap = (b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-    const n = day.length - 1;
-    let k = 0;
-    for (let i = 1; i <= n; i++) if (gap(day[i].a) < gap(day[k].a)) k = i;
-    // Between that sample and its nearer neighbour.
-    const j = k === 0 ? 1 : k === n ? n - 1 : gap(day[k - 1].a) < gap(day[k + 1].a) ? k - 1 : k + 1;
-    const ga = gap(day[k].a);
-    const gb = gap(day[j].a);
-    const f = ga + gb > 0 ? ga / (ga + gb) : 0;
-    const t = from + ((k + (j - k) * f) / n) * span();
-    return Math.abs(t - target) > span() / 2 ? (target > (from + to) / 2 ? to : from) : t;
-  };
+  /** A drag is a scrub, not a point at the dial: the dial is too small to aim at, least of all
+   * under a finger. Press anywhere on it and move sideways, as far past it as you like (the
+   * pointer is captured): right is later, left earlier, DRAG_MIN minutes to the pixel, from the
+   * time shown when the press began. The span's ends are hard stops. */
+  let grab = { x: 0, t: 0 };
+  const timeAt = (e: PointerEvent) => clamp(grab.t + (e.clientX - grab.x) * DRAG_MIN * MIN, from, to);
 
   let pointer: number | null = null;
   dial.addEventListener("pointerdown", (e) => {
@@ -681,8 +673,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     } catch {
       /* not a live pointer (synthetic): moves over the control still count */
     }
-    target = shown;
-    aim(timeAt(e));
+    grab = { x: e.clientX, t: shown };
   });
   dial.addEventListener("pointermove", (e) => {
     if (mode !== "drag" || e.pointerId !== pointer) return;
