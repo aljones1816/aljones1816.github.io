@@ -101,25 +101,37 @@ builds it only when the worker is unavailable). The worker formats the caption's
 the two most recent studies.
 
 **Sun slider** (`client/slider.ts`, lazy, loaded once the live plate is up; not under Save-Data or
-the `aquatint` preset). The sky line under the plate carries a small almanac plot of the solar day
-nearest now (`sun.ts dayWindow`: the solar noon within ±12 h, civil dawn to civil dusk at −6°):
-the horizon as a hairline with whole-hour ticks, the sun's altitude as a curve scaled to the day's
-peak, dashed below the horizon, and the sun riding it (an open ring below the horizon). It is an
-ARIA slider (`role="slider"`, value in minutes since dawn, value text in words): drag, or arrows
+the `aquatint` preset). At the right of the caption, across its two lines (under the readout on narrow
+figures), stands a small oval dial of the sky over the place for the 24 hours around the solar
+noon nearest now (`sun.ts dayWindow`: the solar noon within ±12 h). It is the celestial sphere
+projected flat, seen facing south: x = cos(altitude)·sin(azimuth) with east on the left,
+y = sin(altitude), the vertical drawn at 0.6 of the horizontal. The horizon is the line through
+its middle, so each body stands at its real bearing and height, above the horizon or below it.
+The sun's path is a closed oval (over the top by day, under the ground by night; high in summer,
+low in winter) with a tick at each whole hour (longer every six), dashed through civil twilight;
+the daylight above the horizon is a pale field that fills in a tone darker up to the hour shown;
+sunrise and sunset are given by the clock either side. The moon's track (`moonPosition`, as for
+the plate's light) is drawn the same way, dotted, inked for the hours it lights the plate, with a
+marker showing its phase, faint while it is below the horizon. Whichever lights the plate (the
+sun down to −6°, then the moon if it is up) carries the ring and a plumb line to the horizon.
+Dragging anywhere on the dial sets the time whose sun stands nearest the pointer's bearing around
+the path; the span's two ends meet at the bottom (solar midnight), and a drag across that seam
+stops at the end it came from. It is an
+ARIA slider (`role="slider"`, value in minutes since the span's start, value text in words): drag, or arrows
 ±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
 the time back to now (520–1280 ms, longer for longer distances) while the keyframes dissolve into
 the live plate over the second half; under reduced motion it jumps, with no fades.
 Lighting takes too long to follow a pointer, so the day is pre-rendered: while the page is visible,
-the figure on screen and the browser idle, the worker draws the plate every ~15 min of the window
-(the step divides it evenly) with the resting plate's treatment, ramp and inks, but lean (no
+the figure on screen and the browser idle, the worker draws the plate every 15 min by day and
+every 30 at night (sun below −6°) with the resting plate's treatment, ramp and inks, but lean (no
 survey grid or hairlines; the slider is off in Explore) and at two pixels per cell instead of three:
-one request per keyframe (~50 ms each on a desktop Mac, ~2.3 s for a 44-frame December day),
+one request per keyframe (~50 ms each on a desktop Mac, ~70 frames for the 24 hours),
 nearest now first. Each keyframe's image is decoded into an `<img>` before it counts as ready,
 and that `<img>` draws the keyframe's image (placed in grid units exactly where the SVG would
 place it, under the keyframe's vector layer): an SVG `<image>` decodes on first paint, so the
 first pass over each keyframe stalled and flashed. The slider enables as soon as two keyframes bracket now and widens as the rest
-arrive (the inked part of the curve). Keyframe markup is kept as strings (~100 KB each, ~4.5 MB for
-a day); at most six are parsed into SVG at once. While in use, the two keyframes either side of
+arrive (the inked part of the sun's path). Keyframe markup is kept as strings (~100 KB each, ~7 MB for
+the 24 hours); at most six are parsed into SVG at once. While in use, the two keyframes either side of
 the slider's time are stacked over the live plate (`.terrain__scrub`, each on its own compositor
 layer), the upper at the fraction between them: an exact linear dissolve, contours included. The
 ambient drift and the two-minute light clock are held (`lightState.scrub`); letting go hands the
@@ -421,8 +433,19 @@ terraced blocks.
 - Open water is transparent, not painted: encoded, the page colour comes back a level off and the
   plate would show as a faint box.
 - These studies do not drift (`render/study.ts`), so the pause button is hidden.
-- Two sets of shadows. Each sheet throws its own hairline shadow (`step`). The mountains throw the
-  broad ones that move across the land through the day: `relief()` in `plate.ts` works them out on
-  the smooth heights, with the relief raised (`relief` in `studies.ts`) so they show at this size.
-  Slope shading is kept faint (`SLOPE`) so the sheets still read as flat paper, and a shadow over
-  open water is capped at two sheets (`SHORE`) so the trimmed rim never outweighs the hills.
+- Two sets of shadows. Each sheet throws its own hairline shadow (`step`), its angle held to a
+  range that reads as paper (`displayTan`) and capped at two sheets over open water (`SHORE`) so
+  the trimmed rim never outweighs the hills. The mountains throw the long ones that move across
+  the land through the day: `cast()` in `plate.ts` sweeps them at the plate's own resolution over
+  the ground's unstepped height, with the relief raised (`relief` in `studies.ts`) so they show at
+  this size. They follow the real sun further down than the sheets' do (`reachTan`: drawn for a
+  sun from about 9° at the horizon to 46°), so evening shadows run long. Each carries how far it
+  has run from the ridge that threw it: crisp at the foot, softer (`SPREAD`) and thinner
+  (`REACH`, `THIN`) far out. Where a study's water is the open sea (`sea` in `studies.ts`) they
+  fall across it; an inland study's water lets them pass without showing them, and they end at
+  ground the outline has trimmed away. Slope shading (`relief()`) is kept faint (`SLOPE`) so the
+  sheets still read as flat paper.
+- Shadow is each sheet's own colour, darker and turned towards blue (`shaded()`, in OKLab; violet
+  against the amber of a low sun, shallower by moonlight), so shaded paper is still that paper.
+  A mountain's shadow stops short of full depth (`CAST`) and the sheets' own shadows make up the
+  rest inside it, so the stack still reads there.

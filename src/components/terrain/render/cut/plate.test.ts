@@ -54,6 +54,41 @@ test("a ridge shades the valley beside it, on the side away from the light", () 
   assert.ok(at(270, 112) < at(270, 48) - 20, "light from the west shades the east side");
 });
 
+test("a ridge's shadow runs longer under a lower sun, and is crisp at its foot, soft far out", () => {
+  const n = 160;
+  const land = new Uint8Array(n * n).fill(15);
+  const height = new Uint16Array((n * n) / 4).fill(300);
+  for (let y = 0; y < n / 2; y++) for (let x = 18; x < 22; x++) height[(y * n) / 2 + x] = 2000; // runs north-south
+  const s = sheets({ land, rest: land, cols: n, rows: n, height, hCols: n / 2, hRows: n / 2, factor: 1 }, spec, 2, { x: 0, y: 0, w: n, h: n });
+  // Light from the west: the row of pixels east of the ridge, against the same ground in the light.
+  const row = (alt: number) => {
+    const im = draw(s, spec, sky(270, alt));
+    const lit = im.rgba[(160 * im.w + 30) * 4];
+    return Array.from({ length: 220 }, (_, i) => (lit - im.rgba[(160 * im.w + 96 + i) * 4]) / lit);
+  };
+  const reach = (r: number[]) => r.filter((v) => v > 0.1).length;
+  const edge = (r: number[]) => r.filter((v) => v > 0.03 && v < 0.2).length; // pixels of soft edge
+  const [noon, evening, dusk] = [row(50), row(12), row(3)];
+  assert.ok(reach(evening) > reach(noon) * 1.5, `evening ${reach(evening)} against noon ${reach(noon)}`);
+  assert.ok(reach(dusk) > reach(evening) * 1.5, `dusk ${reach(dusk)} against evening ${reach(evening)}`);
+  assert.ok(reach(dusk) < 220, "but it ends on the plate");
+  assert.ok(edge(dusk) > edge(noon), `far edge ${edge(dusk)} softer than near ${edge(noon)}`);
+});
+
+test("the sea takes a mountain's shadow; an inland study's water and trimmed ground do not", () => {
+  const far = (sp: typeof spec & { sea?: boolean }, d = island()) => {
+    const im = draw(sheets(d, sp, 2, WHOLE, d.rest === d.land), sp, sky(270, 6));
+    const at = (80 * im.w + 100 + 30) * 4; // 15 grid units east of the shore: past any sheet's shadow
+    return im.rgba[at] < paper[0] - 8;
+  };
+  const thin = { ...spec, step: 1 }; // sheets whose own shadows stop well short of that point
+  assert.ok(far({ ...thin, sea: true }), "open sea");
+  assert.ok(!far(thin), "inland water");
+  // The same island as the trimmed part of a wider land: nothing falls on the ground cut away.
+  const d = island();
+  assert.ok(!far({ ...thin, sea: true }, { ...d, land: new Uint8Array(d.land.length).fill(15) }), "trimmed ground");
+});
+
 test("open water is clear, and exactly the page colour where it meets the land", () => {
   const im = draw(sheets(island(), spec, 2, WHOLE), spec, sky(200, 40));
   assert.deepEqual([...im.rgba.slice(0, 4)], [...paper, 0]);

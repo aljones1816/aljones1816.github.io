@@ -14,6 +14,9 @@ export interface CutSpec {
   relief: number;
   /** Day colours, lowest to highest; the sheets are spaced evenly along them (OKLab). */
   ramp: string[];
+  /** The water off the plate is the open sea: the mountains' shadows fall across it. Not for an
+   * inland study, where the water beyond the outline is a lake the plate does not draw. */
+  sea?: boolean;
 }
 
 export const CUT: Record<string, CutSpec> = {
@@ -24,6 +27,7 @@ export const CUT: Record<string, CutSpec> = {
     step: 0.6,
     relief: 34,
     ramp: ["#EADFBF", "#D3D2A2", "#AFBF8B", "#86A779", "#5C8C6E", "#3A7164", "#215752"],
+    sea: true,
   },
   // The same coast, lower and softer: it never climbs to Mount Desert's spruce.
   "casco-bay-01": {
@@ -31,6 +35,7 @@ export const CUT: Record<string, CutSpec> = {
     step: 0.6,
     relief: 14,
     ramp: ["#EADFBF", "#D3D2A2", "#AFBF8B", "#86A779", "#5C8C6E", "#3A7164"],
+    sea: true,
   },
   // Dry gold, chaparral, and plum on the crest.
   "santa-ynez-crest-01": {
@@ -38,6 +43,7 @@ export const CUT: Record<string, CutSpec> = {
     step: 0.6,
     relief: 50,
     ramp: ["#EADFBD", "#E3CB95", "#D6AE70", "#C48D56", "#AC6E4C", "#8D5549", "#6B4350"],
+    sea: true,
   },
   // Dune sand to coastal sage.
   "point-arguello-01": {
@@ -45,6 +51,7 @@ export const CUT: Record<string, CutSpec> = {
     step: 0.6,
     relief: 38,
     ramp: ["#EDE2C6", "#DDD19F", "#C3BB82", "#A0A271", "#7A8869", "#596E66", "#40555E"],
+    sea: true,
   },
   // Limestone and dry grass up to juniper.
   "lake-travis-01": {
@@ -67,8 +74,6 @@ export const isCut = (id: string, m: { layers?: unknown; assets: { layers?: stri
 
 /** After dark, every study: slate blue to deep navy, lowest to highest. */
 export const NIGHT_RAMP = ["#8CA9C1", "#5E82A3", "#3C5F86", "#264669", "#17304F"];
-export const DAY_SHADOW = "#17303B";
-export const NIGHT_SHADOW = "#10295A";
 
 /** Ground the resting plate needs: its frame swept over the drift, plus a margin. */
 export function cutView(frame: Placement, drift: readonly [number, number], grid: { cols: number; rows: number }, margin = 8): Placement {
