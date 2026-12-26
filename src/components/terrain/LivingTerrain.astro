@@ -119,7 +119,6 @@ const prepaint = `(function (pick) {
     <span class="terrain__sky" data-t="sky-row" data-js>
       <span class="terrain__chart" data-t="chart" aria-hidden="true"></span>
       <span class="terrain__sky-text" data-t="sky" aria-hidden="true"></span>
-      <button type="button" class="terrain__btn terrain__now" data-t="now" hidden>Back to now</button>
     </span>
     <span class="terrain__time" data-t="time" data-js></span>
     <span class="visually-hidden" id="terrain-sky" data-t="sky-desc"></span>
@@ -506,21 +505,6 @@ const prepaint = `(function (pick) {
     color: var(--color-muted);
   }
 
-  .terrain__now {
-    flex: none;
-    text-decoration: underline;
-    text-decoration-color: var(--color-rule);
-    text-underline-offset: 0.2em;
-  }
-
-  .terrain__now[hidden] {
-    display: none;
-  }
-
-  .terrain__now:hover {
-    text-decoration-color: var(--color-revision);
-  }
-
   .terrain__sky-text {
     /* As wide as the longest sun reading ("00:00 there, sun 00° high in the northwest"), so
        dragging never nudges the plot beside it. */
@@ -741,7 +725,7 @@ const prepaint = `(function (pick) {
     color: var(--color-muted);
   }
 
-  /* Now: a notch under the bar, shown while the ruler is set to another time. */
+  /* Now: a notch over the bar, shown while the ruler is set to another time. */
   .terrain :global(.terrain__ruler-now) {
     position: absolute;
     top: -6px;

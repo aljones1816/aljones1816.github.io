@@ -115,10 +115,10 @@ The time ruler, under the readout across the caption, sets the hour. It is a sca
 day: ink for night (sun below −6°), a mid tone for civil twilight, pale for daylight, a tick at
 each whole local hour (longer, with the hour, every six). A press or a drag anywhere along it
 sets the time under the pointer (the pointer is captured; up and down still scrolls the page,
-`touch-action: pan-y`), and the time stays where it is left, with a notch marking now. It is an
+`touch-action: pan-y`), with a notch marking now. It is an
 ARIA slider (`role="slider"`, value in minutes since the span's start, value text in words): drag, or arrows
-±10 min, Page Up/Down ±60 min, Home/End. "Back to now" (shown in the readout's line while a time
-is set) or Escape eases the time back to now (520–1280 ms, longer for longer distances) while the
+±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
+the time back to now (520–1280 ms, longer for longer distances) while the
 keyframes dissolve into the live plate over the second half; under reduced motion it jumps, with
 no fades. Switching study or entering Explore also returns to now.
 Lighting takes too long to follow a pointer, so the day is pre-rendered: while the page is visible,
