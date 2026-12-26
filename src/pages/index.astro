@@ -260,9 +260,14 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
       --hero-reach: var(--space-7);
       --hero-bleed: calc((100vw - min(100vw - 2 * var(--page-margin), var(--page-max))) / 2);
       /* Off the wrap's right edge only as far as the window's height leaves room for the plate
-         and its caption. */
+         and its caption with air under it (--hero-roomy). In a short window the plate stops
+         short of the wrap's edge instead (negative), just enough to keep the caption above the
+         fold (--hero-tight); the caption keeps the column's width. */
       --hero-wrap: min(100vw - 2 * var(--page-margin), var(--page-max));
-      --hero-over: clamp(0px, (100svh - 13.5rem) * 320 / 284 - 0.6 * var(--hero-wrap) - var(--hero-reach), var(--hero-bleed));
+      --hero-base: calc(0.6 * var(--hero-wrap) + var(--hero-reach));
+      --hero-roomy: calc((100svh - 13.5rem) * 320 / 284 - var(--hero-base));
+      --hero-tight: calc((100svh - 7.25rem) * 320 / 284 - var(--hero-base));
+      --hero-over: clamp(-0.15 * var(--hero-wrap), max(var(--hero-roomy), min(0px, var(--hero-tight))), var(--hero-bleed));
       grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
       padding-top: var(--hero-pad-top);
       padding-bottom: var(--space-section);
@@ -281,7 +286,7 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
       --terrain-mist-left: 28%;
       --terrain-ui-top: var(--hero-pad-top);
       --terrain-ui-left: var(--hero-reach);
-      --terrain-ui-right: var(--hero-over);
+      --terrain-ui-right: max(0px, var(--hero-over));
       grid-column: 2;
       /* Up to the header, never over it. */
       margin-top: calc(-1 * var(--hero-pad-top));

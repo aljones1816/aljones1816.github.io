@@ -158,9 +158,9 @@ How the JS is layered (each step is optional; without JS the build-day study's s
   their real bearing and height, just outside the rim when below the horizon) and the time ruler
   under the readout (the 24 hours around solar noon as a scale bar of night, twilight and day).
   The worker pre-renders the plate every 15 min by day and every 30 at night when idle; pressing
-  or dragging on the ruler dissolves between the two nearest keyframes over the live plate and
-  the time stays where it is left; "Back to now" (or Escape) eases back into the live plate. It
-  holds the drift and the light clock (`lightState.scrub`) while a time is set and is off in Explore;
+  or dragging on the ruler dissolves between the two nearest keyframes over the live plate, and
+  letting go eases back to now and into the live plate. It holds the drift and the light clock
+  (`lightState.scrub`) while in use and is off in Explore;
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
 - `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback.
 - every study is drawn as **cut paper** (`render/cut/`): thin sheets seen from above, trimmed to an

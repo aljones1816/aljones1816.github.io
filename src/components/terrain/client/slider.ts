@@ -11,8 +11,8 @@
  *
  * The time ruler sets the hour. It is a scale bar for the day, the 24 hours around solar noon:
  * ink for night, a mid tone for civil twilight, pale for daylight, a tick at each hour. Press or
- * drag anywhere along it (or use the arrow keys) and the plate is lit for that time, and stays
- * there; "Back to now" (or Escape) eases it back to the present and into the live plate.
+ * drag anywhere along it (or use the arrow keys) and the plate is lit for that time; letting
+ * go (or Escape, or leaving the ruler) eases it back to the present and into the live plate.
  *
  * Lighting a plate takes ~150 ms in the worker on a desktop (far more on a phone), too slow to
  * follow a finger, so the day is pre-rendered: once the live plate is up, while the page is
@@ -95,10 +95,8 @@ export function createSunSlider(host: SliderHost): SunSlider {
   const chartEl = fig.querySelector<HTMLElement>('[data-t="chart"]');
   const timeEl = fig.querySelector<HTMLElement>('[data-t="time"]');
   const textEl = fig.querySelector<HTMLElement>('[data-t="sky"]');
-  const nowEl = fig.querySelector<HTMLButtonElement>('[data-t="now"]');
-  if (!chartEl || !timeEl || !textEl || !nowEl) return { setLayer() {} };
+  if (!chartEl || !timeEl || !textEl) return { setLayer() {} };
   const text: HTMLElement = textEl;
-  const nowBtn: HTMLButtonElement = nowEl;
 
   // ── The sky chart ─────────────────────────────────────────────────────
   const chart = svgEl("svg", { viewBox: `0 0 ${2 * C} ${2 * C}`, focusable: "false" });
@@ -157,8 +155,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
   let lon = 0;
   let useClock = 0;
 
-  /** "idle" | "drag" (pointer held) | "keys" (set, by the keyboard or a finished drag, and held
-   * there) | "return" (easing back to now). */
+  /** "idle" | "drag" (pointer held) | "keys" (moved from the keyboard) | "return" (easing back). */
   let mode: "idle" | "drag" | "keys" | "return" = "idle";
   let shown = 0; // the time on screen
   let target = 0; // the time asked for
@@ -569,7 +566,6 @@ export function createSunSlider(host: SliderHost): SunSlider {
     lightState.scrub = true;
     host.hold(true);
     fig.classList.add("terrain--scrubbing");
-    nowBtn.hidden = false;
     return true;
   }
 
@@ -578,7 +574,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     kick();
   }
 
-  /** Back to now: ease there, dissolving into the live plate. */
+  /** Let go: ease back to now, dissolving into the live plate. */
   function release() {
     if (mode !== "drag" && mode !== "keys") return;
     const back = clamp(nowMs(), from, to);
@@ -598,7 +594,6 @@ export function createSunSlider(host: SliderHost): SunSlider {
     lastLabel = "";
     fig.classList.remove("terrain--scrubbing");
     dial.classList.remove("is-active");
-    nowBtn.hidden = true;
     lightState.scrub = false;
     host.hold(false);
     if (layer) {
@@ -619,7 +614,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
 
   // ── Input ─────────────────────────────────────────────────────────────
   /** The ruler is the day laid out left to right: a press or a drag sets the time under the
-   * pointer, and it stays there when let go. */
+   * pointer; letting go eases back to now. */
   const timeAt = (e: PointerEvent) => {
     const r = dial.getBoundingClientRect();
     return from + clamp((e.clientX - r.left) / r.width, 0, 1) * span();
@@ -650,13 +645,10 @@ export function createSunSlider(host: SliderHost): SunSlider {
     if (e.pointerId !== pointer) return;
     pointer = null;
     dial.classList.remove("is-active");
-    if (mode === "drag") mode = "keys"; // held at that time until sent back to now
+    if (mode === "drag") release();
   };
   for (const ev of ["pointerup", "pointercancel", "lostpointercapture"] as const) dial.addEventListener(ev, up);
-  nowBtn.addEventListener("click", () => {
-    release();
-    if (document.activeElement === nowBtn) dial.focus({ preventScroll: true });
-  });
+  dial.addEventListener("blur", release);
   dial.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (mode === "keys" || mode === "drag") {
