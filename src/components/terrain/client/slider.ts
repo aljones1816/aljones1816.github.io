@@ -1,15 +1,18 @@
 /**
- * The sun and moon dial (lazy chunk, loaded once the live plate is up): at the right of the
- * caption, a
- * small oval of the sky over the place, seen facing south. It is the celestial sphere projected
- * flat (east on the left, up at the top), so the horizon is the line through its middle and each
- * body stands at its real bearing and height: the sun's path through the 24 hours around solar
- * noon is a closed oval, over the top by day and under the ground by night, sitting high in
- * summer and low in winter; the moon's track is drawn the same way, above the horizon and below
- * it, with its phase. Hour ticks mark the sun's path, the daylight above the horizon is a pale
- * field that fills in darker up to the hour shown, and sunrise and sunset are given by the
- * clock where the path meets the horizon. Press on the dial and drag sideways (right is later),
- * or use the arrow keys, and the plate is lit for that time; let go and it eases back to now and dissolves into the live plate.
+ * The sky chart and the time ruler (lazy chunk, loaded once the live plate is up): two small
+ * instruments in the caption, drawn in the map's own terms.
+ *
+ * The sky chart says where the sun and the moon are. It is a compass rose: north up like the
+ * plate, the rim the horizon all round, the centre straight overhead, so a body stands at its
+ * real bearing, nearer the middle the higher it is, and the light on the plate comes from where
+ * the sun sits on the chart. A body below the horizon is an open ring just outside the rim. The
+ * disc is pale by day and goes to ink at night, with the moon's lit limb showing its phase. The
+ * day's paths of both are drawn across it.
+ *
+ * The time ruler sets the hour. It is a scale bar for the day, the 24 hours around solar noon:
+ * ink for night, a mid tone for civil twilight, pale for daylight, a tick at each hour. Press or
+ * drag anywhere along it (or use the arrow keys) and the plate is lit for that time, and stays
+ * there; "Back to now" (or Escape) eases it back to the present and into the live plate.
  *
  * Lighting a plate takes ~150 ms in the worker on a desktop (far more on a phone), too slow to
  * follow a finger, so the day is pre-rendered: once the live plate is up, while the page is
@@ -52,21 +55,17 @@ const PARSED = 6;
 /** Keyboard steps. */
 const KEY_STEP = 10 * MIN;
 const PAGE_STEP = 60 * MIN;
-/** Minutes of the day to a pixel of sideways drag: the 24 hours in 480 px, a thumb's sweep on a
- * phone held upright covering most of them. */
-const DRAG_MIN = 3;
-
-/** The dial, in CSS px: its box, the horizon's centre and the sphere's half-axes (an oval: the
- * vertical is drawn at 0.6 of the horizontal so it sits in the caption's two lines). */
-const DW = 164;
-const DH = 60;
-const CX = DW / 2;
-const CY = DH / 2;
-const RX = 44;
-const RY = 26;
+/** The sky chart, in its own units: centre, the horizon's radius, and the width of the band
+ * outside it where a body below the horizon is shown (60° down and beyond is its outer edge). */
+const C = 40;
+const R = 31;
+const BELOW = 6.5;
 const RAD = Math.PI / 180;
-/** Where a body at this bearing and height stands on the dial (facing south: east is left). */
-const spot = (az: number, alt: number): [number, number] => [CX - RX * Math.cos(alt * RAD) * Math.sin(az * RAD), CY - RY * Math.sin(alt * RAD)];
+/** Where a body at this bearing and height stands on the chart (north up, east right). */
+const spot = (az: number, alt: number): [number, number] => {
+  const r = alt >= 0 ? R * (1 - alt / 90) : R + Math.min(1, -alt / 60) * BELOW;
+  return [C + r * Math.sin(az * RAD), C - r * Math.cos(az * RAD)];
+};
 
 interface Frame {
   t: number;
@@ -93,65 +92,55 @@ const smooth = (a: number, b: number, x: number) => {
 
 export function createSunSlider(host: SliderHost): SunSlider {
   const { fig, reduce } = host;
-  const row = fig.querySelector<HTMLElement>('[data-t="sky-row"]');
+  const chartEl = fig.querySelector<HTMLElement>('[data-t="chart"]');
+  const timeEl = fig.querySelector<HTMLElement>('[data-t="time"]');
   const textEl = fig.querySelector<HTMLElement>('[data-t="sky"]');
-  if (!row || !textEl) return { setLayer() {} };
+  const nowEl = fig.querySelector<HTMLButtonElement>('[data-t="now"]');
+  if (!chartEl || !timeEl || !textEl || !nowEl) return { setLayer() {} };
   const text: HTMLElement = textEl;
+  const nowBtn: HTMLButtonElement = nowEl;
 
-  // ── Control ───────────────────────────────────────────────────────────
+  // ── The sky chart ─────────────────────────────────────────────────────
+  const chart = svgEl("svg", { viewBox: `0 0 ${2 * C} ${2 * C}`, focusable: "false" });
+  const circle = (cls: string, r: number) => svgEl("circle", { class: cls, cx: String(C), cy: String(C), r: String(r) });
+  const nightDisc = circle("night", R);
+  const sunPath = svgEl("path", { class: "sun-path" });
+  const moonPath = svgEl("path", { class: "moon-path" });
+  // East, south and west as ticks inside the rim; north by its letter, inside it too.
+  const points = svgEl("path", { class: "points", d: `M${C + R} ${C}h-3M${C} ${C + R}v-3M${C - R} ${C}h3` });
+  const north = svgEl("text", { class: "north", x: String(C), y: String(C - R + 9), "text-anchor": "middle" });
+  north.textContent = "N";
+  const sun = svgEl("circle", { class: "sun", r: "4.5" });
+  const moon = svgEl("g", { class: "moon" });
+  const moonLit = svgEl("path", { class: "lit" });
+  moon.append(svgEl("circle", { class: "disc", r: "4.25" }), moonLit);
+  chart.append(circle("dome", R), nightDisc, sunPath, moonPath, points, circle("rim", R), north, moon, sun);
+  chartEl.append(chart);
+
+  // ── The time ruler ────────────────────────────────────────────────────
   const dial = document.createElement("span");
-  dial.className = "terrain__dial";
+  dial.className = "terrain__ruler";
   dial.setAttribute("role", "slider");
   dial.tabIndex = 0;
   dial.setAttribute("aria-label", "Time of day lighting the plate");
   dial.setAttribute("aria-disabled", "true");
-  dial.title = "Drag left or right to light the plate at another time today";
-  const plot = svgEl("svg", { viewBox: `0 0 ${DW} ${DH}`, "aria-hidden": "true", focusable: "false" });
-  plot.setAttribute("class", "terrain__dial-plot");
-  // The daylight above the horizon: pale for the whole day, darker for the hours up to the sun.
-  const pastId = `terrain-past-${Math.random().toString(36).slice(2, 8)}`;
-  const pastRect = svgEl("rect", { x: "0", y: "0", width: "0", height: String(DH) });
-  const pastClip = svgEl("clipPath", { id: pastId });
-  pastClip.append(pastRect);
-  const defs = svgEl("defs");
-  defs.append(pastClip);
-  // The sphere: its rim, the ground under the horizon as a faint tint, the horizon itself.
-  const ground = svgEl("path", { class: "ground", d: `M${CX - RX} ${CY}A${RX} ${RY} 0 0 0 ${CX + RX} ${CY}Z` });
-  const rim = svgEl("ellipse", { class: "rim", cx: String(CX), cy: String(CY), rx: String(RX), ry: String(RY) });
-  const horizon = svgEl("path", { class: "hz", d: `M${CX - RX - 5} ${CY}H${CX + RX + 5}` });
-  const field = svgEl("path", { class: "sky" });
-  const fieldPast = svgEl("path", { class: "sky past", "clip-path": `url(#${pastId})` });
-  // The sun's path (the whole day in survey rule, twilight dashed), its hour ticks, and the part
-  // already lit for dragging in ink.
-  const orbit = svgEl("path", { class: "orbit" });
-  const twilight = svgEl("path", { class: "twi" });
-  const ticks = svgEl("path", { class: "tk" });
-  const readyPath = svgEl("path", { class: "ready" });
-  const nowTick = svgEl("path", { class: "now" });
-  // The moon's track: dotted, inked for the hours it lights the plate.
-  const moonBase = svgEl("path", { class: "moon" });
-  const moonInk = svgEl("path", { class: "moon lit" });
-  plot.append(defs, ground, field, fieldPast, rim, horizon, moonBase, moonInk, orbit, ticks, readyPath, twilight, nowTick);
-  const span_ = (cls: string) => {
+  const el = (cls: string) => {
     const e = document.createElement("span");
     e.className = cls;
     e.setAttribute("aria-hidden", "true");
     return e;
   };
-  const stem = span_("terrain__dial-stem");
-  const sun = span_("terrain__dial-sun");
-  const moon = span_("terrain__dial-moon");
-  const moonSvg = svgEl("svg", { viewBox: "0 0 11 11", focusable: "false" });
-  const moonLit = svgEl("path", { class: "lit" });
-  moonSvg.append(svgEl("circle", { cx: "5.5", cy: "5.5", r: "4.75" }), moonLit);
-  moon.append(moonSvg);
-  const riseLabel = span_("terrain__dial-hour is-rise");
-  const setLabel = span_("terrain__dial-hour is-set");
-  const track = document.createElement("span");
-  track.className = "terrain__dial-track";
-  track.append(plot, riseLabel, setLabel, stem, moon, sun);
-  dial.append(track);
-  row.append(dial);
+  const bar = svgEl("svg", { class: "terrain__ruler-bar", viewBox: "0 0 1000 10", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" });
+  const veilL = el("terrain__ruler-veil");
+  const veilR = el("terrain__ruler-veil is-end");
+  const ticks = svgEl("svg", { class: "terrain__ruler-ticks", viewBox: "0 0 1000 6", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" });
+  const tickPath = svgEl("path");
+  ticks.append(tickPath);
+  const hours = el("terrain__ruler-hours");
+  const nowMark = el("terrain__ruler-now");
+  const handle = el("terrain__ruler-handle");
+  dial.append(bar, veilL, veilR, ticks, hours, nowMark, handle);
+  timeEl.append(dial);
 
   // ── State ─────────────────────────────────────────────────────────────
   let layer: Layer | null = null;
@@ -168,7 +157,8 @@ export function createSunSlider(host: SliderHost): SunSlider {
   let lon = 0;
   let useClock = 0;
 
-  /** "idle" | "drag" (pointer held) | "keys" (moved from the keyboard) | "return" (easing back). */
+  /** "idle" | "drag" (pointer held) | "keys" (set, by the keyboard or a finished drag, and held
+   * there) | "return" (easing back to now). */
   let mode: "idle" | "drag" | "keys" | "return" = "idle";
   let shown = 0; // the time on screen
   let target = 0; // the time asked for
@@ -193,12 +183,8 @@ export function createSunSlider(host: SliderHost): SunSlider {
     mx: number;
     my: number;
     malt: number;
-    /** Bearing of the sun's spot from the centre of its path: what a pointer is matched to. */
-    a: number;
   }
   let day: Sample[] = [];
-  /** Centre of the sun's path on the dial. */
-  let ey = CY;
   const readyFrom = () => frames[lo]?.t ?? 0;
   const readyTo = () => frames[hi]?.t ?? 0;
   const enabled = () => !!layer && hi > lo && !fig.classList.contains("terrain--exploring");
@@ -232,53 +218,44 @@ export function createSunSlider(host: SliderHost): SunSlider {
       const mp = moonPosition(when, lat, lon);
       const [x, y] = spot(sp.azimuth, sp.altitude);
       const [mx, my] = spot(mp.azimuth, mp.altitude);
-      return { x, y, alt: sp.altitude, mx, my, malt: mp.altitude, a: 0 };
+      return { x, y, alt: sp.altitude, mx, my, malt: mp.altitude };
     });
-    ey = (Math.min(...day.map((q) => q.y)) + Math.max(...day.map((q) => q.y))) / 2;
-    for (const q of day) q.a = Math.atan2(q.y - ey, q.x - CX);
-    orbit.setAttribute("d", at(day, sunXY, () => true));
-    twilight.setAttribute("d", at(day, sunXY, (i) => day[i].alt < 0 && day[i].alt > NIGHT_ALT));
-    moonBase.setAttribute("d", at(day, moonXY, () => true));
-    moonInk.setAttribute("d", at(day, moonXY, (i) => day[i].malt > 0 && day[i].alt <= NIGHT_ALT));
-    const up = day.filter((q) => q.alt >= 0);
-    const area = up.length > 1 ? `M${up[0].x.toFixed(1)} ${CY}` + up.map((q) => `L${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join("") + `L${up[up.length - 1].x.toFixed(1)} ${CY}Z` : "";
-    field.setAttribute("d", area);
-    fieldPast.setAttribute("d", area);
-    // Sunrise and sunset: where the path crosses the horizon (between two 5-minute samples).
-    let rise: number | null = null;
-    let set: number | null = null;
-    for (let i = 1; i <= n; i++) {
-      const a = day[i - 1].alt;
-      const b = day[i].alt;
-      if (a < 0 === b < 0) continue;
-      const f = (i - 1 + a / (a - b)) / n;
-      if (b >= 0) rise ??= f;
-      else set = f;
+    // The chart: each body's path across the sky while it is up.
+    sunPath.setAttribute("d", at(day, sunXY, (i) => day[i].alt >= 0));
+    moonPath.setAttribute("d", at(day, moonXY, (i) => day[i].malt >= 0));
+    // The ruler: the day as bands of night, civil twilight and daylight.
+    const kind = (a: number) => (a >= 0 ? "day" : a > NIGHT_ALT ? "dusk" : "night");
+    const bands: SVGElement[] = [];
+    for (let i = 0, a = 0; i <= n; i++) {
+      if (i < n && kind(day[i].alt) === kind(day[a].alt)) continue;
+      const x0 = (a / n) * 1000;
+      bands.push(svgEl("rect", { class: kind(day[a].alt), x: x0.toFixed(1), y: "0", width: ((i / n) * 1000 - x0 + 0.5).toFixed(1), height: "10" }));
+      a = i;
     }
-    const hour = (el: HTMLElement, f: number | null) => {
-      el.hidden = f === null;
-      if (f !== null) el.textContent = localClock(new Date(from + f * span()), tz);
-    };
-    hour(riseLabel, rise);
-    hour(setLabel, set);
-    // A tick across the sun's path at each whole local hour, longer every six.
+    bar.replaceChildren(...bands);
+    // A tick at each whole local hour, longer every six, with the hour under those.
     let tk = "";
+    const labels: HTMLElement[] = [];
     const mm = Number(localClock(new Date(from), tz).slice(3));
-    for (let t = from + ((60 - mm) % 60) * MIN - (from % MIN); t < to; t += 60 * MIN) {
-      const sp = sunPosition(new Date(t), lat, lon);
-      const [x, y] = spot(sp.azimuth, sp.altitude);
-      const len = Number(localClock(new Date(t), tz).slice(0, 2)) % 6 === 0 ? 4 : 2;
-      const d = Math.hypot(x - CX, y - ey) || 1;
-      tk += `M${x.toFixed(1)} ${y.toFixed(1)}l${(((CX - x) / d) * len).toFixed(1)} ${(((ey - y) / d) * len).toFixed(1)}`;
+    for (let t = from + ((60 - mm) % 60) * MIN - (from % MIN); t <= to; t += 60 * MIN) {
+      const h = Number(localClock(new Date(t), tz).slice(0, 2));
+      const x = u(t);
+      tk += `M${(x * 1000).toFixed(1)} 0v${h % 6 === 0 ? 6 : 3}`;
+      if (h % 6 || x < 0.03 || x > 0.97) continue;
+      const l = document.createElement("span");
+      l.textContent = String(h).padStart(2, "0");
+      l.style.left = `${(x * 100).toFixed(2)}%`;
+      labels.push(l);
     }
-    ticks.setAttribute("d", tk);
+    tickPath.setAttribute("d", tk);
+    hours.replaceChildren(...labels);
   }
 
+  /** The hours not yet drawn for dragging are veiled; the veil draws back as they arrive. */
   function drawReady() {
-    const n = day.length - 1;
-    const a = hi > lo && n > 0 ? Math.ceil(u(readyFrom()) * n) : 0;
-    const b = hi > lo && n > 0 ? Math.floor(u(readyTo()) * n) : -1;
-    readyPath.setAttribute("d", at(day.slice(a, b + 1), sunXY, () => true));
+    const on = hi > lo && !!win;
+    veilL.style.width = `${((on ? u(readyFrom()) : 1) * 100).toFixed(2)}%`;
+    veilR.style.width = `${((on ? 1 - u(readyTo()) : 0) * 100).toFixed(2)}%`;
     dial.setAttribute("aria-disabled", String(!enabled()));
     dial.classList.toggle("is-ready", enabled());
   }
@@ -291,38 +268,24 @@ export function createSunSlider(host: SliderHost): SunSlider {
     const sky = skyAt(new Date(t), lat, lon);
     const [x, y] = spot(sky.sun.azimuth, sky.sun.altitude);
     const [mx, my] = spot(sky.moon.azimuth, sky.moon.altitude);
-    const night = sky.sun.altitude <= NIGHT_ALT;
-    const moonUp = sky.moon.altitude > 0;
-    sun.style.left = `${x.toFixed(2)}px`;
-    sun.style.top = `${y.toFixed(2)}px`;
+    sun.setAttribute("cx", x.toFixed(2));
+    sun.setAttribute("cy", y.toFixed(2));
     sun.classList.toggle("is-down", sky.sun.altitude < 0);
-    moon.style.left = `${mx.toFixed(2)}px`;
-    moon.style.top = `${my.toFixed(2)}px`;
-    moon.classList.toggle("is-down", !moonUp);
-    // Whichever lights the plate carries the ring and the plumb line to the horizon.
-    const byMoon = night && moonUp;
-    sun.classList.toggle("is-lead", !byMoon);
-    moon.classList.toggle("is-lead", byMoon);
-    dial.classList.toggle("is-night", night);
-    const [lx, ly] = byMoon ? [mx, my] : [x, y];
-    stem.style.left = `${lx.toFixed(2)}px`;
-    stem.style.top = `${Math.min(ly, CY).toFixed(2)}px`;
-    stem.style.height = `${Math.abs(CY - ly).toFixed(2)}px`;
-    // The sun crosses the sky from the left (east): the daylight behind it is the day so far.
-    pastRect.setAttribute("width", (sky.sun.altitude >= 0 ? x : t > win.noon ? DW : 0).toFixed(1));
-    {
-      // The phase: the lit limb on the right while waxing (as seen from the north), drawn over
-      // the dark disc.
-      const f = Math.round(sky.moon.fraction * 20) / 20;
-      const waxing = moonPosition(new Date(t + 6 * 60 * MIN), lat, lon).fraction > sky.moon.fraction;
-      const key = `${f}${waxing}`;
-      if (key !== lastPhase) {
-        lastPhase = key;
-        const r = 4.75;
-        const rx = (r * Math.abs(1 - 2 * f)).toFixed(2);
-        moonLit.setAttribute("d", `M5.5 ${5.5 - r}A${r} ${r} 0 0 1 5.5 ${5.5 + r}A${rx} ${r} 0 0 ${f < 0.5 ? 0 : 1} 5.5 ${5.5 - r}Z`);
-        moonLit.setAttribute("transform", waxing ? "" : "matrix(-1 0 0 1 11 0)");
-      }
+    moon.setAttribute("transform", `translate(${mx.toFixed(2)} ${my.toFixed(2)})`);
+    moon.classList.toggle("is-down", sky.moon.altitude <= 0);
+    nightDisc.style.opacity = sky.night.toFixed(3);
+    chart.classList.toggle("is-night", sky.night > 0.5);
+    handle.style.left = `${(u(t) * 100).toFixed(3)}%`;
+    // The phase: the lit limb on the right while waxing (as seen from the north).
+    const f = Math.round(sky.moon.fraction * 20) / 20;
+    const waxing = moonPosition(new Date(t + 6 * 60 * MIN), lat, lon).fraction > sky.moon.fraction;
+    const key = `${f}${waxing}`;
+    if (key !== lastPhase) {
+      lastPhase = key;
+      const r = 4.25;
+      const rx = (r * Math.abs(1 - 2 * f)).toFixed(2);
+      moonLit.setAttribute("d", `M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx} ${r} 0 0 ${f < 0.5 ? 0 : 1} 0 ${-r}Z`);
+      moonLit.setAttribute("transform", waxing ? "" : "scale(-1 1)");
     }
     if (mode === "idle") return;
     const time = localClock(sky.at, tz);
@@ -342,11 +305,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     dial.setAttribute("aria-valuemax", String(Math.round(span() / MIN)));
     dial.setAttribute("aria-valuenow", String(Math.round((t - from) / MIN)));
     dial.setAttribute("aria-valuetext", `Now: ${skyPhrase(sky, localClock(sky.at, tz))}`);
-    const sp = sunPosition(new Date(t), lat, lon);
-    const [x, y] = spot(sp.azimuth, sp.altitude);
-    const d = Math.hypot(x - CX, y - ey) || 1;
-    const [nx, ny] = [((x - CX) / d) * 4, ((y - ey) / d) * 4];
-    nowTick.setAttribute("d", `M${(x - nx).toFixed(1)} ${(y - ny).toFixed(1)}L${(x + nx).toFixed(1)} ${(y + ny).toFixed(1)}`);
+    nowMark.style.left = `${(u(t) * 100).toFixed(3)}%`;
   }
 
   // ── Keyframes ─────────────────────────────────────────────────────────
@@ -378,7 +337,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
       if (g !== gen) return;
       if (!r) {
         // No worker able to draw the markup: the slider stays a caption.
-        if (hi < lo) dial.hidden = true;
+        if (hi < lo) off(true);
         return;
       }
       f.markup = r.markup;
@@ -424,6 +383,12 @@ export function createSunSlider(host: SliderHost): SunSlider {
     return img;
   }
 
+  /** Both instruments show only while there is a day to show. */
+  const off = (v: boolean) => {
+    chartEl.classList.toggle("is-on", !v);
+    timeEl.classList.toggle("is-on", !v);
+  };
+
   function setLayer(l: Layer | null) {
     if (l === layer && win) return;
     endNow();
@@ -436,7 +401,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     hi = -1;
     layer = l;
     win = null;
-    dial.classList.remove("is-on");
+    off(true);
     drawReady();
     if (!l) return;
     const s = l.study;
@@ -463,8 +428,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     placeSun(shown);
     restingValue();
     drawReady();
-    dial.hidden = false;
-    dial.classList.add("is-on");
+    off(false);
     render(gen);
   }
 
@@ -604,8 +568,8 @@ export function createSunSlider(host: SliderHost): SunSlider {
     mode = m;
     lightState.scrub = true;
     host.hold(true);
-    dial.classList.add("is-active");
     fig.classList.add("terrain--scrubbing");
+    nowBtn.hidden = false;
     return true;
   }
 
@@ -614,7 +578,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     kick();
   }
 
-  /** Let go: ease back to now, dissolving into the live plate. */
+  /** Back to now: ease there, dissolving into the live plate. */
   function release() {
     if (mode !== "drag" && mode !== "keys") return;
     const back = clamp(nowMs(), from, to);
@@ -634,6 +598,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     lastLabel = "";
     fig.classList.remove("terrain--scrubbing");
     dial.classList.remove("is-active");
+    nowBtn.hidden = true;
     lightState.scrub = false;
     host.hold(false);
     if (layer) {
@@ -653,12 +618,12 @@ export function createSunSlider(host: SliderHost): SunSlider {
   }
 
   // ── Input ─────────────────────────────────────────────────────────────
-  /** A drag is a scrub, not a point at the dial: the dial is too small to aim at, least of all
-   * under a finger. Press anywhere on it and move sideways, as far past it as you like (the
-   * pointer is captured): right is later, left earlier, DRAG_MIN minutes to the pixel, from the
-   * time shown when the press began. The span's ends are hard stops. */
-  let grab = { x: 0, t: 0 };
-  const timeAt = (e: PointerEvent) => clamp(grab.t + (e.clientX - grab.x) * DRAG_MIN * MIN, from, to);
+  /** The ruler is the day laid out left to right: a press or a drag sets the time under the
+   * pointer, and it stays there when let go. */
+  const timeAt = (e: PointerEvent) => {
+    const r = dial.getBoundingClientRect();
+    return from + clamp((e.clientX - r.left) / r.width, 0, 1) * span();
+  };
 
   let pointer: number | null = null;
   dial.addEventListener("pointerdown", (e) => {
@@ -668,12 +633,13 @@ export function createSunSlider(host: SliderHost): SunSlider {
     e.preventDefault();
     dial.focus({ preventScroll: true });
     pointer = e.pointerId;
+    dial.classList.add("is-active");
     try {
       dial.setPointerCapture(e.pointerId);
     } catch {
       /* not a live pointer (synthetic): moves over the control still count */
     }
-    grab = { x: e.clientX, t: shown };
+    aim(timeAt(e));
   });
   dial.addEventListener("pointermove", (e) => {
     if (mode !== "drag" || e.pointerId !== pointer) return;
@@ -683,10 +649,14 @@ export function createSunSlider(host: SliderHost): SunSlider {
   const up = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
-    if (mode === "drag") release();
+    dial.classList.remove("is-active");
+    if (mode === "drag") mode = "keys"; // held at that time until sent back to now
   };
   for (const ev of ["pointerup", "pointercancel", "lostpointercapture"] as const) dial.addEventListener(ev, up);
-  dial.addEventListener("blur", release);
+  nowBtn.addEventListener("click", () => {
+    release();
+    if (document.activeElement === nowBtn) dial.focus({ preventScroll: true });
+  });
   dial.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (mode === "keys" || mode === "drag") {

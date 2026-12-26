@@ -100,28 +100,27 @@ builds it only when the worker is unavailable). The worker formats the caption's
 (the first time-zone format costs ~45 ms on a throttled phone). It keeps derived surfaces for
 the two most recent studies.
 
-**Sun slider** (`client/slider.ts`, lazy, loaded once the live plate is up; not under Save-Data or
-the `aquatint` preset). At the right of the caption, across its two lines (under the readout on narrow
-figures), stands a small oval dial of the sky over the place for the 24 hours around the solar
-noon nearest now (`sun.ts dayWindow`: the solar noon within ±12 h). It is the celestial sphere
-projected flat, seen facing south: x = cos(altitude)·sin(azimuth) with east on the left,
-y = sin(altitude), the vertical drawn at 0.6 of the horizontal. The horizon is the line through
-its middle, so each body stands at its real bearing and height, above the horizon or below it.
-The sun's path is a closed oval (over the top by day, under the ground by night; high in summer,
-low in winter) with a tick at each whole hour (longer every six), dashed through civil twilight;
-the daylight above the horizon is a pale field that fills in a tone darker up to the hour shown;
-sunrise and sunset are given by the clock either side. The moon's track (`moonPosition`, as for
-the plate's light) is drawn the same way, dotted, inked for the hours it lights the plate, with a
-marker showing its phase, faint while it is below the horizon. Whichever lights the plate (the
-sun down to −6°, then the moon if it is up) carries the ring and a plumb line to the horizon.
-A drag is a scrub, not a point at the dial (it is too small to aim at): press on it and move
-sideways, as far past it as you like, right for later and left for earlier, three minutes to the
-pixel from the time shown when the press began; the span's ends are hard stops. Up and down still
-scrolls the page (`touch-action: pan-y`). It is an
+**Sky chart and time ruler** (`client/slider.ts`, lazy, loaded once the live plate is up; not
+under Save-Data or the `aquatint` preset). Two instruments in the caption, for the 24 hours around
+the solar noon nearest now (`sun.ts dayWindow`: the solar noon within ±12 h).
+The sky chart, at the caption's left (beside the readout on narrow figures), says where the sun
+and the moon are. It is a compass rose: north up like the plate, the rim the horizon, the centre
+the zenith, radius = 1 − altitude/90, so each body stands at its real bearing and height and the
+plate's light comes from where the sun sits on the chart. A body below the horizon stands just
+outside the rim (down to −60° at the band's outer edge): the sun as an open ring, the moon faint.
+The disc is pale by day and goes to ink with `sky.night`; the moon (`moonPosition`, as for the
+plate's light) shows its phase. The day's path of each across the sky is drawn while it is up
+(the moon's dashed). It is a picture only (`aria-hidden`); the sky sentence says the same in words.
+The time ruler, under the readout across the caption, sets the hour. It is a scale bar for the
+day: ink for night (sun below −6°), a mid tone for civil twilight, pale for daylight, a tick at
+each whole local hour (longer, with the hour, every six). A press or a drag anywhere along it
+sets the time under the pointer (the pointer is captured; up and down still scrolls the page,
+`touch-action: pan-y`), and the time stays where it is left, with a notch marking now. It is an
 ARIA slider (`role="slider"`, value in minutes since the span's start, value text in words): drag, or arrows
-±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
-the time back to now (520–1280 ms, longer for longer distances) while the keyframes dissolve into
-the live plate over the second half; under reduced motion it jumps, with no fades.
+±10 min, Page Up/Down ±60 min, Home/End. "Back to now" (shown in the readout's line while a time
+is set) or Escape eases the time back to now (520–1280 ms, longer for longer distances) while the
+keyframes dissolve into the live plate over the second half; under reduced motion it jumps, with
+no fades. Switching study or entering Explore also returns to now.
 Lighting takes too long to follow a pointer, so the day is pre-rendered: while the page is visible,
 the figure on screen and the browser idle, the worker draws the plate every 15 min by day and
 every 30 at night (sun below −6°) with the resting plate's treatment, ramp and inks, but lean (no
@@ -131,7 +130,7 @@ nearest now first. Each keyframe's image is decoded into an `<img>` before it co
 and that `<img>` draws the keyframe's image (placed in grid units exactly where the SVG would
 place it, under the keyframe's vector layer): an SVG `<image>` decodes on first paint, so the
 first pass over each keyframe stalled and flashed. The slider enables as soon as two keyframes bracket now and widens as the rest
-arrive (the inked part of the sun's path). Keyframe markup is kept as strings (~100 KB each, ~7 MB for
+arrive (the ruler's bar is half height over the hours not yet drawn). Keyframe markup is kept as strings (~100 KB each, ~7 MB for
 the 24 hours); at most six are parsed into SVG at once. While in use, the two keyframes either side of
 the slider's time are stacked over the live plate (`.terrain__scrub`, each on its own compositor
 layer), the upper at the fraction between them: an exact linear dissolve, contours included. The
