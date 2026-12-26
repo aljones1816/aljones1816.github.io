@@ -153,9 +153,10 @@ How the JS is layered (each step is optional; without JS the build-day study's s
 - `client/live.ts` loads at once: lights the study for the real sky (the pre-paint script holds the
   static placeholder back, up to 3 s, so the first plate seen is the lit one) and runs the slow
   drift (one out-and-back cycle per manifest `cycleSeconds`);
-- `client/slider.ts` loads once the live plate is up (not for Save-Data): the sun slider in the
-  sky line under the plate. The worker pre-renders the plate every ~15 min from civil dawn to
-  dusk when idle; dragging dissolves between the two nearest keyframes over the live plate, and
+- `client/slider.ts` loads once the live plate is up (not for Save-Data): the sun and moon dial
+  at the right of the caption: an oval of the sky for the 24 hours around solar noon, horizon
+  through the middle, both bodies at their real bearing and height, above it or below. The
+  worker pre-renders the plate every 15 min by day and every 30 at night when idle; dragging dissolves between the two nearest keyframes over the live plate, and
   letting go eases back to now and into the live plate. It holds the drift and the light clock
   (`lightState.scrub`) while in use and is off in Explore;
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
