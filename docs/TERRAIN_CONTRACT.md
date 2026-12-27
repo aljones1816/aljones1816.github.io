@@ -104,12 +104,13 @@ the two most recent studies.
 under Save-Data or the `aquatint` preset). One picture under the readout, across the caption, for
 the 24 hours around the solar noon nearest now (`sun.ts dayWindow`: the solar noon within ±12 h),
 drawn as cut paper like the plate. It shows the sky and sets the hour.
-Left to right is time. The sky is a stack of sheets in the night ramp (`cut/studies.ts
-NIGHT_RAMP`), night at the back and pale daylight at the front: each sheet rises from the horizon
+Left to right is time. Night is the page itself, with no fill or frame; daylight is a
+stack of sheets, each a step lighter than the page (the picture stays in the page's own tones,
+SPEC §22): each sheet rises from the horizon
 where the sun passes its height (−18°, −12°, −6°, 0°, +6°) and reaches the top of the picture 22°
 of sun later, so the ridgelines meet the ground at the real astronomical, nautical and civil
 dawns and dusks, sunrise and sunset; a winter day is a low hill of light, a summer day a broad
-one. Stars are pricked through the night sheet (decoration: seeded by the study, not a star map).
+one.
 The sun and the moon stand at the hour shown, at height = sin(altitude) above the horizon
 (straight overhead touches the top), the moon (`moonPosition`, as for the plate's light) with its
 phase; below the horizon they are behind the land. The land is three sheets in the study's own
