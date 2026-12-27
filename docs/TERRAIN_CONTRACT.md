@@ -100,22 +100,24 @@ builds it only when the worker is unavailable). The worker formats the caption's
 (the first time-zone format costs ~45 ms on a throttled phone). It keeps derived surfaces for
 the two most recent studies.
 
-**Sky chart and time ruler** (`client/slider.ts`, lazy, loaded once the live plate is up; not
-under Save-Data or the `aquatint` preset). Two instruments in the caption, for the 24 hours around
-the solar noon nearest now (`sun.ts dayWindow`: the solar noon within ±12 h).
-The sky chart, at the caption's left (beside the readout on narrow figures), says where the sun
-and the moon are. It is a compass rose: north up like the plate, the rim the horizon, the centre
-the zenith, radius = 1 − altitude/90, so each body stands at its real bearing and height and the
-plate's light comes from where the sun sits on the chart. A body below the horizon stands just
-outside the rim (down to −60° at the band's outer edge): the sun as an open ring, the moon faint.
-The disc is pale by day and goes to ink with `sky.night`; the moon (`moonPosition`, as for the
-plate's light) shows its phase. The day's path of each across the sky is drawn while it is up
-(the moon's dashed). It is a picture only (`aria-hidden`); the sky sentence says the same in words.
-The time ruler, under the readout across the caption, sets the hour. It is a scale bar for the
-day: ink for night (sun below −6°), a mid tone for civil twilight, pale for daylight, a tick at
-each whole local hour (longer, with the hour, every six). A press or a drag anywhere along it
-sets the time under the pointer (the pointer is captured; up and down still scrolls the page,
-`touch-action: pan-y`), with a notch marking now. It is an
+**The day in paper** (`client/slider.ts`, lazy, loaded once the live plate is up; not
+under Save-Data or the `aquatint` preset). One picture under the readout, across the caption, for
+the 24 hours around the solar noon nearest now (`sun.ts dayWindow`: the solar noon within ±12 h),
+drawn as cut paper like the plate. It shows the sky and sets the hour.
+Left to right is time. The sky is a stack of sheets in the night ramp (`cut/studies.ts
+NIGHT_RAMP`), night at the back and pale daylight at the front: each sheet rises from the horizon
+where the sun passes its height (−18°, −12°, −6°, 0°, +6°) and reaches the top of the picture 22°
+of sun later, so the ridgelines meet the ground at the real astronomical, nautical and civil
+dawns and dusks, sunrise and sunset; a winter day is a low hill of light, a summer day a broad
+one. Stars are pricked through the night sheet (decoration: seeded by the study, not a star map).
+The sun and the moon stand at the hour shown, at height = sin(altitude) above the horizon
+(straight overhead touches the top), the moon (`moonPosition`, as for the plate's light) with its
+phase; below the horizon they are behind the land. The land is three sheets in the study's own
+ramp (`CUT[id].ramp`), the far one level with the horizon. The picture is redrawn at its width in
+CSS pixels (ResizeObserver). It is `aria-hidden`; the sky sentence says the same in words.
+A thread with a pin above the picture marks the hour shown. A press or a drag anywhere on the
+picture sets the time under the pointer (the pointer is captured; up and down still scrolls the
+page, `touch-action: pan-y`), with a notch above the picture marking now. It is an
 ARIA slider (`role="slider"`, value in minutes since the span's start, value text in words): drag, or arrows
 ±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
 the time back to now (520–1280 ms, longer for longer distances) while the
@@ -130,7 +132,7 @@ nearest now first. Each keyframe's image is decoded into an `<img>` before it co
 and that `<img>` draws the keyframe's image (placed in grid units exactly where the SVG would
 place it, under the keyframe's vector layer): an SVG `<image>` decodes on first paint, so the
 first pass over each keyframe stalled and flashed. The slider enables as soon as two keyframes bracket now and widens as the rest
-arrive (the ruler's bar is half height over the hours not yet drawn). Keyframe markup is kept as strings (~100 KB each, ~7 MB for
+arrive (the thread goes only as far as the hours drawn so far). Keyframe markup is kept as strings (~100 KB each, ~7 MB for
 the 24 hours); at most six are parsed into SVG at once. While in use, the two keyframes either side of
 the slider's time are stacked over the live plate (`.terrain__scrub`, each on its own compositor
 layer), the upper at the fraction between them: an exact linear dissolve, contours included. The

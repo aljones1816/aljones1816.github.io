@@ -265,8 +265,8 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
          fold (--hero-tight); the caption keeps the column's width. */
       --hero-wrap: min(100vw - 2 * var(--page-margin), var(--page-max));
       --hero-base: calc(0.6 * var(--hero-wrap) + var(--hero-reach));
-      --hero-roomy: calc((100svh - 13.5rem) * 320 / 284 - var(--hero-base));
-      --hero-tight: calc((100svh - 7.25rem) * 320 / 284 - var(--hero-base));
+      --hero-roomy: calc((100svh - 16.25rem) * 320 / 284 - var(--hero-base));
+      --hero-tight: calc((100svh - 10rem) * 320 / 284 - var(--hero-base));
       --hero-over: clamp(-0.15 * var(--hero-wrap), max(var(--hero-roomy), min(0px, var(--hero-tight))), var(--hero-bleed));
       grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
       padding-top: var(--hero-pad-top);
