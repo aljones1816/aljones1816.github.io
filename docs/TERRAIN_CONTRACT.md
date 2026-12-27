@@ -120,8 +120,9 @@ A thread with a pin above the picture marks the hour shown. A press or a drag an
 picture sets the time under the pointer (the pointer is captured; up and down still scrolls the
 page, `touch-action: pan-y`), with a notch above the picture marking now. It is an
 ARIA slider (`role="slider"`, value in minutes since the span's start, value text in words): drag, or arrows
-±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) eases
-the time back to now (520–1280 ms, longer for longer distances) while the
+±10 min, Page Up/Down ±60 min, Home/End. Letting go (pointer up or cancel, blur, Escape) springs
+the time back to now like a rubber band (a damped spring, 720 ms whatever the distance, so the
+farther it was pulled the faster it travels; it runs a few percent past now and settles) while the
 keyframes dissolve into the live plate over the second half; under reduced motion it jumps, with
 no fades. Switching study or entering Explore also returns to now.
 Lighting takes too long to follow a pointer, so the day is pre-rendered: while the page is visible,

@@ -159,7 +159,7 @@ How the JS is layered (each step is optional; without JS the build-day study's s
   height for the hour shown, the land in the study's colours, a thread marking the hour.
   The worker pre-renders the plate every 15 min by day and every 30 at night when idle; pressing
   or dragging on the picture dissolves between the two nearest keyframes over the live plate, and
-  letting go eases back to now and into the live plate. It holds the drift and the light clock
+  letting go springs back to now (faster the farther it was pulled) and into the live plate. It holds the drift and the light clock
   (`lightState.scrub`) while in use and is off in Explore;
 - `client/explore.ts` loads on Explore: survey point, pan/zoom, readout from `elevation.bin`;
 - `client/relief*.ts` load on Relief: WebGL block model, Canvas 2D fallback.
