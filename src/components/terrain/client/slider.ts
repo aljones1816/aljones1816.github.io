@@ -11,7 +11,7 @@
  * land, which is three sheets in the study's own colours.
  *
  * A thread marks the hour. Press or drag anywhere on the picture (or use the arrow keys) and
- * the plate is lit for that time; letting go (or Escape, or leaving it) eases back to the
+ * the plate is lit for that time; letting go (or Escape, or leaving it) springs back to the
  * present and into the live plate.
  *
  * Lighting a plate takes ~150 ms in the worker on a desktop (far more on a phone), too slow to
@@ -104,7 +104,11 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<strin
   return e;
 };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
+/** The snap back to now: a spring's rate (rad/s) and damping ratio, and how long it is given. */
+const SPRING = 9;
+const DAMP = 0.7;
+const SWING = Math.sqrt(1 - DAMP * DAMP);
+const SNAP_MS = 720;
 const smooth = (a: number, b: number, x: number) => {
   const u = clamp((x - a) / (b - a), 0, 1);
   return u * u * (3 - 2 * u);
@@ -511,7 +515,11 @@ export function createSunSlider(host: SliderHost): SunSlider {
     last = ts;
     if (mode === "return" && tween) {
       const p = instant() ? 1 : clamp((ts - tween.t0) / tween.dur, 0, 1);
-      shown = tween.from + (tween.to - tween.from) * easeInOut(p);
+      // A rubber band: a spring pulls the hour back to now, so the speed goes with the distance
+      // pulled and every return takes the same time; it runs a little past now and settles.
+      const s = ((ts - tween.t0) / 1000) * SPRING;
+      const left = Math.exp(-DAMP * s) * (Math.cos(SWING * s) + (DAMP / SWING) * Math.sin(SWING * s));
+      shown = clamp(tween.to + (tween.from - tween.to) * left * (1 - smooth(0.8, 1, p)), readyFrom(), readyTo());
       // Dissolve into the live plate over the second half, as the time arrives at now.
       alpha = tween.a0 * (1 - smooth(0.45, 1, p));
       paint(shown);
@@ -554,13 +562,12 @@ export function createSunSlider(host: SliderHost): SunSlider {
     kick();
   }
 
-  /** Let go: ease back to now, dissolving into the live plate. */
+  /** Let go: spring back to now, dissolving into the live plate. */
   function release() {
     if (mode !== "drag" && mode !== "keys") return;
     const back = clamp(nowMs(), from, to);
-    const dist = Math.abs(back - shown) / span();
     mode = "return";
-    tween = { from: shown, to: back, t0: performance.now(), dur: 520 + 760 * Math.sqrt(dist), a0: alpha };
+    tween = { from: shown, to: back, t0: performance.now(), dur: SNAP_MS, a0: alpha };
     dial.classList.remove("is-active");
     if (instant()) return finish();
     kick();
@@ -594,7 +601,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
 
   // ── Input ─────────────────────────────────────────────────────────────
   /** The picture is the day laid out left to right: a press or a drag sets the time under the
-   * pointer; letting go eases back to now. */
+   * pointer; letting go springs back to now. */
   const timeAt = (e: PointerEvent) => {
     const r = dial.getBoundingClientRect();
     return from + clamp((e.clientX - r.left) / r.width, 0, 1) * span();
