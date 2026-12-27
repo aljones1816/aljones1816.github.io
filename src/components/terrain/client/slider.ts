@@ -2,8 +2,8 @@
  * The day in paper (lazy chunk, loaded once the live plate is up): one small picture under the
  * plate, cut from the same paper, that shows the sky and sets the hour.
  *
- * It is the 24 hours around solar noon, left to right, seen as a landscape. The sky is a stack
- * of sheets, night at the back and daylight at the front: each sheet rises from the horizon at
+ * It is the 24 hours around solar noon, left to right, seen as a landscape. Night is the page itself;
+ * daylight is a stack of sheets, each a step lighter than the page: each sheet rises from the horizon at
  * the moment the sun passes its height (18, 12 and 6 degrees below, the horizon, 6 above), so
  * the ridgelines meet the ground at the real dawns and dusks and a winter day is a low hill of
  * light. The sun and the moon stand at the present hour at their real height (the sine of the
@@ -29,7 +29,7 @@
 import type { Layer } from "./layer";
 import { lightState, now } from "./light-state";
 import { keyframe, parsePlate, showSky } from "./live";
-import { CUT, NIGHT_RAMP } from "../render/cut/studies";
+import { CUT } from "../render/cut/studies";
 import { dayWindow, localClock, moonPosition, skyAt, skyCaptionAt, skyPhrase, sunPosition, type DayWindow, type Sky } from "../render/sun";
 
 export interface SliderHost {
@@ -63,20 +63,20 @@ const Y0 = 45;
 const RISE = Y0 - 8;
 const RAD = Math.PI / 180;
 /** The sky's sheets, back to front: the sun's height at which each meets the horizon. */
+/** Night is the page itself; each sheet is a step lighter, from the page towards white paper. */
 const SHEETS: [number, string][] = [
-  [-18, NIGHT_RAMP[3]],
-  [-12, NIGHT_RAMP[2]],
-  [-6, NIGHT_RAMP[1]],
-  [0, NIGHT_RAMP[0]],
-  [6, "#e4eff2"],
+  [-18, "#d8e8ed"],
+  [-12, "#dcebef"],
+  [-6, "#e1eef1"],
+  [0, "#e7f2f4"],
+  [6, "#eef6f8"],
 ];
-const NIGHT = NIGHT_RAMP[4];
 /** Degrees of sun over which a sheet climbs from the horizon to the top of the picture. */
 const CLIMB = 22;
 /** The land where a study has no paper of its own. */
 const LAND = ["#EADFBF", "#AFBF8B", "#5C8C6E", "#215752"];
 const bodyY = (alt: number) => Y0 - Math.sin(alt * RAD) * RISE;
-/** A small repeatable random stream (stars, the lie of the land), seeded by the study. */
+/** A small repeatable random stream (the lie of the land), seeded by the study. */
 const rng = (seed: string) => {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
@@ -133,8 +133,8 @@ export function createSunSlider(host: SliderHost): SunSlider {
   const scene = svgEl("svg", { class: "terrain__day-scene", "aria-hidden": "true", focusable: "false" });
   const defs = svgEl("defs");
   defs.innerHTML =
-    '<filter id="terrain-day-lift" x="-20%" y="-60%" width="140%" height="220%"><feDropShadow dx="0" dy="1" stdDeviation="1.1" flood-color="#0c1c26" flood-opacity="0.32"/></filter>' +
-    '<filter id="terrain-day-cast" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0.6" dy="1.2" stdDeviation="1" flood-color="#0c1c26" flood-opacity="0.4"/></filter>';
+    '<filter id="terrain-day-lift" x="-20%" y="-60%" width="140%" height="220%"><feDropShadow dx="0" dy="1" stdDeviation="1.1" flood-color="#17303b" flood-opacity="0.2"/></filter>' +
+    '<filter id="terrain-day-cast" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0.6" dy="1.2" stdDeviation="1" flood-color="#17303b" flood-opacity="0.3"/></filter>';
   const skyG = svgEl("g", { class: "sky" });
   const landG = svgEl("g", { class: "land" });
   const sun = svgEl("circle", { class: "sun", r: "7", filter: "url(#terrain-day-cast)" });
@@ -201,22 +201,13 @@ export function createSunSlider(host: SliderHost): SunSlider {
     const n = Math.round(span() / (5 * MIN));
     day = Array.from({ length: n + 1 }, (_, i) => sunPosition(new Date(from + (i / n) * span()), lat, lon).altitude);
     const rand = rng(layer.study.id);
-    const sky: SVGElement[] = [svgEl("rect", { width: String(W), height: String(Y0 + 2), fill: NIGHT })];
-    // Stars, pricked through the night sheet: the sheets in front cover them as the sky lightens.
-    let stars = "";
-    for (let i = 0, k = Math.round(W / 9); i < k; i++) {
-      const x = rand() * W;
-      const y = 3 + rand() * (Y0 - 8);
-      const r = 0.35 + rand() * rand() * 0.9;
-      stars += `M${x.toFixed(1)} ${y.toFixed(1)}m${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-    }
-    sky.push(svgEl("path", { class: "stars", d: stars }));
+    const sky: SVGElement[] = [];
     for (const [a, fill] of SHEETS) {
       if (!day.some((alt) => alt > a)) continue;
       let d = `M0 ${Y0 + 2}`;
       for (let i = 0; i <= n; i++) {
         const up = clamp((day[i] - a) / CLIMB, 0, 1);
-        const top = Y0 - (Y0 + 6) * (1 - (1 - up) ** 2.4);
+        const top = Y0 - (Y0 - 3) * (1 - (1 - up) ** 2.4);
         d += `L${((i / n) * W).toFixed(1)} ${top.toFixed(1)}`;
       }
       sky.push(svgEl("path", { d: `${d}L${W} ${Y0 + 2}Z`, fill, filter: "url(#terrain-day-lift)" }));
