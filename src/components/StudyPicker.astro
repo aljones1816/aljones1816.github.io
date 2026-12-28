@@ -48,6 +48,17 @@ const studies = loadStudies();
     transform: translateY(-2px);
   }
 
+  /* Touch: each picture is the control, so it gets the full 44px. */
+  @media (pointer: coarse) {
+    .picker {
+      column-gap: 0;
+    }
+
+    .picker__study {
+      min-height: 44px;
+    }
+  }
+
   /* The study on show. */
   .picker__study::after {
     content: "";

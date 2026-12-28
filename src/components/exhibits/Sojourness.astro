@@ -1,0 +1,59 @@
+---
+/**
+ * Sojourness on the Projects page: the home page across the band, then one trip and its
+ * itinerary. (Its pictures are of the site's own pages; none is a portrait.)
+ */
+import Shot from "../Shot.astro";
+---
+<div class="hang">
+  <figure class="hang__item hang__item--home">
+    <Shot name="sojourness-home" sizes="(min-width: 1440px) 1320px, 92vw" />
+    <figcaption>The home page.</figcaption>
+  </figure>
+  <figure class="hang__item hang__item--trip">
+    <Shot name="sojourness-trip" sizes="(min-width: 1440px) 985px, (min-width: 1000px) 70vw, 92vw" />
+    <figcaption>A trip: where it goes, how long, how hard, and when.</figcaption>
+  </figure>
+  <figure class="hang__item hang__item--days">
+    <Shot name="sojourness-itinerary" sizes="(min-width: 1440px) 310px, (min-width: 1000px) 22vw, 60vw" />
+    <figcaption>The same trip, day by day, on a phone.</figcaption>
+  </figure>
+</div>
+
+<style>
+  .hang {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    row-gap: var(--space-6);
+    align-items: start;
+  }
+
+  .hang__item {
+    margin: 0;
+    grid-column: 1 / -1;
+  }
+
+  .hang figcaption {
+    margin-top: var(--space-2);
+    font-size: var(--step-small);
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  /* Narrow: the itinerary keeps a phone's width, set to the right. */
+  .hang__item--days {
+    grid-column: 5 / -1;
+  }
+
+  @media (min-width: 1000px) {
+    /* The two are near enough the same height at these widths to stand as a pair. */
+    .hang__item--trip {
+      grid-column: 1 / 10;
+    }
+
+    .hang__item--days {
+      grid-column: 10 / 13;
+    }
+  }
+</style>

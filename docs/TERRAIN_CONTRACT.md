@@ -289,8 +289,8 @@ the owner and the default preset since December 2026 (`?preset=sage` etc. still 
   taller than the grid and shifted up; the live SVG has `overflow: visible`), class `lt-oblique`,
   and no vector water or shoreline (the raster draws water as paper). Where the image reaches the
   grid's back or front edge (a cut, not a landform) it fades to paper over the camera's lift plus
-  24 grid units (`plate.ts fadeEdges`). Drift, the light clock, the caption, `?sun=`, the stepper,
-  pause and the sun slider are unchanged.
+  24 grid units (`plate.ts fadeEdges`). Drift, the light clock, the caption, `?sun=`, the study
+  pictures, pause and the sun slider are unchanged.
 - **Explore**: entering Explore draws the plan view alone (`live.ts ensurePlan`, a `planOnly`
   job; tilt 0, same light and grade, over the whole grid at the device scale, held to 4.5 MP so
   1:1 at Explore's resting zoom on a 1440 px DPR 2 screen) and slips it in beside the oblique

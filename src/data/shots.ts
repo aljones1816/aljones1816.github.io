@@ -60,6 +60,24 @@ export const shots = {
     widths: [390, 780, 1170],
     alt: "Around Here on a phone: the search box, the day’s picks and the first event with its map.",
   },
+  "sojourness-home": {
+    width: 1440,
+    height: 615,
+    widths: [960, 1440, 2400],
+    alt: "The Sojourness home page: the headline “Go Solo. Together.”, the line “Curated Active Group Travel for Women” and a button, “Find your adventure”, over a photograph of walkers on a hillside.",
+  },
+  "sojourness-trip": {
+    width: 1440,
+    height: 900,
+    widths: [720, 1440, 2160],
+    alt: "A trip on the Sojourness site, Cotswold Wander: its name beside a photograph, then where it goes, how long it is and how strenuous, next to its dates and price.",
+  },
+  "sojourness-itinerary": {
+    width: 520,
+    height: 1000,
+    widths: [390, 520, 1040],
+    alt: "The same trip’s itinerary on a narrow screen, “Your Journey, Day by Day”: the first day open, with its description and a photograph, and the next days closed.",
+  },
 } satisfies Record<string, ShotInfo>;
 
 export type ShotName = keyof typeof shots;
@@ -71,4 +89,5 @@ export type ShotName = keyof typeof shots;
  */
 export const exhibits: Record<string, { lead: ShotName; detail?: ShotName }> = {
   "around-here": { lead: "around-here-home", detail: "around-here-mobile" },
+  sojourness: { lead: "sojourness-home" },
 };

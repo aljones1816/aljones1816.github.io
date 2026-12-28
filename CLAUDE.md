@@ -167,7 +167,8 @@ How the JS is layered (each step is optional; without JS the build-day study's s
 - an inline pre-paint script in the figure picks the study (`?study=<id>`, else the visitor's
   choice from sessionStorage, else the date in Maine) and points the plate and caption at it;
 - `client/main.ts` (the only bundled module that loads up front, ~3 KB gzipped) wires the study
-  stepper, the study pictures (`a[data-study-pick]`, from `StudyPicker.astro`), a click on the
+  pictures (`a[data-study-pick]`, from `StudyPicker.astro`: the one way to choose a study; Left and
+  Right step through them from the keyboard), a click on the
   map as a way into Explore (mouse only), the pause button and ambient scheduling (paused off-screen, in hidden tabs and for
   `prefers-reduced-motion`);
 - `client/live.ts` loads at once: lights the study for the real sky (the pre-paint script holds the

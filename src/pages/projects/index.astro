@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import AroundHere from "../../components/exhibits/AroundHere.astro";
+import Sojourness from "../../components/exhibits/Sojourness.astro";
 import { render } from "astro:content";
 import { getPage, getProjects, getWorkbench } from "../../lib/content";
 import { loadStudies } from "../../components/terrain/studies";
@@ -10,7 +11,7 @@ const { Content } = await render(page);
 const projects = await getProjects();
 
 /** Projects with pictures are hung on Deep, each in its own arrangement; the rest are told in words. */
-const hangs: Record<string, typeof AroundHere> = { "around-here": AroundHere };
+const hangs: Record<string, typeof AroundHere> = { "around-here": AroundHere, sojourness: Sojourness };
 const hung = projects.filter((p) => p.id in hangs);
 const told = projects.filter((p) => !(p.id in hangs));
 
@@ -26,7 +27,7 @@ const study = loadStudies().find((s) => s.id === "mount-desert-island-01");
 
   {hung.map((project) => {
     const Hang = hangs[project.id];
-    const { title, description, summary, links, status, published } = project.data;
+    const { title, description, summary, links, status, published, needsContent } = project.data;
     return (
       <section class="band ground-ink exhibit" aria-labelledby={`exhibit-${project.id}`}>
         <div class="wrap">
@@ -40,7 +41,7 @@ const study = loadStudies().find((s) => s.id === "mount-desert-island-01");
               {status !== "active" && <p class="meta exhibit__status">{status}</p>}
               {!published && <p><span class="draft-badge">Unpublished</span></p>}
               <p class="exhibit__links">
-                <a class="link" href={`/projects/${project.id}/`}>Why I made it</a>
+                {!needsContent && <a class="link" href={`/projects/${project.id}/`}>Why I made it</a>}
                 {links[0] && <a class="link" href={links[0].href}>{links[0].label}</a>}
               </p>
             </div>

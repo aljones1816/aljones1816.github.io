@@ -39,8 +39,6 @@ const studies = loadStudies();
 // before first paint; this only matters with JavaScript disabled.
 const buildIndex = dailyIndex(studies.length, new Date());
 const s = studies[buildIndex];
-const total = String(studies.length).padStart(2, "0");
-const num = (n: number) => String(n).padStart(2, "0");
 
 // The pre-paint script: choose the study, then point the plate and caption at it before the
 // browser paints. Kept tiny and dependency-free; runs synchronously at the end of the caption,
@@ -57,7 +55,6 @@ const prepaint = `(function (pick) {
   fig.classList.add("terrain--js");
   q("fig").textContent = s.fig;
   q("caption").textContent = s.caption;
-  q("count").textContent = (s.n < 10 ? "0" : "") + s.n;
   q("art").setAttribute("aria-label", s.label);
   q("spot").textContent = s.spot;
   var st = q("stage"), m = q("marker");
@@ -106,15 +103,6 @@ const prepaint = `(function (pick) {
     <span class="terrain__explore-what" id="terrain-explore-what" data-js>Read heights, see the contours, turn it in 3D</span>
     <span class="terrain__location" id="terrain-loc" data-t="caption">{s.caption}</span>
     <span class="terrain__tools" data-js>
-      <span class="terrain__stepper" role="group" aria-label="Terrain studies">
-        <button type="button" class="terrain__btn terrain__step" data-t="prev" aria-label="Previous study">
-          <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M11 5H1.5M5 1.5L1.5 5L5 8.5" /></svg>
-        </button>
-        <span class="terrain__count"><span class="visually-hidden">Study </span><span data-t="count">{num(s.n)}</span><span aria-hidden="true"> / </span><span class="visually-hidden"> of </span>{total}</span>
-        <button type="button" class="terrain__btn terrain__step" data-t="next" aria-label="Next study">
-          <svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5H10.5M7 1.5L10.5 5L7 8.5" /></svg>
-        </button>
-      </span>
       <button type="button" class="terrain__btn terrain__pause" data-t="pause" hidden={!s.drift.some(Boolean)} aria-pressed="false" aria-label="Pause terrain motion">
         <svg viewBox="0 0 10 10" aria-hidden="true"><path class="pause" d="M3 2V8M7 2V8" /><path class="play" d="M3 1.8L8.2 5L3 8.2Z" /></svg>
       </button>
@@ -339,8 +327,9 @@ const prepaint = `(function (pick) {
   }
 
   /* ── Caption ───────────────────────────────────────────────────────── */
-  /* Three lines: the place, the study stepper and the way into Explore; the sky readout, and
-     what Explore holds; the day in paper (client/slider.ts). (The "Fig. NN / Terrain study"
+  /* Three lines: the place and the way into Explore; the sky readout, and what Explore holds;
+     the day in paper (client/slider.ts). The studies are chosen from the page's own pictures
+     of them (StudyPicker.astro), not from here. (The "Fig. NN / Terrain study"
      label stays for assistive technology only: it is part of the figure's accessible name.) */
   .terrain__caption {
     display: grid;
@@ -484,30 +473,12 @@ const prepaint = `(function (pick) {
     color: var(--color-muted);
   }
 
-  .terrain__stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-
-  .terrain__count {
-    font-variant-numeric: tabular-nums;
-    color: var(--color-muted);
-    white-space: nowrap;
-  }
-
-  /* Small visual buttons, comfortable hit areas (≥ 24px, WCAG 2.5.8). */
-  .terrain__step,
+  /* A small visual button with a comfortable hit area (≥ 24px, WCAG 2.5.8). */
   .terrain__pause {
     justify-content: center;
     min-width: 24px;
     min-height: 24px;
     margin-block: -6px;
-  }
-
-  .terrain__step svg {
-    width: 12px;
-    height: 10px;
   }
 
   .terrain__pause[hidden] {
@@ -779,18 +750,13 @@ const prepaint = `(function (pick) {
     }
   }
 
-  /* Touch: 44px targets for the arrows and Explore, taken back with negative margins like the
+  /* Touch: 44px targets for pause and Explore, taken back with negative margins like the
      small ones. The rows move apart where the sun slider would otherwise sit under them. */
   @media (pointer: coarse) {
     .terrain__caption {
       row-gap: 1.375rem;
     }
 
-    .terrain__stepper {
-      gap: 0;
-    }
-
-    .terrain__step,
     .terrain__pause {
       min-width: 44px;
       min-height: 44px;
@@ -803,31 +769,28 @@ const prepaint = `(function (pick) {
     }
   }
 
-  /* Narrow figures: the location takes its own line, tools drop beneath it. */
-  @container terrain (max-width: 19rem) {
-    .terrain__caption {
-      column-gap: var(--space-3);
-    }
-  }
-
+  /* Narrow figures: the location takes its own line; Explore starts the next. */
   @container terrain (max-width: 26rem) {
     .terrain__location {
       grid-column: 1 / -1;
     }
 
-    .terrain__tools {
-      grid-area: 2 / 1 / auto / 3;
+    .terrain__explore {
+      grid-area: 2 / 1;
       justify-self: start;
-      align-self: center;
+      margin-block: var(--space-1);
     }
 
-    .terrain__explore {
-      grid-area: 2 / 3;
-      margin-block: var(--space-1);
+    .terrain__tools {
+      grid-area: 2 / 2 / auto / -1;
+      align-self: center;
     }
 
     .terrain__explore-what {
       grid-row: 3;
+      justify-self: start;
+      text-align: left;
+      white-space: normal;
     }
 
     .terrain__sky {
@@ -840,16 +803,11 @@ const prepaint = `(function (pick) {
     }
   }
 
-  /* Narrow and touch: the slider is a line further down, so the rows can stay close; the arrow's
-     padding hangs in the margin so its tip lines up with the text. */
+  /* Narrow and touch: the slider is a line further down, so the rows can stay close. */
   @media (pointer: coarse) {
     @container terrain (max-width: 26rem) {
       .terrain__caption {
         row-gap: var(--space-2);
-      }
-
-      .terrain__tools {
-        margin-inline-start: -16px;
       }
     }
   }

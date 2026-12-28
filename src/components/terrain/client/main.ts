@@ -172,7 +172,6 @@ function init(fig: HTMLElement) {
     q("fig").textContent = s.fig;
     q("caption").textContent = s.caption;
     pauseBtn.hidden = !s.drift.some(Boolean);
-    q("count").textContent = pad(s.n);
     if (!explorer?.active) art.setAttribute("aria-label", s.label);
   }
 
@@ -256,14 +255,6 @@ function init(fig: HTMLElement) {
     const s = S[(j + S.length) % S.length];
     if (s !== layer.study) new Image().src = s.assets.art;
   };
-  const prev = q<HTMLButtonElement>("prev");
-  const next = q<HTMLButtonElement>("next");
-  prev.addEventListener("click", () => switchTo(idx - 1));
-  next.addEventListener("click", () => switchTo(idx + 1));
-  for (const [btn, d] of [[prev, -1], [next, 1]] as const) {
-    btn.addEventListener("pointerenter", () => prefetch(idx + d), { once: true });
-    btn.addEventListener("focus", () => prefetch(idx + d), { once: true });
-  }
   markPick(S[idx]);
   for (const a of picks) {
     const j = S.findIndex((s) => s.id === a.dataset.studyPick);
@@ -280,11 +271,13 @@ function init(fig: HTMLElement) {
     });
     a.addEventListener("pointerenter", () => prefetch(j), { once: true });
   }
-  q("prev").parentElement!.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      e.preventDefault();
-      switchTo(idx + (e.key === "ArrowLeft" ? -1 : 1));
-    }
+  // Left and Right step through the studies from the pictures.
+  picks[0]?.closest("ul")?.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const j = (idx + (e.key === "ArrowLeft" ? -1 : 1) + S.length) % S.length;
+    switchTo(j);
+    [...picks].find((a) => a.dataset.studyPick === S[j].id)?.focus();
   });
 
   // ── Exploration ───────────────────────────────────────────────────────
