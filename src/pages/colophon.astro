@@ -5,38 +5,144 @@ import { formatDate, getPage, isoDate } from "../lib/content";
 
 const page = await getPage("colophon");
 const { Content } = await render(page);
+
+/** The page's sections, from its own headings. */
+const sections = [...(page.rendered?.html ?? "").matchAll(/<h2[^>]*\sid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g)].map(
+  ([, id, inner]) => ({ id, title: inner.replace(/<[^>]+>/g, "").trim() }),
+);
 ---
 <ProsePage title={page.data.title} description={page.data.description} heading="How this site is made">
-  <dl class="rail" slot="rail">
-    <div><dt class="label">Typefaces</dt><dd>Newsreader<br />Bricolage Grotesque<br />IBM Plex Mono</dd></div>
-    <div><dt class="label">Built with</dt><dd>Astro, TypeScript, CSS</dd></div>
-    <div><dt class="label">Hosted on</dt><dd>Cloudflare</dd></div>
-    {page.data.updated && (
-      <div><dt class="label">Updated</dt><dd><time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></dd></div>
+  <figure class="specimen" slot="lead" aria-label="The site’s three typefaces, each on one of its three page colours.">
+    <div class="specimen__sheet specimen__sheet--deep ground-ink">
+      <p class="specimen__face specimen__face--sans">Bricolage Grotesque</p>
+      <p class="specimen__hex">#17303B</p>
+    </div>
+    <div class="specimen__sheet specimen__sheet--land">
+      <p class="specimen__face specimen__face--serif">Newsreader</p>
+      <p class="specimen__hex">#F3F1EA</p>
+    </div>
+    <div class="specimen__sheet specimen__sheet--water ground-water">
+      <p class="specimen__face specimen__face--mono">IBM Plex Mono</p>
+      <p class="specimen__hex">#D3E5EA</p>
+    </div>
+  </figure>
+  <div class="rail" slot="rail">
+    {sections.length > 0 && (
+      <nav aria-label="On this page">
+        <ul class="rail__index" role="list">
+          {sections.map((s) => <li><a class="link" href={`#${s.id}`}>{s.title}</a></li>)}
+        </ul>
+      </nav>
     )}
-  </dl>
+    {page.data.updated && (
+      <p class="rail__updated"><span class="label">Updated</span><time datetime={isoDate(page.data.updated)}>{formatDate(page.data.updated)}</time></p>
+    )}
+  </div>
   <Content />
 </ProsePage>
 
 <style>
-  .rail {
+  /* ── Specimen: each typeface on one of the three grounds ──────────── */
+  .specimen {
     display: grid;
-    gap: var(--space-4);
-    margin: 0;
-    padding-top: var(--space-1);
+    margin: 0 0 var(--space-7);
   }
 
-  .rail dd {
-    margin: var(--space-1) 0 0;
-    font-size: var(--step-small);
-    line-height: 1.45;
+  .specimen__sheet {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding: var(--space-5) var(--page-margin);
+    min-height: 9rem;
+  }
+
+  .specimen__sheet--land {
+    background: var(--color-land);
+  }
+
+  .specimen__face {
+    font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
+    line-height: 1.05;
     color: var(--color-ink);
   }
 
-  @media (min-width: 600px) and (max-width: 999px) {
+  .specimen__face--sans {
+    font-family: var(--font-sans);
+    font-weight: 720;
+    letter-spacing: -0.035em;
+  }
+
+  .specimen__face--serif {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+
+  .specimen__face--mono {
+    font-family: var(--font-mono);
+    font-size: clamp(1.375rem, 1rem + 1.1vw, 1.875rem);
+    letter-spacing: -0.02em;
+  }
+
+  .specimen__hex {
+    font-family: var(--font-mono);
+    font-size: var(--step-mono);
+    color: var(--color-muted);
+  }
+
+  @media (min-width: 800px) {
+    .specimen {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-block: var(--hairline);
+    }
+
+    .specimen__sheet {
+      min-height: clamp(12rem, 22vw, 17rem);
+      padding: var(--space-5);
+    }
+
+    .specimen__sheet--deep {
+      padding-left: max(var(--page-margin), (100vw - var(--page-max)) / 2);
+    }
+  }
+
+  @media (max-width: 799px) {
+    .specimen__sheet--land {
+      border-block: var(--hairline);
+    }
+  }
+
+  .rail {
+    display: grid;
+    gap: var(--space-5);
+    padding-top: var(--space-1);
+    font-size: var(--step-small);
+  }
+
+  .rail__index {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .rail__updated {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-ink);
+  }
+
+  @media (min-width: 1000px) {
     .rail {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--gutter);
+      position: sticky;
+      top: var(--space-5);
+    }
+  }
+
+  @media (min-width: 600px) and (max-width: 999px) {
+    .rail__index {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-5);
     }
   }
 

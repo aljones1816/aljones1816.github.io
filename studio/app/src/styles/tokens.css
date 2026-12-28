@@ -8,15 +8,23 @@
 :root {
   /* ---- Site palette (verbatim) ---- */
   --color-paper: #d3e5ea; /* Water */
+  --color-land: #f3f1ea; /* Sheet: the site's ground for reading */
+  --color-deep: #17303b; /* Deep: the site's ground behind project pictures */
   --color-ink: #17303b; /* Ink */
   --color-lichen: #7f9c86; /* Woodland: graphics only, never text */
+  --color-contour: #a8683f; /* Contour brown: graphics only, never text */
   --color-revision: #7b2d7e;   /* Revision purple: accents and marks */
   --color-fog: #bcd5dc; /* Shoal */
   --color-terrain: #e4eff2; /* Shallows: code blocks, insets */
   --color-body: #2f4650; /* Body text */
   --color-muted: #49616b; /* Secondary text */
   --color-rule: #93afb8; /* Rule: lines only */
+  --color-land-rule: #c5c3b6; /* Rule on Sheet: lines only */
+  --color-on-ink: #eef3f2; /* headings on Deep */
+  --color-on-ink-body: #c9d9dd; /* text on Deep */
   --color-on-ink-muted: #a9c5ce; /* secondary text on ink */
+  --color-on-ink-rule: #3f5b68; /* lines on Deep */
+  --color-on-ink-revision: #dcb1de; /* the accent on Deep */
 
   /* ---- Families (site) ---- */
   --font-serif: "Newsreader Variable", "Newsreader Fallback Georgia", "Newsreader Fallback Times",

@@ -32,6 +32,11 @@ interface Props {
   bodyClass?: string;
   /** The page's Markdown contains math: link the KaTeX stylesheet. */
   math?: boolean;
+  /**
+   * The ground the page opens on (SPEC §24): "land" is the reading sheet; "water" for pages that
+   * open on a map; "ink" for pages that open on a project's pictures. The header sits on it.
+   */
+  top?: "land" | "water" | "ink";
 }
 
 const {
@@ -44,6 +49,7 @@ const {
   noindex = false,
   bodyClass,
   math = false,
+  top = "land",
 } = Astro.props;
 
 const fullTitle = bareTitle ? title : `${title} · ${site.name}`;
@@ -61,7 +67,13 @@ const ogImage = new URL(image, Astro.site);
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <meta name="author" content={site.name} />
-    <meta name="theme-color" content="#D3E5EA" />
+    {top === "water" ? (
+      <meta name="theme-color" content="#D3E5EA" />
+    ) : top === "ink" ? (
+      <meta name="theme-color" content="#17303B" />
+    ) : (
+      <meta name="theme-color" content="#F3F1EA" />
+    )}
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -85,7 +97,7 @@ const ogImage = new URL(image, Astro.site);
   </head>
   <body class={bodyClass}>
     <a class="skip-link" href="#main">Skip to content</a>
-    <SiteHeader />
+    <SiteHeader ground={top} />
     <main id="main" tabindex="-1">
       <slot />
     </main>

@@ -1,4 +1,5 @@
 import { getCollection, getEntry, type CollectionEntry } from "astro:content";
+import { nav } from "../data/site";
 
 /** Drafts are visible in `astro dev` and SHOW_DRAFTS=true builds only. */
 export const showDrafts: boolean = __SHOW_DRAFTS__;
@@ -24,6 +25,12 @@ export async function getPage(id: string): Promise<CollectionEntry<"pages">> {
   const page = await getEntry("pages", id);
   if (!page) throw new Error(`Missing page content: src/content/pages/${id}.md`);
   return page;
+}
+
+/** The main navigation, without the sections that have nothing published yet. */
+export async function getNav() {
+  const hasNotes = (await getNotes()).length > 0;
+  return nav.filter((item) => item.collection !== "notes" || hasNotes);
 }
 
 export function visibleItems<T extends { draft: boolean }>(items: T[] | undefined): T[] {

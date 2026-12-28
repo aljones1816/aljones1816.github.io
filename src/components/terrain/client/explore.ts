@@ -58,6 +58,8 @@ function h<K extends keyof HTMLElementTagNameMap>(
 export function createExplorer(ctx: ExploreCtx): Explorer {
   const { fig, plate, art, exploreBtn, reduce } = ctx;
   const coarse = matchMedia("(pointer: coarse)").matches;
+  const exploreLabel = exploreBtn.querySelector<HTMLElement>('[data-t="explore-label"]')!;
+  const restLabel = exploreLabel.textContent ?? "Explore";
   let active = false;
   let layer = ctx.getLayer();
   let cam: Camera = { ...layer.study.view };
@@ -593,7 +595,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     active = true;
     cancelAnimationFrame(camAnim);
     exploreBtn.setAttribute("aria-pressed", "true");
-    exploreBtn.querySelector('[data-t="explore-label"]')!.textContent = "Close";
+    exploreLabel.textContent = "Close the survey";
     fig.classList.add("terrain--exploring");
     ui.hidden = false;
     art.setAttribute("role", "application");
@@ -633,7 +635,7 @@ export function createExplorer(ctx: ExploreCtx): Explorer {
     art.removeAttribute("tabindex");
     ctx.restoreLabel();
     exploreBtn.setAttribute("aria-pressed", "false");
-    exploreBtn.querySelector('[data-t="explore-label"]')!.textContent = "Explore";
+    exploreLabel.textContent = restLabel;
     if (focusInside) exploreBtn.focus();
     const l = layer;
     animateCam({ ...l.study.view }, reduce.matches ? 0 : 700, () => {

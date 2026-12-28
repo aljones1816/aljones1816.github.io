@@ -1,45 +1,53 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import ProjectShot from "../../components/ProjectShot.astro";
+import Shot from "../../components/Shot.astro";
+import ProjectFigure from "../../components/ProjectFigure.astro";
 import { render, type CollectionEntry } from "astro:content";
 import { getProjects, showDrafts } from "../../lib/content";
+import { placeFigures } from "../../lib/blocks";
+import { exhibits } from "../../data/shots";
+import { projectFigures } from "../../data/project-figures";
 
 export async function getStaticPaths() {
   const projects = await getProjects();
-  return projects.map((project) => ({ params: { slug: project.id }, props: { project } }));
+  return projects.map((project, i) => ({
+    params: { slug: project.id },
+    props: { project, next: projects.length > 1 ? projects[(i + 1) % projects.length] : undefined },
+  }));
 }
 
 interface Props {
   project: CollectionEntry<"projects">;
+  next?: CollectionEntry<"projects">;
 }
 
-const { project } = Astro.props;
+const { project, next } = Astro.props;
 const { Content, remarkPluginFrontmatter } = await render(project);
 const { title, description, summary, category, status, needsContent, links, published } =
   project.data;
+
+/** A project with pictures opens on them, on Deep; one without opens on the sheet, in words. */
+const lead = exhibits[project.id]?.lead;
+/** The write-up with its figures set into it (needs the rendered text; otherwise as written). */
+const figures = projectFigures[project.id] ?? [];
+const html = project.rendered?.html;
+const segments = html && figures.length > 0 ? placeFigures(html, figures) : null;
 ---
-<BaseLayout title={title} description={summary ?? description} math={remarkPluginFrontmatter?.hasMath === true}>
+<BaseLayout title={title} description={summary ?? description} math={remarkPluginFrontmatter?.hasMath === true} top={lead ? "ink" : "land"}>
   <article>
-    <header class="masthead">
+    <header class:list={["masthead", { "band ground-ink masthead--pictured": lead }]}>
       <div class="wrap grid masthead__inner">
         <div class="masthead__text">
           {!published && <p><span class="draft-badge">Unpublished</span></p>}
           <h1 class="masthead__title">{title}</h1>
           <p class="masthead__desc">{description}</p>
         </div>
-      </div>
-    </header>
-
-    <div class="wrap picture"><ProjectShot id={project.id} sizes="(min-width: 1440px) 1320px, 92vw" eager /></div>
-
-    <div class="wrap grid body">
-      <aside class="facts" aria-label="Project details">
-        <dl>
-          <div><dt class="label">Category</dt><dd>{category}</dd></div>
+        <dl class="facts">
           <div><dt class="label">Status</dt><dd class="status">{status}</dd></div>
+          <div><dt class="label">Kind</dt><dd>{category}</dd></div>
           {links.length > 0 && (
             <div>
-              <dt class="label">Links</dt>
+              <dt class="label">{links.length > 1 ? "Links" : "Link"}</dt>
               <dd>
                 <ul role="list">
                   {links.map((l) => <li><a class="link" href={l.href}>{l.label}</a></li>)}
@@ -48,69 +56,85 @@ const { title, description, summary, category, status, needsContent, links, publ
             </div>
           )}
         </dl>
-      </aside>
+      </div>
+    </header>
+
+    {lead && (
+      <div class="wrap picture"><Shot name={lead} sizes="(min-width: 1440px) 1320px, 92vw" eager /></div>
+    )}
+
+    <div class:list={["wrap grid body", { "body--pictured": lead }]}>
       <div class="prose">
         {summary && <p class="summary">{summary}</p>}
         {needsContent && !showDrafts && (
           <p class="pending">I'm still writing this one up.</p>
         )}
-        <Content />
+        {segments
+          ? segments.map((seg) => ("html" in seg ? <Fragment set:html={seg.html} /> : <ProjectFigure figure={seg.figure} />))
+          : <Content />}
       </div>
     </div>
+
+    <footer class="wrap grid onward">
+      <p class="onward__item">
+        {links[0] && (
+          <>
+            <span class="label">See it</span>
+            <a class="link" href={links[0].href}>{links[0].label}</a>
+          </>
+        )}
+      </p>
+      {next && (
+        <p class="onward__item onward__item--next">
+          <span class="label">Next project</span>
+          <a class="link" href={`/projects/${next.id}/`}>{next.data.title}</a>
+        </p>
+      )}
+      <p class="onward__item onward__item--all"><a class="link" href="/projects/">All projects</a></p>
+    </footer>
   </article>
 </BaseLayout>
 
 <style>
-  /* On the page itself, like every other title: the page is water, and the picture is the only
-     thing laid on it (SPEC §23). */
+  /* ── Masthead ─────────────────────────────────────────────────────── */
   .masthead__inner {
+    row-gap: var(--space-6);
+    align-items: end;
     padding-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
   }
 
-  .masthead__text {
+  .masthead__text,
+  .facts {
     grid-column: 1 / -1;
-    align-self: end;
   }
 
   .masthead__title {
     font-family: var(--font-sans);
-    font-size: clamp(3rem, 1.6rem + 5.5vw, 6.5rem);
+    font-size: clamp(2.75rem, 1.7rem + 4.6vw, 5.5rem);
     font-weight: 740;
     line-height: 0.95;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.04em;
     color: var(--color-ink);
   }
 
   .masthead__desc {
+    max-width: 26em;
     margin-top: var(--space-4);
     font-family: var(--font-serif);
     font-size: var(--step-lede);
     line-height: 1.4;
+    text-wrap: pretty;
   }
 
-  .picture:not(:empty) {
-    padding-top: var(--space-7);
-  }
-
-  .body {
-    padding-top: var(--space-7);
-    row-gap: var(--space-6);
-  }
-
-  .facts,
-  .body .prose {
-    grid-column: 1 / -1;
-  }
-
-  .facts dl {
+  .facts {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4) var(--space-7);
+    gap: var(--space-3) var(--space-7);
     margin: 0;
   }
 
   .facts dd {
-    margin: var(--space-1) 0 0;
+    margin: 2px 0 0;
     font-size: var(--step-ui);
     color: var(--color-ink);
   }
@@ -123,8 +147,51 @@ const { title, description, summary, category, status, needsContent, links, publ
     text-transform: capitalize;
   }
 
+  @media (min-width: 900px) {
+    .masthead__text {
+      grid-column: 1 / 8;
+    }
+
+    .facts {
+      grid-column: 9 / 13;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      gap: var(--space-5);
+      padding-bottom: 0.35em;
+    }
+  }
+
+  /* ── The picture: begins on Deep, ends on the sheet ───────────────── */
+  .masthead--pictured {
+    --lap: clamp(3.5rem, 12vw, 11rem);
+    padding-bottom: calc(var(--lap) + var(--space-7));
+  }
+
+  .picture {
+    position: relative;
+    margin-top: calc(-1 * clamp(3.5rem, 12vw, 11rem));
+  }
+
+  /* ── The write-up ─────────────────────────────────────────────────── */
+  .body {
+    /* One column of the page grid, for figures that run wider than the text. */
+    --wrap: min(100vw - 2 * var(--page-margin), var(--page-max));
+    --col: calc((var(--wrap) - 11 * var(--gutter)) / 12);
+    --pfig-wide: var(--wrap);
+    padding-top: var(--space-7);
+  }
+
+  .body--pictured {
+    padding-top: var(--space-8);
+  }
+
+  .body .prose {
+    grid-column: 1 / -1;
+  }
+
   .summary {
     font-size: var(--step-lede);
+    line-height: 1.42;
     color: var(--color-ink);
   }
 
@@ -133,16 +200,44 @@ const { title, description, summary, category, status, needsContent, links, publ
   }
 
   @media (min-width: 1000px) {
-    .facts {
-      grid-column: 1 / 4;
-    }
-
-    .facts dl {
-      flex-direction: column;
+    .body {
+      --pfig-wide: calc(9 * var(--col) + 8 * var(--gutter));
     }
 
     .body .prose {
       grid-column: 4 / 12;
+    }
+  }
+
+  /* ── Onward ───────────────────────────────────────────────────────── */
+  .onward {
+    row-gap: var(--space-4);
+    margin-top: var(--space-section);
+    padding-top: var(--space-5);
+    border-top: var(--hairline);
+    font-size: var(--step-ui);
+  }
+
+  .onward__item {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .onward__item:empty {
+    display: none;
+  }
+
+  @media (min-width: 700px) {
+    .onward__item {
+      grid-column: span 4;
+    }
+
+    .onward__item--all {
+      grid-column: -4 / -1;
+      justify-content: flex-end;
     }
   }
 </style>

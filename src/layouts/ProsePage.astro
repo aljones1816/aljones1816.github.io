@@ -1,6 +1,7 @@
 ---
 /** Interior text page: masthead, an optional full-width lead, then prose in the reading column
-    with an optional side rail. */
+    with an optional side rail. `top="water"` sets the masthead and lead on the Water ground
+    (for pages that open on maps); the prose is always on the sheet. */
 import BaseLayout from "./BaseLayout.astro";
 import PageHeader from "../components/PageHeader.astro";
 import "../styles/editorial.css";
@@ -10,13 +11,16 @@ interface Props {
   description: string;
   heading?: string;
   lede?: string;
+  top?: "land" | "water";
 }
-const { title, description, heading = title, lede } = Astro.props;
+const { title, description, heading = title, lede, top = "land" } = Astro.props;
 ---
-<BaseLayout title={title} description={description}>
-  <PageHeader title={heading} lede={lede} />
-  <slot name="lead" />
-  <div class="wrap grid prose-page">
+<BaseLayout title={title} description={description} top={top}>
+  <div class:list={["prose-page__top", { "band ground-water": top === "water" }]}>
+    <PageHeader title={heading} lede={lede}><slot name="intro" /></PageHeader>
+    <slot name="lead" />
+  </div>
+  <div class:list={["wrap grid prose-page", { "prose-page--after-band": top === "water" }]}>
     <aside class="prose-page__rail">
       <slot name="rail" />
     </aside>

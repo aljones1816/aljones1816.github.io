@@ -4,9 +4,17 @@ import StudyMaps from "../components/StudyMaps.astro";
 import { render } from "astro:content";
 import { getPage } from "../lib/content";
 import { contact } from "../data/site";
+import { splitBlocks } from "../lib/blocks";
 
 const page = await getPage("about");
 const { Content } = await render(page);
+
+/** The first paragraph introduces the page, beside its title and above the maps; the rest is
+    the text. (Without the rendered HTML, everything stays in the text.) */
+const blocks = page.rendered?.html ? splitBlocks(page.rendered.html) : [];
+const opens = blocks.length > 1 && /^<p[\s>]/.test(blocks[0]);
+const intro = opens ? blocks[0] : null;
+const rest = opens ? blocks.slice(1).join("\n") : null;
 
 /** The three places Alan has lived (the "Places" section of the text), one study for each. */
 const places = [
@@ -15,7 +23,8 @@ const places = [
   { id: "casco-bay-01", name: "Maine", note: "Where I live now" },
 ];
 ---
-<ProsePage title={page.data.title} description={page.data.description} heading="About">
+<ProsePage title={page.data.title} description={page.data.description} heading="About" top="water">
+  {intro && <div class="intro" slot="intro" set:html={intro} />}
   <section class="wrap places" slot="lead" aria-label="Places I’ve lived">
     <StudyMaps maps={places} size="places" />
   </section>
@@ -35,12 +44,34 @@ const places = [
       </dd>
     </div>
   </dl>
-  <Content />
+  {rest ? <Fragment set:html={rest} /> : <Content />}
 </ProsePage>
 
 <style>
   .places {
-    padding-bottom: var(--space-7);
+    padding-bottom: var(--space-8);
+  }
+
+  .intro {
+    margin-top: var(--space-4);
+    font-family: var(--font-serif);
+    font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+    color: var(--color-ink);
+    text-wrap: pretty;
+  }
+
+  @media (min-width: 900px) {
+    :global(.page-header) > :global(.page-header__title):has(+ .intro) {
+      grid-column: 1 / 5;
+    }
+
+    .intro {
+      grid-column: 5 / 12;
+      margin-top: 0;
+      align-self: end;
+    }
   }
 
   .rail {

@@ -40,19 +40,28 @@
 }
 
 :root {
-  /* Palette (SPEC §22), from printed USGS topographic maps: the page is their water tint, and
-     the accent is the purple their revisions were overprinted in. Text tones are all at least
-     AA on the page. */
-  --color-paper: #d3e5ea; /* Water */
+  /* Palette (SPEC §22, §24), from printed USGS topographic maps. Three grounds: Water, the map
+     blue, under every terrain study; Sheet, the paper a map is printed on, for reading; and
+     Deep, the ink, as a wall for showing projects. The accent is the purple revisions were
+     overprinted in. Text tones are all at least AA on Water and on Sheet. */
+  --color-paper: #d3e5ea; /* Water: the ground under the maps, and the water in them */
+  --color-land: #f3f1ea; /* Sheet: the ground for reading */
+  --color-deep: #17303b; /* Deep: the ground behind project pictures */
   --color-ink: #17303b; /* Ink */
   --color-lichen: #7f9c86; /* Woodland: graphics only, never text */
+  --color-contour: #a8683f; /* Contour brown: graphics only, never text */
   --color-revision: #7b2d7e;   /* Revision purple: accents and marks */
   --color-fog: #bcd5dc; /* Shoal */
   --color-terrain: #e4eff2; /* Shallows: code blocks, insets */
   --color-body: #2f4650; /* Body text */
   --color-muted: #49616b; /* Secondary text */
   --color-rule: #93afb8; /* Rule: lines only */
+  --color-land-rule: #c5c3b6; /* Rule on Sheet: lines only */
+  --color-on-ink: #eef3f2; /* headings on Deep */
+  --color-on-ink-body: #c9d9dd; /* text on Deep */
   --color-on-ink-muted: #a9c5ce; /* secondary text on ink */
+  --color-on-ink-rule: #3f5b68; /* lines on Deep */
+  --color-on-ink-revision: #dcb1de; /* the accent on Deep */
 
   /* Type families */
   --font-serif: "Newsreader Variable", "Newsreader Fallback Georgia", "Newsreader Fallback Times",
@@ -120,7 +129,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  background: var(--color-paper);
+  background: var(--color-land);
 }
 
 body {
@@ -128,7 +137,11 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--color-paper);
+  background: var(--color-land);
+  --color-rule: var(--color-land-rule);
+  /* Declared again wherever a tone they are made of changes: a custom property keeps the value
+     it had where it was declared. */
+  --hairline: 1px solid var(--color-rule);
   color: var(--color-body);
   font-family: var(--font-sans);
   font-size: 1rem;
@@ -197,8 +210,8 @@ a {
   top: -100px;
   z-index: 10;
   padding: var(--space-2) var(--space-3);
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--color-deep);
+  color: var(--color-on-ink);
   font: 500 var(--step-small) / 1.2 var(--font-sans);
   text-decoration: none;
 }
@@ -216,6 +229,34 @@ a {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- Grounds --------------------------------------------------------- */
+
+/* The page is Sheet. A band of another ground runs the full width of the window and resets the
+   tones that depend on what is underneath, so everything set on it (labels, links, rules, focus
+   rings) follows without knowing where it is. */
+.ground-water {
+  background: var(--color-paper);
+  --color-rule: #93afb8;
+  --hairline: 1px solid var(--color-rule);
+}
+
+.ground-ink {
+  background: var(--color-deep);
+  color: var(--color-on-ink-body);
+  --color-ink: var(--color-on-ink);
+  --color-body: var(--color-on-ink-body);
+  --color-muted: var(--color-on-ink-muted);
+  --color-rule: var(--color-on-ink-rule);
+  --color-revision: var(--color-on-ink-revision);
+  --hairline: 1px solid var(--color-rule);
+  --rule-strong: 1px solid var(--color-ink);
+}
+
+.ground-ink ::selection {
+  background: var(--color-on-ink-rule);
+  color: var(--color-on-ink);
 }
 
 /* ---------- Layout ---------------------------------------------------------- */

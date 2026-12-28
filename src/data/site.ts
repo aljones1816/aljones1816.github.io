@@ -15,12 +15,17 @@ export const site = {
   repo: "https://github.com/aljones1816/aljones1816.github.io",
 } as const;
 
-export const nav = [
+/**
+ * Main navigation. An entry with `collection` is left out while that collection has nothing
+ * published (the page itself stays; SPEC §24).
+ */
+export const nav: readonly { label: string; href: string; collection?: "notes" }[] = [
   { label: "Projects", href: "/projects" },
-  { label: "Notes", href: "/notes" },
+  { label: "Workbench", href: "/workbench" },
+  { label: "Notes", href: "/notes", collection: "notes" },
   { label: "Now", href: "/now" },
   { label: "About", href: "/about" },
-] as const;
+];
 
 export const contact = {
   email: "me@alanjones.dev",

@@ -864,3 +864,49 @@ Where these differ from the sections above, these apply.
 - **Currently (§5.4).** While no notes are published, its items run across the page.
 - **Terrain caption (§6).** Sits close under the land. Every study is framed with its land in the middle of the plate. On touch screens the arrows and Explore are 44px targets.
 - **Project pages.** No coloured band behind the title. The title sits on the page and the project's picture follows it. The `theme` field is no longer drawn.
+
+---
+
+## 24. Three grounds, and showing the work, December 2026
+
+Made after a design review of the whole site. Where these differ from the sections above, these apply. §22's tokens keep their values.
+
+**Grounds.** One pale blue on every page made the pages alike and made the blue mean nothing. A printed USGS map has four inks: blue for water, the paper for land, brown for contours, purple for revisions. The site now has three grounds from the same sheet, each with a job.
+
+| Ground | Token | Hex | Where |
+|---|---|---|---|
+| Water | `--color-paper` | `#D3E5EA` | Wherever a map is: the homepage hero, the top of About, Living Terrain on the Workbench. A terrain study is never placed on another ground, because its water is this colour. |
+| Sheet | `--color-land` | `#F3F1EA` | Reading: every page's default. The pale grey-buff of unprinted map paper. It is not cream, and never carries a rust accent (§22). |
+| Deep | `--color-deep` | `#17303B` | Showing projects: screenshots are light, and are seen best on the darkest ink. |
+
+- A ground is a full-width band (`.band` with `.ground-water` or `.ground-ink`). The ground classes re-point the text, rule and accent tokens, so components need no dark variants. On Deep the accent is `--color-on-ink-revision`.
+- `BaseLayout`'s `top` says which ground the page opens on; the header takes it, and so does `theme-color`.
+- Bands meet edge to edge, without rules or gradients. A page has at most three, and most of every page is Sheet.
+- `--color-contour` (`#A8683F`, the brown of contour lines) is for lines in diagrams only. It is never text, a background or a link colour.
+
+**Hero (§5.2, §22).** The opening is two sizes. "I'm Alan." is the title (the intro's first sentence when it is three words or fewer, or `hero.greeting` in `home.md`; `greeting: ""` turns it off); the headline and the rest of the intro follow as one paragraph of serif, in Alan's words and in the order he wrote them. Without a greeting, the headline is the title at the size of a statement. Two links follow: "Selected work", which goes down the page, and About. The next band shows at the bottom of the first screen.
+
+**Finding the terrain's controls (§6).** The capabilities are unchanged; they are easier to find.
+- Explore is a button with a border and a survey mark, labelled "Explore the map", and one line under it says what it holds: "Read heights, see the contours, turn it in 3D".
+- With a mouse, the map itself opens Explore on a click, and says so on hover.
+- The day picture has a grip on its thread and the words "Drag to move the light" until it has been used once.
+- The six studies are shown as small pictures under the hero text. Choosing one changes the map in place; without JavaScript they are links to `/?study=<id>`.
+- No tour, no tooltips, no numbered hints.
+
+**Projects (§5.3, §8.1, §21, §23).**
+- Pictures are screenshots of the real thing, taken with `scripts/shots.cjs`, listed with their alt text in `src/data/shots.ts`, drawn by `Shot.astro`: square, no device frame, no shadow.
+- The Projects page is an exhibition. A project with pictures gets a band of Deep and an arrangement made for it (`src/components/exhibits/`), with pictures at different sizes and a plain caption under each. A project without pictures is told in words on the Sheet. Nothing is drawn to stand in for a missing picture.
+- A project page opens on Deep with its lead picture half on the band and half on the Sheet. Its write-up comes from the studio; its figures are kept with the site (`src/data/project-figures.ts`) and each is set after the paragraph that talks about it, found by a few of that paragraph's words (`src/lib/blocks.ts`). A figure whose words have gone from the text is placed at the end. Figures are screenshots, pairs of screenshots, or a diagram where a rule is easier to see than to read.
+- The homepage shows one project with its pictures on Deep. Other projects and workbench entries follow as a short list beside Currently.
+- No technology badges, no metrics, no invented features.
+
+**Rhythm.** Page titles are not one size. Index pages (Projects, Workbench) open on a plain line so the first picture is the first large thing; About, Now, Notes and the Colophon keep the page title; a project's name is the largest type on its page.
+
+**Navigation.** Notes is in the header and footer only while a note is published. The page and the feed stay.
+
+**Footer (§5.6).** The site's pages, with the Colophon, and email, GitHub and RSS.
+
+**Secondary pages (§8).**
+- About opens on Water: the title, the first paragraph of the text, and the three places. The rest is on the Sheet.
+- The Workbench shows Living Terrain with its six studies on Water. Other entries are rows.
+- The Colophon opens with a specimen: each typeface set in itself on one of the three grounds. Its rail lists the page's sections.

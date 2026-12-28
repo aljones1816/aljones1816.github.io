@@ -156,7 +156,19 @@ function init(fig: HTMLElement) {
     requestAnimationFrame(() => (liveRegion.textContent = msg));
   }
 
+  // The study picker: small pictures of every study, anywhere on the page (the homepage sets
+  // them beside the figure). Plain links to /?study=<id> without this script; with it they
+  // change the study in place.
+  const picks = [...document.querySelectorAll<HTMLAnchorElement>("a[data-study-pick]")];
+  function markPick(s: StudyData) {
+    for (const a of picks) {
+      if (a.dataset.studyPick === s.id) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    }
+  }
+
   function applyText(s: StudyData) {
+    markPick(s);
     q("fig").textContent = s.fig;
     q("caption").textContent = s.caption;
     pauseBtn.hidden = !s.drift.some(Boolean);
@@ -252,6 +264,22 @@ function init(fig: HTMLElement) {
     btn.addEventListener("pointerenter", () => prefetch(idx + d), { once: true });
     btn.addEventListener("focus", () => prefetch(idx + d), { once: true });
   }
+  markPick(S[idx]);
+  for (const a of picks) {
+    const j = S.findIndex((s) => s.id === a.dataset.studyPick);
+    if (j < 0) continue;
+    a.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      switchTo(j);
+      // Out of sight (narrow screens set the picker under the figure): bring the map back.
+      const r = plate.getBoundingClientRect();
+      if (r.bottom < 80 || r.top > innerHeight - 80) {
+        fig.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "start" });
+      }
+    });
+    a.addEventListener("pointerenter", () => prefetch(j), { once: true });
+  }
   q("prev").parentElement!.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
@@ -288,6 +316,17 @@ function init(fig: HTMLElement) {
   });
   // Warm the exploration code when someone shows intent.
   exploreBtn.addEventListener("pointerenter", () => import("./explore"), { once: true });
+
+  // With a mouse, the map itself is a way in: a click on it opens Explore. Touch keeps to the
+  // button, so a finger scrolling past never lands in a survey (SPEC §11).
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    art.addEventListener("pointerenter", () => import("./explore"), { once: true });
+    art.addEventListener("click", async (e) => {
+      if (explorer?.active || e.button !== 0) return;
+      const ex = await getExplorer();
+      if (!ex.active) ex.enter();
+    });
+  }
 
   // Light the plate now rather than when idle: the placeholder is held back until it is ready.
   startLight(layer);

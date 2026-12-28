@@ -107,8 +107,16 @@ const pages = defineCollection({
     // ── home.md only ────────────────────────────────────────────────
     hero: z
       .object({
+        /** Set with the study picker: what the map is. */
         annotation: z.string(),
-        /** Three lines; the last is set in italic. */
+        /**
+         * A short greeting set large ("I'm Alan."), before the headline and intro, which then
+         * run on from it as one opening paragraph. Left out, the intro's first sentence is used
+         * when it is three words or fewer; "" turns the greeting off and the headline is the
+         * page's title.
+         */
+        greeting: z.string().optional(),
+        /** One sentence in three parts (they are joined). */
         headline: z.tuple([z.string(), z.string(), z.string()]),
         intro: z.string(),
         link: link,

@@ -1,34 +1,68 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import PageHeader from "../components/PageHeader.astro";
+import StudyMaps from "../components/StudyMaps.astro";
 import { render } from "astro:content";
 import { formatDate, getPage, getWorkbench, isoDate } from "../lib/content";
+import { loadStudies } from "../components/terrain/studies";
 
 const page = await getPage("workbench");
 const { Content } = await render(page);
 const items = await getWorkbench();
+
+/** Living Terrain is shown with its six maps, on Water; anything else on the bench is a row. */
+const terrain = items.find((item) => item.id === "living-terrain");
+const rows = items.filter((item) => item !== terrain);
+const maps = loadStudies().map((s) => ({ id: s.id, name: s.title }));
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <PageHeader title="Workbench">
-    <div class="intro lede"><Content /></div>
-  </PageHeader>
+  <header class="wrap grid opening">
+    <h1 class="opening__title">Workbench</h1>
+    <div class="opening__intro"><Content /></div>
+  </header>
 
-  <section class="wrap section" aria-label="On the bench">
-    {items.length === 0 ? (
-      <div class="empty grid">
-        <div class="empty__text">
-          <p class="empty__title">Nothing on the bench yet.</p>
-          <p class="empty__copy">
-            Small tools and experiments will go here.
-          </p>
-          <a class="link" href="/projects/">Projects</a>
+  {items.length === 0 && (
+    <section class="wrap empty" aria-label="On the bench">
+      <p class="empty__title">Nothing on the bench yet.</p>
+      <p><a class="link" href="/projects/">Projects</a></p>
+    </section>
+  )}
+
+  {terrain && (
+    <section class="band ground-water shown" aria-labelledby="bench-terrain">
+      <div class="wrap">
+        <div class="grid shown__head">
+          <div class="shown__main">
+            <h2 class="shown__title" id="bench-terrain">
+              {terrain.data.title}
+              {terrain.data.draft && <span class="draft-badge">Draft</span>}
+            </h2>
+            <p class="shown__desc">{terrain.data.description}</p>
+          </div>
+          <dl class="shown__facts">
+            <div><dt class="label">Status</dt><dd>{terrain.data.status}</dd></div>
+            <div><dt class="label">Started</dt><dd><time datetime={isoDate(terrain.data.date)}>{formatDate(terrain.data.date)}</time></dd></div>
+            {terrain.data.links.length > 0 && (
+              <div>
+                <dt class="label">More</dt>
+                <dd>
+                  <ul role="list">
+                    {terrain.data.links.map((l) => <li><a class="link" href={l.href}>{l.label}</a></li>)}
+                  </ul>
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
+        <StudyMaps maps={maps} size="index" />
       </div>
-    ) : (
+    </section>
+  )}
+
+  {rows.length > 0 && (
+    <section class="wrap rows" aria-label="Also on the bench">
       <ol class="bench" role="list">
-        {items.map((item) => (
+        {rows.map((item) => (
           <li class="bench__row grid">
-            <p class="bench__status meta">{item.data.status}</p>
             <div class="bench__main">
               <h2 class="bench__title">
                 {item.data.title}
@@ -41,33 +75,58 @@ const items = await getWorkbench();
                 </p>
               )}
             </div>
-            <time class="bench__date meta" datetime={isoDate(item.data.date)}>{formatDate(item.data.date)}</time>
+            <p class="bench__when meta">
+              <span class="bench__status">{item.data.status}</span>
+              <time datetime={isoDate(item.data.date)}>{formatDate(item.data.date)}</time>
+            </p>
           </li>
         ))}
       </ol>
-    )}
-  </section>
+    </section>
+  )}
 </BaseLayout>
 
 <style>
-  .intro {
-    margin-top: var(--space-5);
-    max-width: 44ch;
+  /* ── Opening (as on Projects: a plain line above the work) ─────────── */
+  .opening {
+    align-items: baseline;
+    row-gap: var(--space-2);
+    padding-block: clamp(2rem, 1.2rem + 3vw, 4rem) var(--space-6);
   }
 
-  @media (min-width: 900px) {
-    .intro {
-      grid-column: 1 / 8;
+  .opening__title,
+  .opening__intro {
+    grid-column: 1 / -1;
+  }
+
+  .opening__title {
+    font-size: clamp(2rem, 1.6rem + 1.6vw, 3rem);
+    font-weight: 720;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+  }
+
+  .opening__intro {
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.4;
+  }
+
+  @media (min-width: 700px) {
+    .opening__title {
+      grid-column: 1 / 5;
+    }
+
+    .opening__intro {
+      grid-column: 5 / 13;
     }
   }
 
   .empty {
-    padding-block: var(--space-5);
-    border-top: var(--hairline);
-  }
-
-  .empty__text {
-    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-5) var(--space-8);
   }
 
   .empty__title {
@@ -77,23 +136,77 @@ const items = await getWorkbench();
     color: var(--color-ink);
   }
 
-  .empty__copy {
-    margin-block: var(--space-4) var(--space-5);
-    max-width: 48ch;
+  /* ── Living Terrain, with its maps ────────────────────────────────── */
+  .shown {
+    padding-block: var(--space-8) var(--space-9);
+  }
+
+  .shown__head {
+    row-gap: var(--space-5);
+    margin-bottom: var(--space-8);
+  }
+
+  .shown__main,
+  .shown__facts {
+    grid-column: 1 / -1;
+  }
+
+  .shown__title {
+    font-size: clamp(2.5rem, 1.7rem + 3.6vw, 4.5rem);
+    font-weight: 740;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    color: var(--color-ink);
+  }
+
+  .shown__desc {
+    max-width: 34em;
+    margin-top: var(--space-4);
     font-family: var(--font-serif);
     font-size: var(--step-lede);
-    line-height: 1.45;
+    line-height: 1.42;
+    text-wrap: pretty;
   }
 
-  .empty .link {
+  .shown__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-7);
+    margin: 0;
+  }
+
+  .shown__facts dd {
+    margin: 2px 0 0;
     font-size: var(--step-ui);
-    font-weight: 500;
+    color: var(--color-ink);
   }
 
-  @media (min-width: 768px) {
-    .empty__text {
-      grid-column: 3 / 11;
+  .shown__facts dd::first-letter {
+    text-transform: uppercase;
+  }
+
+  .shown__facts ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+  }
+
+  @media (min-width: 1000px) {
+    .shown__main {
+      grid-column: 1 / 9;
     }
+
+    .shown__facts {
+      grid-column: 10 / 13;
+      display: grid;
+      align-content: start;
+      padding-top: var(--space-2);
+    }
+  }
+
+  /* ── Everything else ──────────────────────────────────────────────── */
+  .rows {
+    padding-block: var(--space-7);
   }
 
   .bench {
@@ -103,12 +216,14 @@ const items = await getWorkbench();
   .bench__row {
     row-gap: var(--space-2);
     padding-block: var(--space-5);
+  }
+
+  .bench__row + .bench__row {
     border-top: var(--hairline);
   }
 
-  .bench__status,
   .bench__main,
-  .bench__date {
+  .bench__when {
     grid-column: 1 / -1;
   }
 
@@ -126,13 +241,22 @@ const items = await getWorkbench();
 
   .bench__links {
     display: flex;
-    gap: var(--space-5);
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
     margin-top: var(--space-3);
   }
 
+  .bench__when {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .bench__status {
+    text-transform: capitalize;
+  }
+
   @media (min-width: 768px) {
-    .bench__status { grid-column: 1 / 3; padding-top: 0.6em; text-transform: capitalize; }
-    .bench__main { grid-column: 3 / 11; }
-    .bench__date { grid-column: 11 / 13; text-align: right; padding-top: 0.6em; }
+    .bench__main { grid-column: 1 / 9; }
+    .bench__when { grid-column: 10 / 13; flex-direction: column; gap: 0; padding-top: 0.6em; }
   }
 </style>

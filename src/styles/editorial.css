@@ -40,6 +40,10 @@
   row-gap: var(--space-6);
 }
 
+.prose-page--after-band {
+  padding-top: var(--space-7);
+}
+
 .prose-page__rail,
 .prose-page__body {
   grid-column: 1 / -1;

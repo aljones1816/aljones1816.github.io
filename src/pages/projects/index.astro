@@ -1,126 +1,334 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import PageHeader from "../../components/PageHeader.astro";
+import AroundHere from "../../components/exhibits/AroundHere.astro";
 import { render } from "astro:content";
-import { getPage, getProjects } from "../../lib/content";
+import { getPage, getProjects, getWorkbench } from "../../lib/content";
+import { loadStudies } from "../../components/terrain/studies";
 
 const page = await getPage("projects");
 const { Content } = await render(page);
 const projects = await getProjects();
+
+/** Projects with pictures are hung on Deep, each in its own arrangement; the rest are told in words. */
+const hangs: Record<string, typeof AroundHere> = { "around-here": AroundHere };
+const hung = projects.filter((p) => p.id in hangs);
+const told = projects.filter((p) => !(p.id in hangs));
+
+const bench = await getWorkbench();
+const terrain = bench.find((item) => item.id === "living-terrain");
+const study = loadStudies().find((s) => s.id === "mount-desert-island-01");
 ---
 <BaseLayout title={page.data.title} description={page.data.description}>
-  <PageHeader title="Projects">
-    <div class="intro lede"><Content /></div>
-  </PageHeader>
+  <header class="wrap grid opening">
+    <h1 class="opening__title">Projects</h1>
+    <div class="opening__intro"><Content /></div>
+  </header>
 
-  <section class="wrap section" aria-label="All projects">
-    <ol class="projects" role="list">
-      {projects.map((project) => (
-        <li class="project grid">
-          <h2 class="project__title">
-            <a href={`/projects/${project.id}/`}>{project.data.title}</a>
-          </h2>
-          <div class="project__text">
-            <p class="project__desc">{project.data.description}</p>
-            {project.data.summary && <p>{project.data.summary}</p>}
-            {project.data.status !== "active" && <p class="project__status meta">{project.data.status}</p>}
-            {!project.data.published && <p><span class="draft-badge">Unpublished</span></p>}
+  {hung.map((project) => {
+    const Hang = hangs[project.id];
+    const { title, description, summary, links, status, published } = project.data;
+    return (
+      <section class="band ground-ink exhibit" aria-labelledby={`exhibit-${project.id}`}>
+        <div class="wrap">
+          <div class="grid exhibit__head">
+            <h2 class="exhibit__title" id={`exhibit-${project.id}`}>
+              <a href={`/projects/${project.id}/`}>{title}</a>
+            </h2>
+            <div class="exhibit__text">
+              <p class="exhibit__desc">{description}</p>
+              {summary && <p>{summary}</p>}
+              {status !== "active" && <p class="meta exhibit__status">{status}</p>}
+              {!published && <p><span class="draft-badge">Unpublished</span></p>}
+              <p class="exhibit__links">
+                <a class="link" href={`/projects/${project.id}/`}>Why I made it</a>
+                {links[0] && <a class="link" href={links[0].href}>{links[0].label}</a>}
+              </p>
+            </div>
           </div>
-        </li>
-      ))}
-    </ol>
+          <Hang />
+        </div>
+      </section>
+    );
+  })}
 
-    <p class="bench-note">
-      Smaller experiments are on{" "}
-      <a class="link" href="/workbench/">the workbench</a>.
-    </p>
+  {told.length > 0 && (
+    <section class="wrap told" aria-label="More projects">
+      <ul class="told__list" role="list">
+        {told.map((project) => (
+          <li class="told__row grid">
+            <h2 class="told__title">
+              <a href={`/projects/${project.id}/`}>{project.data.title}</a>
+            </h2>
+            <div class="told__text">
+              <p class="told__desc">{project.data.description}</p>
+              {project.data.summary && <p>{project.data.summary}</p>}
+              {project.data.needsContent && <p class="told__pending">I'm still writing this one up.</p>}
+              {project.data.status !== "active" && <p class="meta exhibit__status">{project.data.status}</p>}
+              {!project.data.published && <p><span class="draft-badge">Unpublished</span></p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="band ground-water bench" aria-labelledby="bench-title">
+    <div class="wrap grid bench__inner">
+      <div class="bench__text">
+        <h2 class="bench__title" id="bench-title">Smaller experiments are on the workbench.</h2>
+        {terrain && (
+          <p class="bench__entry">
+            <span class="bench__name">{terrain.data.title}.</span>{" "}
+            The maps on the homepage: six places in Texas, California and Maine, lit by the sun or moon as it is there now.
+          </p>
+        )}
+        <p class="bench__links">
+          <a class="link" href="/workbench/">The workbench</a>
+          {terrain && <a class="link" href="/">See the maps</a>}
+        </p>
+      </div>
+      {study && (
+        <a class="bench__map" href={`/?study=${study.id}`} aria-label={`${study.title}, on the homepage`}>
+          <img src={study.assets.art} alt="" width="320" height="284" loading="lazy" decoding="async" />
+        </a>
+      )}
+    </div>
   </section>
 </BaseLayout>
 
 <style>
-  .intro {
-    margin-top: var(--space-5);
-    max-width: 44ch;
-  }
-
-  @media (min-width: 900px) {
-    .intro {
-      grid-column: 1 / 8;
-    }
-  }
-
-  .projects {
-    margin: 0;
-  }
-
-  .project {
-    position: relative;
+  /* ── Opening: a plain line, so the first picture is the first big thing ── */
+  .opening {
     align-items: baseline;
-    row-gap: var(--space-3);
-    padding-block: var(--space-6) var(--space-7);
-    border-top: var(--hairline);
+    row-gap: var(--space-2);
+    padding-block: clamp(2rem, 1.2rem + 3vw, 4rem) var(--space-6);
   }
 
-  :where(.project) > * {
+  .opening__title,
+  .opening__intro {
     grid-column: 1 / -1;
   }
 
-  .project__title {
-    font-size: clamp(2.5rem, 1.4rem + 4.4vw, 5rem);
+  .opening__title {
+    font-size: clamp(2rem, 1.6rem + 1.6vw, 3rem);
     font-weight: 720;
     line-height: 1;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.03em;
     color: var(--color-ink);
+  }
+
+  .opening__intro {
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.4;
+  }
+
+  @media (min-width: 700px) {
+    .opening__title {
+      grid-column: 1 / 5;
+    }
+
+    .opening__intro {
+      grid-column: 5 / 13;
+    }
+  }
+
+  /* ── A project with pictures ──────────────────────────────────────── */
+  .exhibit {
+    padding-block: var(--space-8) var(--space-9);
+  }
+
+  .exhibit + .exhibit {
+    border-top: var(--hairline);
+  }
+
+  .exhibit__head {
+    row-gap: var(--space-4);
+    align-items: end;
+    margin-bottom: var(--space-7);
+  }
+
+  .exhibit__title,
+  .exhibit__text {
+    grid-column: 1 / -1;
+  }
+
+  .exhibit__title {
+    font-size: clamp(3rem, 1.6rem + 6vw, 7rem);
+    font-weight: 740;
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+    color: var(--color-ink);
+  }
+
+  .exhibit__title a {
+    text-decoration: none;
     transition: color var(--dur-hover) var(--ease);
   }
 
-  .project__title a {
-    text-decoration: none;
-  }
-
-  /* Whole row is the click target; the link text stays the accessible name. */
-  .project__title a::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-  }
-
-  .project:hover .project__title {
+  .exhibit__title a:hover {
     color: var(--color-revision);
   }
 
-  .project__text {
+  .exhibit__text {
     display: grid;
     gap: var(--space-3);
-    max-width: 52ch;
+    max-width: 30rem;
   }
 
-  .project__desc {
+  .exhibit__desc {
+    font-family: var(--font-serif);
+    font-size: var(--step-lede);
+    line-height: 1.35;
+    color: var(--color-ink);
+  }
+
+  .exhibit__status {
+    text-transform: capitalize;
+  }
+
+  .exhibit__links,
+  .bench__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin-top: var(--space-2);
+    font-size: var(--step-ui);
+    font-weight: 500;
+  }
+
+  @media (min-width: 1000px) {
+    .exhibit__title {
+      grid-column: 1 / 8;
+    }
+
+    .exhibit__text {
+      grid-column: 8 / 13;
+      padding-bottom: 0.4rem;
+    }
+  }
+
+  /* ── Projects told in words ───────────────────────────────────────── */
+  .told {
+    padding-block: var(--space-8);
+  }
+
+  .told__list {
+    margin: 0;
+  }
+
+  .told__row {
+    align-items: baseline;
+    row-gap: var(--space-2);
+    padding-block: var(--space-5);
+  }
+
+  .told__row + .told__row {
+    border-top: var(--hairline);
+  }
+
+  .told__title,
+  .told__text {
+    grid-column: 1 / -1;
+  }
+
+  .told__title {
+    font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem);
+    font-weight: 720;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--color-ink);
+  }
+
+  .told__title a {
+    text-decoration: none;
+    transition: color var(--dur-hover) var(--ease);
+  }
+
+  .told__title a:hover {
+    color: var(--color-revision);
+  }
+
+  .told__text {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 30rem;
+  }
+
+  .told__desc {
     font-family: var(--font-serif);
     font-size: var(--step-lede);
     line-height: 1.4;
     color: var(--color-ink);
   }
 
-  .project__status {
-    text-transform: capitalize;
+  .told__pending {
+    font-size: var(--step-ui);
+    color: var(--color-muted);
   }
 
-  @media (min-width: 900px) {
-    .project__title {
+  @media (min-width: 700px) {
+    .told__title {
+      grid-column: 1 / 5;
+    }
+
+    .told__text {
+      grid-column: 5 / 13;
+    }
+  }
+
+  /* ── The workbench, on Water ──────────────────────────────────────── */
+  .bench {
+    padding-block: var(--space-8);
+  }
+
+  .bench__inner {
+    align-items: center;
+    row-gap: var(--space-5);
+  }
+
+  .bench__text {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .bench__map {
+    grid-column: 1 / -1;
+    max-width: 15rem;
+  }
+
+  .bench__map img {
+    width: 100%;
+  }
+
+  .bench__title {
+    max-width: 16em;
+    font-family: var(--font-serif);
+    font-size: var(--step-section);
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+
+  .bench__entry {
+    max-width: 30rem;
+  }
+
+  .bench__name {
+    font-weight: 650;
+    color: var(--color-ink);
+  }
+
+  @media (min-width: 700px) {
+    .bench__text {
       grid-column: 1 / 8;
     }
 
-    .project__text {
-      grid-column: 8 / 13;
+    .bench__map {
+      grid-column: 9 / 13;
+      max-width: none;
     }
-  }
-
-  .bench-note {
-    padding-top: var(--space-5);
-    border-top: var(--hairline);
-    font-family: var(--font-serif);
-    font-size: var(--step-lede);
-    color: var(--color-body);
   }
 </style>

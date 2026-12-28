@@ -1,0 +1,67 @@
+---
+/**
+ * Every Living Terrain study as a small picture: the way to browse them (SPEC §24). Each is a
+ * link to that study on the homepage (`/?study=<id>`); on the homepage itself the terrain's
+ * script (terrain/client/main.ts) takes the click and changes the study in place, and marks the
+ * one on show. The pictures are the studies' static.svg, whose water is the Water ground, so
+ * the picker belongs on that ground.
+ */
+import { loadStudies } from "./terrain/studies";
+
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+const studies = loadStudies();
+---
+<ul class:list={["picker", className]} role="list" aria-label="The six terrain studies">
+  {studies.map((s) => (
+    <li>
+      <a class="picker__study" href={`/?study=${s.id}`} data-study-pick={s.id} title={s.caption}>
+        <img src={s.assets.art} alt="" width="320" height="284" decoding="async" />
+        <span class="visually-hidden">{s.caption}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .picker {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: var(--space-2);
+    margin: 0;
+  }
+
+  .picker__study {
+    position: relative;
+    display: block;
+    padding-bottom: var(--space-2);
+  }
+
+  .picker__study img {
+    width: 100%;
+    transition: transform var(--dur-state) var(--ease);
+  }
+
+  .picker__study:hover img {
+    transform: translateY(-2px);
+  }
+
+  /* The study on show. */
+  .picker__study::after {
+    content: "";
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    bottom: 0;
+    height: 2px;
+    background: var(--color-revision);
+    transform: scaleX(0);
+    transition: transform var(--dur-state) var(--ease);
+  }
+
+  .picker__study[aria-current]::after {
+    transform: scaleX(1);
+  }
+</style>

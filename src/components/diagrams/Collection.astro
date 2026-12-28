@@ -1,0 +1,127 @@
+---
+/**
+ * How Around Here decides what to collect, as the write-up tells it: an organizer's public
+ * calendar is read only if its robots.txt allows automated collection, and what is read is
+ * listed with a link back to the organizer. Drawn in HTML so the words are real text; the
+ * lines are borders. Nothing here goes beyond what the write-up and the product's own
+ * "About" page say.
+ */
+---
+<div class="flow">
+  <p class="flow__step flow__step--start">An organizer’s public calendar</p>
+  <p class="flow__step flow__step--question">Does its robots.txt allow automated collection?</p>
+  <div class="flow__fork">
+    <div class="flow__branch">
+      <p class="flow__answer">Yes</p>
+      <p class="flow__step">Its events are read and listed, each with a link back to the organizer.</p>
+    </div>
+    <div class="flow__branch flow__branch--no">
+      <p class="flow__answer">No</p>
+      <p class="flow__step flow__step--end">It is left alone.</p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .flow {
+    --line: 1px solid var(--color-contour);
+    display: grid;
+    justify-items: center;
+    font-family: var(--font-sans);
+    font-size: var(--step-ui);
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+
+  .flow p {
+    margin: 0;
+  }
+
+  .flow__step {
+    position: relative;
+    max-width: 22em;
+    padding: 0.7em 1em;
+    border: 1px solid var(--color-ink);
+    text-align: center;
+    text-wrap: balance;
+    background: var(--color-land);
+  }
+
+  .flow__step--start {
+    border-color: transparent;
+    padding-bottom: 0.4em;
+    font-weight: 600;
+  }
+
+  .flow__step--end {
+    border-style: dashed;
+    color: var(--color-muted);
+  }
+
+  /* The drop from one step to the next. */
+  .flow__step--question {
+    margin-top: var(--space-5);
+    font-weight: 600;
+  }
+
+  .flow__step--question::before,
+  .flow__step--question::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    height: var(--space-5);
+    border-left: var(--line);
+  }
+
+  .flow__step--question::before {
+    bottom: 100%;
+  }
+
+  .flow__step--question::after {
+    top: 100%;
+  }
+
+  /* The fork: a bar across, a drop to each answer. */
+  .flow__fork {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-5);
+    width: 100%;
+    margin-top: var(--space-5);
+  }
+
+  .flow__branch {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding-top: var(--space-4);
+  }
+
+  .flow__branch::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    right: calc(-0.5 * var(--space-5));
+    height: var(--space-4);
+    border-top: var(--line);
+    border-left: var(--line);
+  }
+
+  .flow__branch--no::before {
+    left: calc(-0.5 * var(--space-5));
+    right: 50%;
+    border-left: 0;
+    border-right: var(--line);
+  }
+
+  .flow__answer {
+    position: relative;
+    padding: 0 0.5em 0.35em;
+    font-size: var(--step-small);
+    font-weight: 600;
+    color: var(--color-muted);
+    background: var(--color-land);
+  }
+</style>

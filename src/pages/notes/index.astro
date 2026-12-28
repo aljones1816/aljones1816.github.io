@@ -15,7 +15,13 @@ const notes = await getNotes();
 
   <section class="wrap section" aria-label="All notes">
     {notes.length === 0 ? (
-      <p class="lede">No notes published yet.</p>
+      <div class="none">
+        <p class="none__title">No notes published yet.</p>
+        <p class="none__links">
+          <a class="link" href="/rss.xml">RSS feed</a>
+          <a class="link" href="/projects/">Projects</a>
+        </p>
+      </div>
     ) : (
       <ol class="index" role="list">
         {notes.map((note) => (
@@ -49,6 +55,25 @@ const notes = await getNotes();
     .intro {
       grid-column: 1 / 8;
     }
+  }
+
+  .none {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .none__title {
+    font-family: var(--font-serif);
+    font-size: var(--step-section);
+    line-height: 1.1;
+    color: var(--color-ink);
+  }
+
+  .none__links {
+    display: flex;
+    gap: var(--space-5);
+    font-size: var(--step-ui);
+    font-weight: 500;
   }
 
   .index {

@@ -4,10 +4,12 @@ interface Props {
   label: string;
   id: string;
   link?: { label: string; href: string };
+  /** "small" for the heading of a list set in small type. */
+  size?: "regular" | "small";
 }
-const { label, id, link } = Astro.props;
+const { label, id, link, size = "regular" } = Astro.props;
 ---
-<div class="section-head">
+<div class:list={["section-head", { "section-head--small": size === "small" }]}>
   <h2 class="section-head__title" id={id}>{label}</h2>
   {link && <a class="section-head__link link" href={link.href}>{link.label}</a>}
 </div>
@@ -27,6 +29,16 @@ const { label, id, link } = Astro.props;
     line-height: 1.1;
     letter-spacing: -0.015em;
     color: var(--color-ink);
+  }
+
+  .section-head--small {
+    margin-bottom: var(--space-3);
+  }
+
+  .section-head--small .section-head__title {
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.005em;
   }
 
   .section-head__link {

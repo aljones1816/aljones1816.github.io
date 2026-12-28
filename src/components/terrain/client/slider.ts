@@ -260,6 +260,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     sun.setAttribute("cy", bodyY(sky.sun.altitude).toFixed(2));
     moon.setAttribute("transform", `translate(${x.toFixed(2)} ${bodyY(sky.moon.altitude).toFixed(2)})`);
     handle.style.left = `${(u(t) * 100).toFixed(3)}%`;
+    dial.classList.toggle("is-late", u(t) > 0.5);
     // The phase: the lit limb on the right while waxing (as seen from the north).
     const f = Math.round(sky.moon.fraction * 20) / 20;
     const waxing = moonPosition(new Date(t + 6 * 60 * MIN), lat, lon).fraction > sky.moon.fraction;
@@ -554,6 +555,7 @@ export function createSunSlider(host: SliderHost): SunSlider {
     lightState.scrub = true;
     host.hold(true);
     fig.classList.add("terrain--scrubbing");
+    dial.classList.add("is-used");
     return true;
   }
 

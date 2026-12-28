@@ -1,7 +1,10 @@
 ---
 import Monogram from "./Monogram.astro";
 import { contact, site } from "../data/site";
+import { getNav } from "../lib/content";
+
 const year = new Date().getFullYear();
+const nav = await getNav();
 ---
 <footer class="site-footer">
   <div class="wrap site-footer__inner">
@@ -9,11 +12,16 @@ const year = new Date().getFullYear();
       <Monogram size={20} mono />
       <span>{site.signoff}</span>
     </p>
-    <ul class="site-footer__links" role="list">
-      <li><a class="link" href="/colophon">Colophon</a></li>
-      <li><a class="link" href="/rss.xml">RSS</a></li>
-      <li><a class="link" href={contact.github} rel="me">GitHub</a></li>
+    <nav class="site-footer__nav" aria-label="Site">
+      <ul class="site-footer__links" role="list">
+        {nav.map((item) => <li><a class="link" href={item.href}>{item.label}</a></li>)}
+        <li><a class="link" href="/colophon">Colophon</a></li>
+      </ul>
+    </nav>
+    <ul class="site-footer__links site-footer__links--out" role="list" aria-label="Elsewhere">
       <li><a class="link" href={`mailto:${contact.email}`}>Email</a></li>
+      <li><a class="link" href={contact.github} rel="me">GitHub</a></li>
+      <li><a class="link" href="/rss.xml">RSS</a></li>
     </ul>
     <p class="site-footer__copy">© {year} {site.name}</p>
   </div>
@@ -24,11 +32,22 @@ const year = new Date().getFullYear();
     margin-top: var(--space-section);
   }
 
+  /* A page that ends on a band of another ground: the footer starts straight under it. */
+  :global(main:has(> .band:last-child)) + .site-footer,
+  :global(main:has(> article > .band:last-child)) + .site-footer {
+    margin-top: 0;
+  }
+
+  :global(main:has(> .band:last-child)) + .site-footer .site-footer__inner,
+  :global(main:has(> article > .band:last-child)) + .site-footer .site-footer__inner {
+    border-top: 0;
+  }
+
   .site-footer__inner {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: var(--space-4) var(--space-7);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: var(--space-3) var(--space-8);
     padding-block: var(--space-5) var(--space-7);
     border-top: var(--hairline);
     font-size: var(--step-small);
@@ -55,22 +74,18 @@ const year = new Date().getFullYear();
   }
 
   .site-footer__links a {
+    display: inline-block;
     padding-block: var(--space-1);
   }
 
-  @media (max-width: 767px) {
-    .site-footer__inner {
-      grid-template-columns: 1fr;
-      align-items: start;
-    }
+  .site-footer__copy {
+    grid-column: 1 / -1;
   }
 
-  /* Too narrow for one row of four: a deliberate two-by-two block rather than a widow. */
-  @media (max-width: 419px) {
-    .site-footer__links {
-      display: grid;
-      grid-template-columns: repeat(2, max-content);
-      column-gap: var(--space-7);
+  @media (max-width: 899px) {
+    .site-footer__inner {
+      grid-template-columns: 1fr;
+      row-gap: var(--space-4);
     }
   }
 </style>

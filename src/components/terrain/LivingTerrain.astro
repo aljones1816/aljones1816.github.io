@@ -95,12 +95,15 @@ const prepaint = `(function (pick) {
         </div>
       </div>
     </div>
+    <span class="terrain__invite" data-js aria-hidden="true">Click the map to explore it</span>
   </div>
   <figcaption class="terrain__caption">
     <span class="terrain__fig visually-hidden" id="terrain-fig" data-t="fig">{s.fig}</span>
-    <button type="button" class="terrain__btn terrain__explore" data-js data-t="explore" aria-pressed="false">
-      <span data-t="explore-label">Explore</span>
+    <button type="button" class="terrain__btn terrain__explore" data-js data-t="explore" aria-pressed="false" aria-describedby="terrain-explore-what">
+      <svg class="terrain__explore-mark" viewBox="-8 -8 16 16" aria-hidden="true"><path d="M-7.5 0H-2.5M2.5 0H7.5M0 -7.5V-2.5M0 2.5V7.5" /><circle r="1" /></svg>
+      <span data-t="explore-label">Explore the map</span>
     </button>
+    <span class="terrain__explore-what" id="terrain-explore-what" data-js>Read heights, see the contours, turn it in 3D</span>
     <span class="terrain__location" id="terrain-loc" data-t="caption">{s.caption}</span>
     <span class="terrain__tools" data-js>
       <span class="terrain__stepper" role="group" aria-label="Terrain studies">
@@ -119,6 +122,7 @@ const prepaint = `(function (pick) {
     <span class="terrain__sky" data-t="sky-row" data-js>
       <span class="terrain__sky-text" data-t="sky" aria-hidden="true"></span>
     </span>
+    <span class="terrain__day-hint" data-js aria-hidden="true">Drag to move the light</span>
     <span class="terrain__time" data-t="time" data-js></span>
     <span class="visually-hidden" id="terrain-sky" data-t="sky-desc"></span>
     <script is:inline set:html={prepaint} />
@@ -335,9 +339,9 @@ const prepaint = `(function (pick) {
   }
 
   /* ── Caption ───────────────────────────────────────────────────────── */
-  /* Three lines: the place, the study stepper and Explore; the sky readout; the day in paper
-     (client/slider.ts). (The "Fig. NN / Terrain study" label stays for assistive technology only: it is
-     part of the figure's accessible name.) */
+  /* Three lines: the place, the study stepper and the way into Explore; the sky readout, and
+     what Explore holds; the day in paper (client/slider.ts). (The "Fig. NN / Terrain study"
+     label stays for assistive technology only: it is part of the figure's accessible name.) */
   .terrain__caption {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -349,11 +353,6 @@ const prepaint = `(function (pick) {
     font-size: var(--step-small);
     line-height: 1.4;
     color: var(--color-ink);
-  }
-
-  .terrain__explore {
-    grid-area: 1 / 3;
-    white-space: nowrap;
   }
 
   .terrain__location {
@@ -393,27 +392,85 @@ const prepaint = `(function (pick) {
     stroke-linecap: square;
   }
 
+  /* The way in: the one bordered control on the page, with the survey mark, and beside it what
+     Explore holds. (The map itself takes a click too; see .terrain__invite.) */
   .terrain__explore {
+    grid-area: 1 / 3;
+    align-self: center;
     justify-self: end;
-    /* ≥ 24px hit area (WCAG 2.5.8) without moving the caption: the extra height is taken
-       back with negative margins, so the visible type and the row's rhythm are unchanged. */
-    min-height: 24px;
-    margin-block: calc((1.4em - 24px) / 2);
-    padding-inline: 2px;
-    margin-inline-end: -2px;
-    text-decoration: underline;
-    text-decoration-color: var(--color-rule);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.28em;
+    gap: 0.6em;
+    min-height: 2.25rem;
+    /* Taller than the line it shares: the extra is taken back, so the caption keeps its rhythm. */
+    margin-block: calc((1.4em - 2.25rem) / 2 - 1px);
+    padding: 0 0.9em 0 0.75em;
+    border: 1px solid var(--color-ink);
+    font-size: var(--step-ui);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color var(--dur-hover) var(--ease), background-color var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease);
   }
 
-  .terrain__explore:hover {
-    text-decoration-color: currentColor;
+  .terrain__explore:hover,
+  .terrain__explore[aria-pressed="true"] {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  .terrain__explore-mark {
+    width: 15px;
+    height: 15px;
+    overflow: visible;
+  }
+
+  .terrain__explore-mark circle {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .terrain__explore-what {
+    grid-area: 2 / 2 / auto / -1;
+    justify-self: end;
+    padding-top: var(--space-2);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+
+  /* The map takes a click as well (client/main.ts), and says so when a mouse is over it. */
+  .terrain__invite {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--terrain-ui-bottom, 0px) + var(--space-4));
+    z-index: 2;
+    translate: -50% 0;
+    padding: 0.3em 0.7em;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    color: var(--color-paper);
+    background: var(--color-ink);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-state) var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .terrain--js:not(.terrain--exploring) .terrain__art {
+      cursor: zoom-in;
+    }
+
+    .terrain--js:not(.terrain--exploring):not(.terrain--scrubbing) .terrain__plate:hover .terrain__invite {
+      opacity: 1;
+      transition-delay: 250ms;
+    }
   }
 
   /* Above the sun slider, whose hit area reaches up into this row. */
-  .terrain__tools,
-  .terrain__explore {
+  .terrain__tools {
     position: relative;
     z-index: 1;
   }
@@ -485,11 +542,8 @@ const prepaint = `(function (pick) {
   /* The sky line: where the sun (or moon) that lights the plate stands, and the local time, as
      a sentence. Its line is reserved from the start so filling it in never moves the page. */
   .terrain__sky {
-    grid-area: 2 / 1 / auto / -1;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-4);
+    grid-area: 2 / 1;
+    padding-top: var(--space-2);
     min-height: 1.4em;
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
@@ -511,6 +565,33 @@ const prepaint = `(function (pick) {
 
   .terrain:global(.terrain--scrubbing) .terrain__sky-text {
     color: var(--color-ink);
+  }
+
+  /* Says the picture is a control, once it is one. It sits in the picture's own sky, at the
+     midnight end, where the sky is the page. */
+  .terrain__day-hint {
+    grid-area: 3 / 1 / auto / -1;
+    align-self: start;
+    justify-self: end;
+    z-index: 1;
+    margin-top: calc(var(--space-2) + 9px + 0.35rem);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    color: var(--color-muted);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-large) var(--ease);
+  }
+
+  /* Shown until the picture has been used once, and not in Explore, where the picture is off. */
+  .terrain:not(.terrain--exploring) .terrain__caption:has(:global(.terrain__day.is-ready:not(.is-used))) .terrain__day-hint {
+    opacity: 1;
+  }
+
+  /* After noon the thread is at that end, so the words take the other. */
+  .terrain__caption:has(:global(.terrain__day.is-late)) .terrain__day-hint {
+    justify-self: start;
   }
 
   /* ── The day in paper: the sky, and the hour that lights the plate ─── */
@@ -599,6 +680,25 @@ const prepaint = `(function (pick) {
     transition: transform var(--dur-hover) var(--ease);
   }
 
+  /* A grip either side of the bead: the thread slides. */
+  .terrain :global(.terrain__day-thread)::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -5px;
+    width: 25px;
+    height: 7px;
+    margin-left: -12.5px;
+    background: var(--color-revision);
+    clip-path: polygon(0 50%, 5px 0, 5px 100%, 0 50%, 100% 50%, calc(100% - 5px) 0, calc(100% - 5px) 100%, 100% 50%);
+    opacity: 0;
+    transition: opacity var(--dur-large) var(--ease);
+  }
+
+  .terrain :global(.terrain__day.is-ready .terrain__day-thread)::before {
+    opacity: 1;
+  }
+
   .terrain :global(.terrain__day.is-ready:hover .terrain__day-thread)::after,
   .terrain :global(.terrain__day.is-active .terrain__day-thread)::after,
   .terrain :global(.terrain__day:focus-visible .terrain__day-thread)::after {
@@ -656,7 +756,22 @@ const prepaint = `(function (pick) {
     max-width: none;
   }
 
-  /* Narrow figures: the sky sentence may wrap. */
+  /* Narrower figures: what Explore holds takes a line of its own, under the button. */
+  @container terrain (max-width: 36rem) {
+    .terrain__explore-what {
+      grid-area: 2 / 1 / auto / -1;
+    }
+
+    .terrain__sky {
+      grid-area: 3 / 1 / auto / -1;
+    }
+
+    .terrain__time,
+    .terrain__day-hint {
+      grid-row: 4;
+    }
+  }
+
   @container terrain (max-width: 26rem) {
     .terrain__sky-text {
       min-width: 0;
@@ -676,15 +791,15 @@ const prepaint = `(function (pick) {
     }
 
     .terrain__step,
-    .terrain__pause,
-    .terrain__explore {
+    .terrain__pause {
       min-width: 44px;
       min-height: 44px;
       margin-block: calc((1.4em - 44px) / 2);
     }
 
     .terrain__explore {
-      justify-content: flex-end;
+      min-height: 44px;
+      margin-block: calc((1.4em - 44px) / 2);
     }
   }
 
@@ -703,18 +818,25 @@ const prepaint = `(function (pick) {
     .terrain__tools {
       grid-area: 2 / 1 / auto / 3;
       justify-self: start;
+      align-self: center;
     }
 
     .terrain__explore {
       grid-area: 2 / 3;
+      margin-block: var(--space-1);
     }
 
-    .terrain__sky {
+    .terrain__explore-what {
       grid-row: 3;
     }
 
-    .terrain__time {
+    .terrain__sky {
       grid-row: 4;
+    }
+
+    .terrain__time,
+    .terrain__day-hint {
+      grid-row: 5;
     }
   }
 

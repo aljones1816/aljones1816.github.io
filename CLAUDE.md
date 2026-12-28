@@ -30,6 +30,9 @@ changing anything visual. `docs/TERRAIN_CONTRACT.md` defines the terrain data co
   both must pass with zero errors.
 - `npm run preview` — serve `dist/`.
 - `SHOW_DRAFTS=true npm run build` — review build including drafts (separate cache). Never deploy.
+- `node scripts/shots.cjs` — re-capture the project screenshots in `public/shots/` from the live
+  projects (needs Playwright + Chromium and network access; not a dependency). Update the sizes
+  and alt text in `src/data/shots.ts` if a screen has changed.
 - `node scripts/render-og.cjs` — re-render `public/og.png` and `public/apple-touch-icon.png`
   from `scripts/og-image.html` (needs Playwright + Chromium available; not a dependency). The OG
   card uses `public/terrain/mount-desert-island-01/static.svg`; re-render it if that study changes.
@@ -45,7 +48,10 @@ src/
     workbench/*.md         experiments (an empty collection shows an empty state)
     pages/*.md             home, now, about, colophon, notes, projects, workbench copy
   data/site.ts             site name, nav, contact links
-  lib/content.ts           collection helpers, draft filtering, date formatting
+  data/shots.ts            project screenshots: sizes, alt text, which a project leads with
+  data/project-figures.ts  figures set into a project's write-up, and the words each follows
+  lib/content.ts           collection helpers, draft filtering, date formatting, getNav()
+  lib/blocks.ts            splits rendered text into blocks; places figures in a write-up
   lib/drafts.mjs           SHOW_DRAFTS (the "[Draft…]" placeholders are handled by the renderer)
   lib/render-resolvers.mjs project/article/terrain/media lookups for the renderer
   data/redirects.json      NOT IN GIT: old URL → new URL from the studio; read by astro.config
@@ -53,11 +59,16 @@ src/
   styles/global.css        tokens, grid, shared type, prose
   layouts/                 BaseLayout (head/meta/header/footer), ProsePage
   components/              header, footer, monogram, section heads, photo frame
+  components/Shot.astro    one project screenshot (srcset from data/shots.ts)
+  components/ProjectFigure.astro  a figure in a write-up: screenshot, pair, or diagram
+  components/exhibits/     one arrangement of pictures per project, for the Projects page
+  components/diagrams/     diagrams used as project figures
   components/StudyMaps.astro  still terrain studies in a row, linking to /?study=<id>
+  components/StudyPicker.astro  the six studies as small pictures under the hero; picks one in place
   components/terrain/      Living Terrain: real USGS contour studies, explore and relief modes
   pages/                   routes
 public/                    favicon.svg, og.png, apple-touch-icon.png
-public/shots/              project screenshots, listed in src/components/ProjectShot.astro
+public/shots/              project screenshots, written by scripts/shots.cjs, listed in src/data/shots.ts
 public/terrain/, src/data/terrain/, terrain/   terrain pipeline output (do not hand-edit)
 public/media/<id>/         NOT IN GIT: image derivatives + media.json pulled from the studio's R2
 fixtures/content/          snapshot of the content (17 Dec 2026) for PR checks and offline work;
@@ -104,9 +115,11 @@ Workbench entries (built to `src/content/workbench/<slug>.md`) have `title`, `de
 (`idea|in progress|paused|abandoned|done`), optional `tags`, `links`, `draft`.
 
 ### Homepage copy
-All homepage text is frontmatter in `src/content/pages/home.md`: hero annotation (set
-before the about link), the three-line headline, intro, about link, workbench link, and the
-"Away from the keyboard" section. "Currently" items come from `currently` in
+All homepage text is frontmatter in `src/content/pages/home.md`: hero greeting (optional: by
+default the intro's first sentence, when it is three words or fewer, is the title and the
+headline and the rest of the intro run on as one paragraph; `greeting: ""` turns that off), the
+three-line headline, intro, about link, annotation (set before the study pictures), workbench
+link, and the "Away from the keyboard" section. "Currently" items come from `currently` in
 `src/content/pages/now.md` (they also drive the Now page).
 
 **Away from the keyboard:** `away.visibility` is `always` (shown), `dev` (dev/review builds
@@ -124,9 +137,13 @@ Set visibility to `dev` before launch if real photos are not in yet.
 
 ## Design rules (summary of SPEC)
 
-- Palette tokens in `src/styles/global.css` (SPEC §22): the page is USGS water blue, the one
-  accent is USGS revision purple (`--color-revision`: hover, focus, current page, small marks).
-  Lichen and Rule are never text colours. The terrain draws water in the page colour from
+- Palette tokens in `src/styles/global.css` (SPEC §22, §24). Three grounds: **Water**
+  (`--color-paper`, USGS water blue) wherever a map is; **Sheet** (`--color-land`, map paper) for
+  reading, the default; **Deep** (`--color-deep`) behind project pictures. A ground is a
+  full-width `.band` with `.ground-water` or `.ground-ink`, which re-point the text, rule and
+  accent tokens; `BaseLayout`'s `top` prop names the ground a page opens on. Terrain studies go
+  only on Water. The one accent is USGS revision purple (`--color-revision`: hover, focus,
+  current page, small marks). Lichen, Rule and Contour are never text colours. The terrain draws water in the page colour from
   `src/components/terrain/render/paper.ts`; a test keeps it equal to `--color-paper`. The
   studio's `tokens.css` mirrors the palette, also tested.
 - Bricolage for headings, UI, labels, dates and project titles. Newsreader for writing: body
@@ -134,7 +151,9 @@ Set visibility to `dev` before launch if real photos are not in yet.
   gradients, no card grids. Hairlines only between rows of a list.
 - Do not bring back (SPEC §21): eyebrow labels above headings, numbered sections, tracked
   capitals, arrows on links, one italic word in a headline, abstract geometric artwork,
-  a label repeating the page title, cream backgrounds, terracotta accents. The terrain is the one showpiece; the rest stays plain.
+  a label repeating the page title, cream backgrounds, terracotta accents, device frames,
+  technology badges, drawings standing in for a missing screenshot. The terrain and real
+  pictures of the projects are the showpieces; the rest stays plain.
 - 12-column grid (`.wrap.grid`), max 1320px. Spacing scale tokens `--space-1…10`.
 - Check 1440, 1280, 1024, 768, 390 and 320px widths; no horizontal overflow.
 
@@ -148,7 +167,8 @@ How the JS is layered (each step is optional; without JS the build-day study's s
 - an inline pre-paint script in the figure picks the study (`?study=<id>`, else the visitor's
   choice from sessionStorage, else the date in Maine) and points the plate and caption at it;
 - `client/main.ts` (the only bundled module that loads up front, ~3 KB gzipped) wires the study
-  stepper, pause button and ambient scheduling (paused off-screen, in hidden tabs and for
+  stepper, the study pictures (`a[data-study-pick]`, from `StudyPicker.astro`), a click on the
+  map as a way into Explore (mouse only), the pause button and ambient scheduling (paused off-screen, in hidden tabs and for
   `prefers-reduced-motion`);
 - `client/live.ts` loads at once: lights the study for the real sky (the pre-paint script holds the
   static placeholder back, up to 3 s, so the first plate seen is the lit one) and runs the slow

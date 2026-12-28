@@ -1,0 +1,41 @@
+---
+/**
+ * A screenshot of a project (SPEC §21: pictures of a project show the project itself).
+ * `name` is a key of src/data/shots.ts. Square corners, no device frame, no shadow.
+ */
+import { shots, type ShotName } from "../data/shots";
+
+interface Props {
+  name: ShotName;
+  /** The `sizes` attribute: how wide the picture is laid out. */
+  sizes: string;
+  /** Set where the text beside it already says what it shows. */
+  decorative?: boolean;
+  eager?: boolean;
+  class?: string;
+}
+const { name, sizes, decorative = false, eager = false, class: className } = Astro.props;
+const shot = shots[name];
+const largest = shot.widths.includes(shot.width) ? shot.width : shot.widths[shot.widths.length - 1];
+---
+<img
+  class:list={["shot", className]}
+  src={`/shots/${name}-${largest}.webp`}
+  srcset={shot.widths.map((w) => `/shots/${name}-${w}.webp ${w}w`).join(", ")}
+  sizes={sizes}
+  width={shot.width}
+  height={shot.height}
+  alt={decorative ? "" : shot.alt}
+  loading={eager ? "eager" : "lazy"}
+  fetchpriority={eager ? "high" : undefined}
+  decoding="async"
+/>
+
+<style>
+  .shot {
+    width: 100%;
+    /* The products are light: a hairline holds their edge on the Sheet and does no harm on Deep. */
+    outline: 1px solid color-mix(in srgb, var(--color-rule) 70%, transparent);
+    outline-offset: -1px;
+  }
+</style>
