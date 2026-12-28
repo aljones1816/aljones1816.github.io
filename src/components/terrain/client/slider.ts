@@ -6,9 +6,10 @@
  * daylight is a stack of sheets, each a step lighter than the page: each sheet rises from the horizon at
  * the moment the sun passes its height (18, 12 and 6 degrees below, the horizon, 6 above), so
  * the ridgelines meet the ground at the real dawns and dusks and a winter day is a low hill of
- * light. The sun and the moon stand at the present hour at their real height (the sine of the
- * altitude, so straight overhead touches the top), the moon with its phase, and set behind the
- * land, which is three sheets in the study's own colours.
+ * light. The sun and the moon stand at the present hour at a height that follows their real
+ * altitude (straight overhead touches the top; the climb is quickest near the horizon, see
+ * LIFT), the moon with its phase, and set behind the land, which is three sheets in the study's
+ * own colours.
  *
  * A thread marks the hour. Press or drag anywhere on the picture (or use the arrow keys) and
  * the plate is lit for that time; letting go (or Escape, or leaving it) springs back to the
@@ -75,7 +76,16 @@ const SHEETS: [number, string][] = [
 const CLIMB = 22;
 /** The land where a study has no paper of its own. */
 const LAND = ["#EADFBF", "#AFBF8B", "#5C8C6E", "#215752"];
-const bodyY = (alt: number) => Y0 - Math.sin(alt * RAD) * RISE;
+/**
+ * How much of RISE a body at a given sine of altitude takes: straight overhead still touches the
+ * top, but the climb is quick near the horizon, so that a low winter sun (23° at noon in Maine)
+ * stands three quarters of the way up instead of resting on the land, and its arc is worth dragging.
+ */
+const LIFT = 0.25;
+const bodyY = (alt: number) => {
+  const s = Math.sin(alt * RAD);
+  return Y0 - (((1 + LIFT) * s) / (Math.abs(s) + LIFT)) * RISE;
+};
 /** A small repeatable random stream (the lie of the land), seeded by the study. */
 const rng = (seed: string) => {
   let h = 2166136261;

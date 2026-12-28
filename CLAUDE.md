@@ -176,8 +176,8 @@ How the JS is layered (each step is optional; without JS the build-day study's s
   drift (one out-and-back cycle per manifest `cycleSeconds`);
 - `client/slider.ts` loads once the live plate is up (not for Save-Data): the day in paper, a small
   cut-paper picture under the readout: the 24 hours around solar noon as a landscape, the sky in
-  sheets that meet the horizon at the real dawns and dusks, the sun and moon at their real
-  height for the hour shown, the land in the study's colours, a thread marking the hour.
+  sheets that meet the horizon at the real dawns and dusks, the sun and moon as high
+  as they really are at the hour shown (lifted near the horizon so a low sun still climbs clear of the land; `LIFT` in `slider.ts`), the land in the study's colours, a thread marking the hour.
   The worker pre-renders the plate every 15 min by day and every 30 at night when idle; pressing
   or dragging on the picture dissolves between the two nearest keyframes over the live plate, and
   letting go springs back to now (faster the farther it was pulled) and into the live plate. It holds the drift and the light clock

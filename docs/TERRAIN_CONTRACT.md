@@ -111,8 +111,11 @@ where the sun passes its height (−18°, −12°, −6°, 0°, +6°) and reache
 of sun later, so the ridgelines meet the ground at the real astronomical, nautical and civil
 dawns and dusks, sunrise and sunset; a winter day is a low hill of light, a summer day a broad
 one.
-The sun and the moon stand at the hour shown, at height = sin(altitude) above the horizon
-(straight overhead touches the top), the moon (`moonPosition`, as for the plate's light) with its
+The sun and the moon stand at the hour shown, at height = (1 + k)·s / (|s| + k) above the horizon,
+where s = sin(altitude) and k = `LIFT` = 0.25: straight overhead touches the top as before, and
+the climb is quick near the horizon, so that a low winter sun (23° at noon in Maine, three
+quarters of the way up) has an arc worth dragging rather than resting on the land (Dec 2026).
+The moon (`moonPosition`, as for the plate's light) with its
 phase; below the horizon they are behind the land. The land is three sheets in the study's own
 ramp (`CUT[id].ramp`), the far one level with the horizon. The picture is redrawn at its width in
 CSS pixels (ResizeObserver). It is `aria-hidden`; the sky sentence says the same in words.
