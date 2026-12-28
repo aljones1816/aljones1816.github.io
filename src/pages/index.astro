@@ -125,7 +125,7 @@ const showAway = away?.visibility === "always" || (away?.visibility === "dev" &&
                 <p class="feature__desc">{project.data.description}</p>
                 {project.data.summary && <p class="feature__summary">{project.data.summary}</p>}
                 <p class="feature__links">
-                  <a class="link" href={`/projects/${project.id}/`}>About the project</a>
+                  {!project.data.needsContent && <a class="link" href={`/projects/${project.id}/`}>About the project</a>}
                   {project.data.links.slice(0, 1).map((l) => <a class="link" href={l.href}>{l.label}</a>)}
                 </p>
               </div>
