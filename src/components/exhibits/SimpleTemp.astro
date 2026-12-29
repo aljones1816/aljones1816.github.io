@@ -1,0 +1,81 @@
+---
+/**
+ * simpleTemp on the Projects page: the front page beside one of its worked examples, then the
+ * chart and the map. (The chart on a phone is the small picture on the homepage.)
+ */
+import Shot from "../Shot.astro";
+---
+<div class="hang">
+  <figure class="hang__item hang__item--home">
+    <Shot name="simpletemp-home" sizes="(min-width: 1440px) 870px, (min-width: 1000px) 62vw, 92vw" />
+    <figcaption>The front page: the warming since 1900 in raw readings, in adjusted ones, and the difference.</figcaption>
+  </figure>
+  <figure class="hang__item hang__item--series">
+    <Shot name="simpletemp-series" sizes="(min-width: 1440px) 760px, (min-width: 1000px) 54vw, 92vw" />
+    <figcaption>Raw and adjusted, year by year.</figcaption>
+  </figure>
+  <figure class="hang__item hang__item--map">
+    <Shot name="simpletemp-map" sizes="(min-width: 1440px) 540px, (min-width: 1000px) 38vw, (min-width: 600px) 54vw, 92vw" />
+    <figcaption>Raw readings for 2025. A box with no readings stays empty.</figcaption>
+  </figure>
+  <figure class="hang__item hang__item--lesson">
+    <Shot name="simpletemp-lesson" sizes="(min-width: 1440px) 425px, (min-width: 1000px) 30vw, (min-width: 600px) 38vw, 92vw" />
+    <figcaption>How it works, in examples to try. Here, eight stations in the south get the temperature wrong and the change nearly right.</figcaption>
+  </figure>
+</div>
+
+<style>
+  .hang {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    row-gap: var(--space-6);
+    align-items: start;
+  }
+
+  .hang__item {
+    margin: 0;
+    grid-column: 1 / -1;
+  }
+
+  .hang figcaption {
+    margin-top: var(--space-2);
+    font-size: var(--step-small);
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  /* From a large phone up, the map and the example stand side by side. */
+  @media (min-width: 600px) {
+    .hang__item--map {
+      grid-column: 1 / 8;
+    }
+
+    .hang__item--lesson {
+      grid-column: 8 / 13;
+    }
+  }
+
+  @media (min-width: 1000px) {
+    /* Two rows: the front page and the example, then the chart and the map. */
+    .hang__item--home {
+      grid-column: 1 / 9;
+      grid-row: 1;
+    }
+
+    .hang__item--lesson {
+      grid-column: 9 / 13;
+      grid-row: 1;
+    }
+
+    .hang__item--series {
+      grid-column: 1 / 8;
+      grid-row: 2;
+    }
+
+    .hang__item--map {
+      grid-column: 8 / 13;
+      grid-row: 2;
+    }
+  }
+</style>
