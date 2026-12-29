@@ -78,6 +78,36 @@ export const shots = {
     widths: [390, 520, 1040],
     alt: "The same trip’s itinerary on a narrow screen, “Your Journey, Day by Day”: the first day open, with its description and a photograph, and the next days closed.",
   },
+  "simpletemp-home": {
+    width: 1200,
+    height: 664,
+    widths: [800, 1200, 2400],
+    alt: "The simpleTemp front page: the heading “Global warming, from raw thermometer readings alone”, a paragraph on what the site does, and three numbers: raw readings +1.46 °C, adjusted readings +1.29 °C, the difference −0.17 °C.",
+  },
+  "simpletemp-series": {
+    width: 1160,
+    height: 667,
+    widths: [580, 1160, 2320],
+    alt: "simpleTemp’s chart “Temperature, raw and adjusted”: two lines from 1900 to 2025, one for raw readings and one for adjusted, both rising by more than a degree. The raw line runs lower before 1940.",
+  },
+  "simpletemp-map": {
+    width: 1160,
+    height: 892,
+    widths: [580, 1160, 2320],
+    alt: "simpleTemp’s map “Where it has warmed”, for 2025: the world in 5° boxes, nearly all of them red, warmer than their own 1961–1990 average, and darkest across northern Asia. Boxes with no readings are empty.",
+  },
+  "simpletemp-lesson": {
+    width: 776,
+    height: 762,
+    widths: [388, 776, 1552],
+    alt: "A worked example from simpleTemp’s “How it works”, headed “A few stations can’t give the temperature, but they can give the change”: an invented region of 48 squares, each about a degree warmer than usual, with eight stations ringed in the south. Their temperatures average 7.3 °C too high; their anomalies, 0.15 °C too low.",
+  },
+  "simpletemp-mobile": {
+    width: 390,
+    height: 844,
+    widths: [390, 780, 1170],
+    alt: "simpleTemp on a phone: the chart “Temperature, raw and adjusted”, with its raw and adjusted lines from 1900 to 2025.",
+  },
 } satisfies Record<string, ShotInfo>;
 
 export type ShotName = keyof typeof shots;
@@ -90,4 +120,5 @@ export type ShotName = keyof typeof shots;
 export const exhibits: Record<string, { lead: ShotName; detail?: ShotName }> = {
   "around-here": { lead: "around-here-home", detail: "around-here-mobile" },
   sojourness: { lead: "sojourness-home" },
+  simpletemp: { lead: "simpletemp-home", detail: "simpletemp-mobile" },
 };

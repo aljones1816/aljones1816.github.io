@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Project screenshots (public/shots/, listed in src/data/shots.ts): pictures of the projects
-// themselves, taken from the live products (Around Here, Sojourness).
+// themselves, taken from the live products (Around Here, Sojourness, simpleTemp).
 //
 //   node scripts/shots.cjs            capture from the live sites, then write the WebP files
 //   node scripts/shots.cjs --from DIR write the WebP files from PNG captures already in DIR
-//   node scripts/shots.cjs --only sojourness   one project's pictures (around-here | sojourness)
+//   node scripts/shots.cjs --only sojourness   one project's pictures
+//                                              (around-here | sojourness | simpletemp)
 //
 // Needs Playwright with Chromium, and sharp (both come with the dev tooling; neither is a
 // dependency of the site). Each capture is taken at two or three device pixels per CSS pixel and
@@ -19,6 +20,7 @@ const AROUND_HERE = "https://aroundheremaine.com";
 const SEARCH = "/events?q=things%20to%20do%20with%20an%20infant";
 const SOJOURNESS = "https://www.sojourness.com";
 const SOJOURNESS_TRIP = "/trips/cotswold-wander";
+const SIMPLETEMP = "https://simpletemp.alanjones.dev";
 
 /** name → the capture it is cut from, the crop in device pixels, and the widths to write. */
 const SHOTS = {
@@ -33,9 +35,18 @@ const SHOTS = {
   "sojourness-home": { from: "sj-home", crop: [0, 0, 2880, 1230], widths: [960, 1440, 2400] },
   "sojourness-trip": { from: "sj-trip", crop: [0, 0, 2880, 1800], widths: [720, 1440, 2160] },
   "sojourness-itinerary": { from: "sj-itinerary", crop: [0, 0, 1040, 2000], widths: [390, 520, 1040] },
+  "simpletemp-home": { from: "st-home", widths: [800, 1200, 2400] },
+  "simpletemp-series": { from: "st-series", widths: [580, 1160, 2320] },
+  "simpletemp-map": { from: "st-map", widths: [580, 1160, 2320] },
+  "simpletemp-lesson": { from: "st-lesson", widths: [388, 776, 1552] },
+  "simpletemp-mobile": { from: "st-mobile", widths: [390, 780, 1170] },
 };
 
-/** `--only around-here` (or `sojourness`) captures and writes that project's pictures alone. */
+/** The project a picture belongs to: the start of its name. */
+const PROJECTS = ["around-here", "sojourness", "simpletemp"];
+const projectOf = (name) => PROJECTS.find((p) => name.startsWith(`${p}-`));
+
+/** `--only around-here` (or another project) captures and writes that project's pictures alone. */
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
 const wanted = (project) => !only || only === project;
 
@@ -49,6 +60,7 @@ async function capture(dir) {
   };
   const shot = (target, name) => target.screenshot({ path: path.join(dir, `${name}.png`) });
   if (wanted("sojourness")) await captureSojourness(browser, dir);
+  if (wanted("simpletemp")) await captureSimpleTemp(browser, dir);
   if (!wanted("around-here")) return browser.close();
 
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -123,11 +135,63 @@ async function captureSojourness(browser, dir) {
   await ctx.close();
 }
 
+/**
+ * simpleTemp: the top of the data page, its chart and its map, one of the worked examples under
+ * "How it works", and the chart on a phone. The page is 1120px wide at most, so the window is
+ * 1200px: little empty margin. Pictures of one part of the page keep some of the page around it.
+ */
+async function captureSimpleTemp(browser, dir) {
+  const shot = (page, name, clip) => page.screenshot({ path: path.join(dir, `${name}.png`), clip });
+  /** Scrolls `selector` (to `selectorEnd`, if given) into the window and returns the box around it, `pad` wider. */
+  const around = async (page, selector, pad, selectorEnd = selector) => {
+    await page.locator(selector).evaluate((el, pad) => scrollTo(0, el.getBoundingClientRect().top + scrollY - pad), pad);
+    await page.waitForTimeout(1200);
+    const a = await page.locator(selector).boundingBox();
+    const b = await page.locator(selectorEnd).boundingBox();
+    const x = Math.min(a.x, b.x);
+    const right = Math.max(a.x + a.width, b.x + b.width);
+    return { x: x - pad, y: a.y - pad, width: right - x + 2 * pad, height: b.y + b.height - a.y + 2 * pad };
+  };
+  const ready = async (ctx) => {
+    await ctx.route(/cloudflareinsights/, (r) => r.abort()); // the page's analytics beacon
+    const page = await ctx.newPage();
+    await page.goto(SIMPLETEMP + "/", { waitUntil: "networkidle", timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    return page;
+  };
+
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 1000 }, deviceScaleFactor: 2 });
+  const page = await ready(ctx);
+  // The heading, the three numbers and the sentence under them; cut above the chart's settings.
+  await shot(page, "st-home", { x: 0, y: 0, width: 1200, height: 664 });
+  await shot(page, "st-series", await around(page, "#figure-series", 20));
+  await page.locator("#figure-map").scrollIntoViewIfNeeded();
+  await page.locator("#figure-map svg path, #figure-map canvas").first().waitFor({ timeout: 30_000 });
+  await shot(page, "st-map", await around(page, "#figure-map", 20));
+  // How it works, the second example: eight stations in the hot south, as readings and then as
+  // anomalies (its third step).
+  await page.locator('a[data-view="explain"]').click();
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 2; i++) {
+    await page.locator("#fig-sample .step-next").click();
+    await page.waitForTimeout(1200);
+  }
+  await shot(page, "st-lesson", await around(page, "#idea-sample h3", 20, "#fig-sample"));
+  await ctx.close();
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const mobile = await ready(phone);
+  await mobile.locator("#figure-series").evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 16));
+  await mobile.waitForTimeout(1200);
+  await mobile.screenshot({ path: path.join(dir, "st-mobile.png") });
+  await phone.close();
+}
+
 async function write(dir) {
   const sharp = require("sharp");
   fs.mkdirSync(OUT, { recursive: true });
   for (const [name, { from, crop, widths }] of Object.entries(SHOTS)) {
-    if (!wanted(name.startsWith("sojourness") ? "sojourness" : "around-here")) continue;
+    if (!wanted(projectOf(name))) continue;
     const src = path.join(dir, `${from}.png`);
     if (!fs.existsSync(src)) throw new Error(`no capture ${src}`);
     for (const w of widths) {
